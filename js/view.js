@@ -15,7 +15,7 @@ export const turnTo = (a, b, k) => { let d = b - a; d = Math.atan2(Math.sin(d), 
 export const mid = (b) => [b.x + (b.w - 1) / 2, b.y + (b.h - 1) / 2];
 
 // Các biến dùng chung cho mọi chất liệu: uBend = (z đang nhìn, độ cong)
-const U = {uHorizon:{value:.45}, uRoom:{value:0}, uAspect:{value:2}, uMist:{value:new Color()}, uGold:{value:0}, uBend: { value: new Vector3(0, 0.018, 0) }, uNoise: { value: null }, uTime: { value: 0 }, uNight: { value: 0 }, uLamp: { value: HOUSES.map((b) => { const [x, y] = mid(b); return new Vector3(x, y + b.h / 2 + 0.7, 1.9); }) } };
+const U = {uHorizon:{value:.45}, uRoom:{value:0}, uAspect:{value:2}, uMist:{value:new Color()}, uGold:{value:0}, uBend: { value: new Vector3(0, 0.018, 0) }, uNoise: { value: null }, uTime: { value: 0 }, uFit: { value: 0 }, uNight: { value: 0 }, uLamp: { value: HOUSES.map((b) => { const [x, y] = mid(b); return new Vector3(x, y + b.h / 2 + 0.7, 1.9); }) } };
 const BEND = `vec4 mvPosition = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
 mvPosition = instanceMatrix * mvPosition;
@@ -26,7 +26,7 @@ mvPosition = viewMatrix * wPos; gl_Position = projectionMatrix * mvPosition;`;
 
 const PAINT = `
 uniform vec3 uMist,uBend;
-uniform float uNight,uGold,uRoom;
+uniform float uNight,uGold,uRoom,uFit;
 varying vec3 vW;
 varying vec4 vLocal;
 `;
@@ -145,7 +145,7 @@ function contactMaterial(){
   };
   return mat;
 }
-function soft(m, { sway = false, ground = null, skin=false } = {}) {
+function soft(m, { sway = false, ground = null, skin=false, fit=skin } = {}) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U, ground ?? {});
     s.vertexShader = 'uniform vec3 uBend; uniform float uTime; varying vec3 vW;\n' + s.vertexShader.replace('#include <project_vertex>', BEND);
@@ -153,15 +153,17 @@ function soft(m, { sway = false, ground = null, skin=false } = {}) {
       float sw = max(0.0, transformed.y - 0.25); transformed.x += sin(uTime * 1.5 + instanceMatrix[3].x * 1.7 + instanceMatrix[3].z) * 0.028 * sw; transformed.z += cos(uTime * 1.2 + instanceMatrix[3].x) * 0.016 * sw;`);
     if (!ground && m.isMeshLambertMaterial) {
       s.vertexShader='attribute float finishType; varying vec4 vLocal;\n'+s.vertexShader.replace('#include <begin_vertex>', 'vLocal=vec4(position,finishType);\n#include <begin_vertex>');
-      s.fragmentShader=PAINT+s.fragmentShader.replace('#include <opaque_fragment>', GRADE + (skin?'outgoingLight+=albedo*vec3(.131,.115,.112)+(.003+.048*edge)*(1.-uNight)+albedo*vec3(.12,.06,.04)*uNight;':'') + (sway ? 'outgoingLight+=vec3(.117,.055,.011)*albedo*(1.-uNight);' : '') + '\n#include <opaque_fragment>');
+      s.fragmentShader=PAINT+s.fragmentShader.replace('#include <opaque_fragment>', GRADE + (skin?'outgoingLight+=albedo*vec3(.131,.115,.112)+(.003+.048*edge)*(1.-uNight)+albedo*vec3(.12,.06,.04)*uNight;':'') + (sway ? 'outgoingLight+=vec3(.117,.055,.011)*albedo*(1.-uNight);' : '') + (fit?FIT:'') + '\n#include <opaque_fragment>');
     }
     if (ground) {
       s.fragmentShader = GROUND_HEAD + s.fragmentShader.replace('#include <color_fragment>', GROUND).replace('#include <opaque_fragment>', GROUND_LIGHT);
     }
   };
-  m.customProgramCacheKey = () => `soft${+skin}${+sway}${+!!ground}`;
+  m.customProgramCacheKey = () => `soft${+skin}${+sway}${+!!ground}${+fit}`;
   return m;
 }
+// Soi gương: đêm hay chiều thì người vẫn hiện đúng màu da, mắt, vải đang chọn
+const FIT = 'outgoingLight=mix(outgoingLight,albedo*(.80+.30*sunward)+vec3(.012),.88*uFit);';
 const GROUND_HEAD = `uniform sampler2D uMap,uNoise; uniform float uTime, uNight; uniform vec3 uLamp[${HOUSES.length}]; varying vec3 vW;
 vec3 hex(int h) { vec3 c = vec3(float((h >> 16) & 255), float((h >> 8) & 255), float(h & 255)) / 255.0; return pow(c, vec3(2.2)); }
 float hsh(vec2 p) { vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -427,7 +429,7 @@ export class View {
 
   people() {
     const mark={stencilWrite:true,stencilRef:2,stencilFunc:519,stencilZPass:7681}; // đánh dấu chỗ thấy được người
-    this.skin=soft(new MeshLambertMaterial({vertexColors:true,...mark}),{skin:true}); this.iris=soft(new MeshLambertMaterial({vertexColors:true,...mark}));
+    this.skin=soft(new MeshLambertMaterial({vertexColors:true,...mark}),{skin:true}); this.iris=soft(new MeshLambertMaterial({vertexColors:true,...mark}),{fit:true});
     this.ghost=soft(new MeshBasicMaterial({color:'#FFF6D8',transparent:true,opacity:.5,depthWrite:false,depthFunc:6,stencilWrite:true,stencilRef:2,stencilFunc:517,stencilZPass:7681})); // khuất sau cây, sau nhà thì hiện bóng mờ
     this.pl = new Group(); this.dress(this.g.d.look); const pl = this.pl; this.crew = new Map();
     this.out.add(pl); this.folk={};
@@ -499,6 +501,11 @@ export class View {
   }
   model(id) { if (id.startsWith('pet:')) { const c = CRITTERS[id.slice(4)]; return [c.body, c.head, c.legs.map(([x, y, z]) => c.leg.map((p) => ({ ...p, p: p.p.map((v, i) => (i % 3 ? v : v * Math.sign(x)) + [x, y, z][i % 3]), n: p.n.map((v, i) => (i % 3 ? v : v * Math.sign(x))), i: x < 0 ? p.i.map((_, j) => p.i[j - j % 3 + [1, 0, 2][j % 3]]) : p.i })))]; } if (ITEMS[id].kind === 'wear') return piece(id); return FISH[id] ?? FLOWERS[id] ?? NATURE[id] ?? FURN[id]; }
 
+  warm() { // còn ở màn tên game: cho card đồ hoạ nhận sẵn mọi khối và mọi kiểu tô, để vào chơi không phải dừng lại nạp
+    if (this.warmed || this.sheet.i < ICONS.length) return; this.warmed = true; const back = [], room = U.uRoom.value;
+    for (const s of [this.in, this.out]) { s.add(this.pl); s.traverse((o) => { back.push([o, o.visible, o.count]); o.visible = true; if (o.isInstancedMesh && !o.count) o.count = 1; }); this.r.render(s, this.cam); }
+    for (const [o, v, n] of back) { o.visible = v; if (n !== undefined) o.count = n; } U.uRoom.value = room; this.setPlace(this.place);
+  }
   resize() {
     const w = innerWidth, h = innerHeight; this.w = w; this.h = h; this.cam.aspect = U.uAspect.value = w / h;
     this.r.setPixelRatio(Math.min(this.dpr, Math.sqrt(2.6e6 / (w * h)))); this.r.setSize(w, h, false);
@@ -540,9 +547,10 @@ export class View {
     let tall, tx, ty, tz, pitch;
     if (inside) { tall = Math.max(7.64, (ROOM.w + 2.3) / free); tx = (ROOM.w - 1) / 2; ty = .49; tz = (ROOM.d - 1) / 2 + 0.1; pitch = 40; } else { tall = Math.max(6.65, 8.5 / free) * this.zoom; tx = pl.x; ty = 1.10; tz = pl.z - .45; pitch = 34; }
     if (n > .001) { tall = lerp(tall, 2.75, n); tx = lerp(tx, pl.x, n); ty = lerp(ty, .84, n); tz = lerp(tz, pl.z, n); pitch = lerp(pitch, 20, n); } // soi đồ mặc: lại gần, thấp xuống
-    this.focus.x = lerp(this.focus.x, tx, k); this.focus.z = lerp(this.focus.z, tz, k); this.tall = this.jump ? tall : lerp(this.tall, tall, ease(dt, 0.2)); const dist = this.tall / 2 / tan, a = pitch * Math.PI / 180; this.jump = false;
+    // đúng công thức bám theo, nên lỡ một khung hay đổi từ 120Hz xuống 60Hz người cũng không giật lùi
+    for (const [a, to] of [['x', tx], ['z', tz]]) { const q = 'to' + a, v = this.jump || !dt ? 0 : (to - (this.focus[q] ?? to)) / dt * .16; this.focus[a] = this.jump ? to : to - v + (this.focus[a] - (this.focus[q] ?? to) + v) * (1 - k); this.focus[q] = to; } this.tall = this.jump ? tall : lerp(this.tall, tall, ease(dt, 0.2)); const dist = this.tall / 2 / tan, a = pitch * Math.PI / 180; this.jump = false;
     cam.position.set(this.focus.x, ty + Math.sin(a) * dist, this.focus.z + Math.cos(a) * dist); cam.lookAt(this.focus.x, ty, this.focus.z);
-    cam.setViewOffset(this.w, this.h, this.side * this.w / 2, (this.lift = this.jump ? this.toLift : lerp(this.lift, this.toLift, ease(dt, 0.12))) * this.h, this.w, this.h); cam.updateMatrixWorld(); U.uBend.value.z=this.focus.x; U.uBend.value.x = this.focus.z; U.uBend.value.y = inside ? 0 : 0.0148;
+    cam.setViewOffset(this.w, this.h, this.side * this.w / 2, (this.lift = this.jump ? this.toLift : lerp(this.lift, this.toLift, ease(dt, 0.12))) * this.h, this.w, this.h); cam.updateMatrixWorld(); U.uFit.value = n; U.uBend.value.z=this.focus.x; U.uBend.value.x = this.focus.z; U.uBend.value.y = inside ? 0 : 0.0148;
     farZ=this.focus.z-FAR; this.eye={y:cam.position.y,z:cam.position.z,s:Math.sin(a),c:Math.cos(a),t:tan,a:aspect,mx:this.side,my:this.lift*2};
 
     if(!inside){

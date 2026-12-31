@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { ITEMS, FOLK, GOALS, PETS, TASKS, of } from './js/data.js';
 import { makeIsland, findPath, HOUSES, N, key } from './js/island.js';
+import { Pace } from './js/pace.js';
 import { Game, RULE, ROOM, KEY, isTree, nick, neat } from './js/game.js';
 
 const mem = (v) => ({ v, getItem() { return this.v ?? null; }, setItem(_, s) { this.v = s; } });
@@ -76,4 +77,11 @@ for (const bad of ['{', 'null', '[]', '7', '{"seed":5,"bag":{"__proto__":3,"xoai
   { const q = new Game(mem(bad)); assert(q.d.coins >= 0 && q.d.room.length === 0 && !q.has('zzz') && q.has('xoai') === 0); assert(q.save()); assert.equal(q.d.look.mu, 'nonla'); assert.equal(q.d.look.quan, 'quankem'); assert.equal(q.d.look.da, 1); if (bad.includes('aodai')) assert(q.d.look.ao === 'aodai' && q.d.look.toc === 3 && !q.d.closet.includes('zz')); }
 { const q = new Game({ getItem() { throw new Error('chặn'); }, setItem() { throw new Error('đầy'); } }); assert(!q.save()); assert(q.shake(q.d.plants.find(isTree))); }
 for (const a of [...Array(30)].map(() => Math.random() * N | 0)) assert.equal(findPath(() => false, a, a, () => false), null);
+{ // nhịp khung hình ở màn 60, 90, 120Hz, đồng hồ làm tròn từng mili giây
+  const run = (p, n, f) => { const out = []; for (let i = 0; i < n; i++) { const r = p.add(f(i)); if (r) out.push(r); } return out; }, vsync = (hz) => { let a = 0; return () => { const b = a; a += 1000 / hz; return Math.round(a) - Math.round(b); }; };
+  for (const hz of [60, 90, 120]) { const p = new Pace(), f = vsync(hz); assert.deepEqual(run(p, 600, f), []); assert(Math.abs(p.step - 1000 / hz) < 0.3, `màn ${hz}Hz đo ra ${p.step}`); const s = new Set(Array.from({ length: 60 }, () => p.even(f()).toFixed(3))); assert.equal(s.size, 1); assert(Math.abs(p.even(2000 / hz) - 2 * p.step) < 0.01); }
+  const slow = new Pace(); run(slow, 120, () => 16.7); assert.deepEqual(run(slow, 180, (i) => (i % 3 ? 16.7 : 33.4)), ['down']); assert.deepEqual(run(slow, 200, () => 16.7), []); assert.equal(slow.poor, true); // giảm nét xong mượt lại thì giữ
+  const saver = new Pace(); run(saver, 120, () => 16.7); assert.deepEqual(run(saver, 900, () => 33.3), ['down', 'back']); // bật tiết kiệm pin: nhịp 30Hz là do máy ép, phải trả lại độ nét
+  assert.deepEqual(run(new Pace(), 900, () => 33.3), []);
+}
 console.log(`OK · ${seeds} đảo đều đi được hết, ít nhất ${fewest} cây; luật chơi và lưu đều đúng`);

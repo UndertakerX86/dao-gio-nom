@@ -50,11 +50,11 @@ button.main, #start, #upright button, .oops button { background: var(--ngoc); co
 #next { position: absolute; right: 34px; bottom: 14px; border: 8px solid transparent; border-top: 11px solid var(--ngoc); border-bottom: 0; animation: nod .5s infinite alternate; }
 #picks { position: absolute; right: -6px; bottom: calc(100% + 10px); display: flex; flex-direction: column; gap: 8px; align-items: flex-end; } #picks button { background: var(--giay); font-size: 18px; padding: 8px 24px; } #picks button:first-child { background: var(--xoai); } #picks:has(button:nth-child(4)) { display: grid; grid-template-columns: auto auto; } #picks:has(button:nth-child(4)) button { width: 100%; }
 [data-who=tam] #who { background: #7560A8; }
-#emotes { position: fixed; inset: 0; pointer-events: none; } #emotes span { position: absolute; left: 0; top: 0; min-width: 34px; text-align: center; background: var(--giay); color: var(--san); font-weight: 800; font-size: 20px; line-height: 1; padding: 8px 10px 5px; border-radius: 18px 18px 18px 5px; }
+#emotes { position: fixed; inset: 0; pointer-events: none; } #emotes span { will-change: transform; position: absolute; left: 0; top: 0; min-width: 34px; text-align: center; background: var(--giay); color: var(--san); font-weight: 800; font-size: 20px; line-height: 1; padding: 8px 10px 5px; border-radius: 18px 18px 18px 5px; }
 
-#panel { position: fixed; right: 0; top: 0; bottom: 0; width: 46%; min-width: 320px; background: var(--giay); border-radius: 32px 0 0 32px; padding: var(--t) var(--r) 0 18px; display: flex; flex-direction: column; animation: slide .2s ease-out; z-index: 3; }
+#panel { position: fixed; right: 0; top: 0; bottom: 0; width: 46%; min-width: calc(306px + var(--r)); background: var(--giay); border-radius: 32px 0 0 32px; padding: var(--t) var(--r) 0 18px; display: flex; flex-direction: column; animation: slide .2s ease-out; z-index: 3; }
 #panel header { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; } #panel h2 { font-size: 23px; font-weight: 800; flex: 1; }
-nav { display: flex; gap: 2px; flex: 1; min-width: 0; } nav button { padding: 6px 11px; background: none; color: var(--mo); white-space: nowrap; } nav button[aria-selected=true] { background: var(--muc); color: #fff; }
+nav { display: flex; gap: 2px; flex: 1; min-width: 0; } nav button { flex: auto; padding: 6px clamp(3px, .7vw, 11px); font-size: clamp(14.5px, 1.75vw, 16px); background: none; color: var(--mo); white-space: nowrap; } nav button[aria-selected=true] { background: var(--muc); color: #fff; }
 .x { min-width: 44px; padding: 0 14px; } .scroll { flex: 1; min-height: 0; overflow: auto; touch-action: pan-y; padding: 2px 2px 14px; overscroll-behavior: contain; }
 #panel h3 { font-size: 16px; color: var(--mo); font-weight: 700; margin: 6px 0 4px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 8px; }
@@ -79,7 +79,7 @@ h1 { font-size: clamp(52px, 19vh, 104px); line-height: 1.1; font-weight: 800; co
 #upright i { width: 62px; height: 106px; border: 6px solid #fff; border-radius: 15px; margin-bottom: 22px; animation: tip 1.8s ease-in-out infinite; }
 @media (orientation: portrait) and (max-width: 700px) { #upright { display: flex; } }
 @media (min-height: 600px) { #panel { width: 42%; max-width: 560px; } .grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); } }
-@media (max-width: 700px) { nav button { padding: 6px 7px; font-size: 14.5px; } #panel { padding-left: 12px; } .do button { padding: 6px 12px; } #talk { font-size: 17px; } }
+@media (max-width: 700px) { #panel { padding-left: 12px; } .do button { padding: 6px 12px; } #talk { font-size: 17px; } }
 @keyframes up { from { transform: translateY(16px); opacity: 0; } } @keyframes slide { from { transform: translateX(40px); opacity: 0; } } @keyframes pop { 40% { scale: 1.15; } } @keyframes throb { to { scale: 1.09; } } @keyframes nod { to { translate: 0 4px; } } @keyframes tip { 0%, 25% { rotate: 0deg; } 60%, 100% { rotate: 90deg; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition-duration: .01s !important; } }
 

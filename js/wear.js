@@ -2,7 +2,7 @@
 import { ITEMS } from './data.js';
 import { O, B, K, C, two, loop, decal, eyes, cheeks, smile, kid, tip, blossom, daisy, pearl, plank, hat, horn, shell, step } from './models.js';
 
-export const SKIN = ['#FCDCBE', '#F6C9A0', '#E2AB7D', '#B67C54', '#855A3E'], HAIR = ['#503138', '#2B2A33', '#8F5B39', '#DDA353', '#C65149', '#6A8CC2', '#E89AB2', '#DAD5CE'], EYES = ['#2B2A3A', '#6B4128', '#2C6E56', '#33579B'];
+export const SKIN = ['#FFE6D6', '#F6C9A0', '#DE9F6B', '#AD6C41', '#6F4429'], HAIR = ['#503138', '#2B2A33', '#8F5B39', '#DDA353', '#C65149', '#6A8CC2', '#E89AB2', '#DAD5CE'], EYES = ['#2B2A3A', '#8A4B26', '#23805F', '#2F63C4'];
 export const HAIRS = ['Tóc bob', 'Tóc ngắn', 'Tóc dài', 'Hai bím', 'Đuôi ngựa'];
 
 const fringe = (a) => .60 - .42 * (a - .3) ** 2, cut = (low, back = low) => (a) => { const s = step(.98, 1.24, Math.abs(a)); return fringe(a) * (1 - s) + s * (low + (back - low) * step(1.6, 2.4, Math.abs(a))); };

@@ -58,11 +58,14 @@ export function play(name, arg) {
   FX[name](arg);
 }
 
+// Chỉ đặt lại âm lượng khi nó đổi thật: đặt đi đặt lại nhiều lần mỗi giây thì hàng lệnh dài mãi ra, chơi càng lâu càng nặng
+function glide(p, v, tau) { if (p.want !== undefined && Math.abs(p.want - v) < 0.004) return; p.want = v; p.cancelScheduledValues(ctx.currentTime); p.setTargetAtTime(v, ctx.currentTime, tau); }
+
 // Nhạc nền: xếp trước từng ô nhịp, đổi bài theo giờ khi hết câu
 let band = null, song = null, bar = 0, next = 0;
 export function music(hour) {
   if (!ctx || ctx.state !== 'running') return;
-  if (!band) { band = ctx.createGain(); band.gain.value = 0; band.connect(master); } band.gain.setTargetAtTime(sound.on && sound.music ? 0.55 : 0, ctx.currentTime, 0.5);
+  if (!band) { band = ctx.createGain(); band.gain.value = 0; band.connect(master); } glide(band.gain, sound.on && sound.music ? 0.55 : 0, 0.5);
   if (!sound.on || !sound.music) { song = null; return; }
   const now = songAt(hour); if (!song || (song !== now && bar % 4 === 0)) { song = now; bar = 0; } if (next < ctx.currentTime) next = ctx.currentTime + 0.25;
   while (next < ctx.currentTime + 0.5) next += playBar(ctx, band, song, bar++, next);
@@ -70,8 +73,8 @@ export function music(hour) {
 
 // Tiếng sóng rì rào, to dần khi tới gần biển
 let sea = null;
-export function waves(level, t) {
+export function waves(level) {
   if (!sound.on || !ctx || ctx.state !== 'running') return;
-  if (!sea) { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(); sea = ctx.createGain(); s.buffer = noiseBuf; s.loop = true; f.type = 'lowpass'; f.frequency.value = 520; sea.gain.value = 0; s.connect(f); f.connect(sea); sea.connect(master); s.start(); }
-  sea.gain.setTargetAtTime(level * (0.05 + 0.035 * Math.sin(t * 0.75)), ctx.currentTime, 0.4);
+  if (!sea) { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(); sea = ctx.createGain(); s.buffer = noiseBuf; s.loop = true; f.type = 'lowpass'; f.frequency.value = 520; sea.gain.value = 0; s.connect(f); f.connect(sea); const swell = ctx.createGain(), lfo = ctx.createOscillator(), deep = ctx.createGain(); swell.gain.value = 0.05; lfo.frequency.value = 0.12; deep.gain.value = 0.035; lfo.connect(deep); deep.connect(swell.gain); sea.connect(swell); swell.connect(master); s.start(); lfo.start(); }
+  glide(sea.gain, Math.round(level * 20) / 20, 0.4);
 }

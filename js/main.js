@@ -6,6 +6,7 @@ import { SKIN, HAIR, EYES, HAIRS } from './wear.js';
 import { View, turnTo } from './view.js';
 import { sound, unlock, hush, play, waves, music } from './audio.js';
 import { host, visit as sail, newCode, CODE } from './net.js';
+import { Pace } from './pace.js';
 
 const $ = (id) => document.getElementById(id), canvas = $('c'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), pickOne = (a) => a[Math.floor(Math.random() * a.length)];
@@ -169,7 +170,10 @@ function visit(v) { // đi tới gần một người khác để tán gẫu; xa
 }
 function emote(v, text, t = 1.6) { v.emo = text; v.emoT = t; }
 const bub = (v, k, cls = '') => (v[k] ??= $('emotes').appendChild(Object.assign(document.createElement('span'), { className: cls, hidden: true })));
-function put(b, text, x, y, z) { const [a, q] = text ? view.screen(x, y, z) : [0, 0], on = !!text && a > 20 && a < innerWidth - 20 && q > 40 && q < innerHeight; b.hidden = !on; if (on) { if (b.textContent !== text) b.textContent = text; b.style.transform = `translate(${a | 0}px, ${q | 0}px) translate(-50%, -100%)`; } }
+function put(b, text, x, y, z) { // không đọc innerWidth ở đây: mỗi lần đọc là trình duyệt phải tính lại bố cục cả trang
+  if (!text && b.off) return; const [a, q] = text ? view.screen(x, y, z) : [0, 0], on = !!text && a > 20 && a < view.w - 20 && q > 40 && q < view.h; if (b.off !== !on) b.hidden = b.off = !on;
+  if (on) { if (b.said !== text) b.textContent = b.said = text; b.style.transform = `translate(${a.toFixed(1)}px, ${q.toFixed(1)}px) translate(-50%, -100%)`; }
+}
 function drawEmotes() { // bong bóng trên đầu: "!" là đang có chuyện nhờ mình; bạn cùng chơi thì có thêm tên
   const off = mode !== 'play' || panel || busy, inside = place === 'in';
   for (const v of folk) put(bub(v, 'b'), inside || off || Math.hypot(v.x - pl.x, v.z - pl.z) > 9 ? '' : v.emoT > 0 ? v.emo : g.ask(v.id) && v.told !== g.d.day ? '!' : '', v.x, v.id === 'tam' ? 2.05 : 1.75, v.z);
@@ -457,10 +461,10 @@ function calmDown() { clearTimeout(cheerId); if (!document.body.classList.contai
 async function prize() { hud(); if (busy || fish || panel) return; let up = null, sum = 0; for (let r; (r = g.rankUp());) { sum += r.coins; up = { ...r, pet: r.pet ?? up?.pet, id: r.id ?? up?.id }; }
   if (up) { play('win'); hud(true); if (place === 'out') view.burst(pl.x, 1.6, pl.z, 18, { up: 1.8, size: 0.09 }); if (up.pet) petSel = up.pet; cheer(`Lên cấp đảo ${up.lv}!`, `+${sum.toLocaleString('vi-VN')} xu${up.id ? ` và ${low(up.id)}, đã vào tủ đồ` : ''}`, up.pet ? `Đón được ${PETS[up.pet].name} rồi, xem mục Thú nuôi` : ''); }
   if (!g.won) return; g.won = false; play('win'); hud(true); await say(folk[0], ['Con quen đảo lẹ ghê! Bà gởi con chút đỉnh nè.', `Cầm ${GOAL_PRIZE} xu này sắm sửa. Còn lại cứ sống thong thả, ở đây không ai hối đâu.`]); }
-let tick = 0;
+let tick = 0, aim = '';
 function clock() {
   const d = now(), t = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; if ($('time').textContent !== t) { $('time').textContent = t; $('date').textContent = `${['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'][d.getDay()]}, ${d.getDate()}/${d.getMonth() + 1}`; if (g.rollDay()) g.save(); }
-  const a = goalSpot(); $('goalArrow').hidden = !a; if (a) $('goalArrow').style.rotate = `${Math.atan2(a[0] - pl.x, -(a[1] - pl.z))}rad`;
+  const a = goalSpot(); $('goalArrow').hidden = !a; if (a) { const r = Math.atan2(a[0] - pl.x, -(a[1] - pl.z)).toFixed(1); if (r !== aim) $('goalArrow').style.rotate = `${aim = r}rad`; }
 }
 function goalSpot() { // chỗ cần tới cho việc đang làm: [x, z, độ cao mũi tên]
   const k = g.goal?.key; if (!k || guest || place === 'in' || mode !== 'play') return null; const s = folk[0];
@@ -524,16 +528,17 @@ addEventListener('resize', () => view.resize()); canvas.addEventListener('contex
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 
 // ----- vòng lặp
-let last = 0, t0 = 0, slow = 0, label = '';
-function tune(ms) { // máy đuối thì giảm hẳn một nấc rồi giữ nguyên; tăng giảm qua lại mới là thứ gây khựng
-  if (ms > 120 || t0 < 40 && ++t0) return; slow = ms > 21 ? slow + 1 : Math.max(0, slow - 0.5); if (slow < 30) return; slow = 0;
-  if (view.dpr > 1) { view.dpr = Math.max(1, view.dpr - 0.5); view.resize(); } else if (view.out.sun.castShadow) view.noShadow();
+let last = 0, label = '', hot = false;
+const pace = new Pace();
+function tune(ms) { // máy đuối thì giảm một nấc; giảm mà không mượt hơn thì trả lại độ nét và thôi hẳn
+  const act = pace.add(ms); if (act === 'back') { view.dpr = pace.old; view.resize(); } if (act !== 'down') return;
+  if (view.dpr > (pace.poor ? 1 : 1.5)) { pace.old = view.dpr; view.dpr -= 0.5; view.resize(); } else if (pace.poor && view.out.sun.castShadow) { view.noShadow(); pace.done = true; } else pace.done = true;
 }
 function frame(t) {
-  requestAnimationFrame(frame); const ms = t - last; last = t; const dt = Math.min(0.05, ms / 1000); if (ms > 0) tune(ms); if (upright.matches) return;
-  walk(dt); if (place === 'out' || net) roam(dt); for (const c of crew.values()) follow(c, dt); petStep(dt); fishing(dt); if ((tick += dt) > 0.12) { tick = 0; clock(); target = findTarget(); waves(place === 'in' ? 0.1 : clamp(1.15 - g.isle.land(pl.x, pl.z) / 11, 0.15, 1), t / 1000); if (mode === 'play') music(hourNow()); }
-  const f = fish, text = f ? (f.state === 'show' ? 'Cất đi' : 'Kéo!') : target?.label ?? ''; if (text !== label) { label = text; $('act').textContent = text; $('act').hidden = !text; } $('act').classList.toggle('hot', f?.state === 'bite');
-  view.makeIcons(mode === 'title' ? 4 : 1);
+  requestAnimationFrame(frame); const ms = t - last; last = t; if (ms <= 0) return; if (mode === 'play' && !document.hidden) tune(ms); const dt = Math.min(0.05, pace.even(ms) / 1000); if (upright.matches) return;
+  walk(dt); if (place === 'out' || net) roam(dt); for (const c of crew.values()) follow(c, dt); petStep(dt); fishing(dt); if ((tick += dt) > 0.12) { tick = 0; clock(); target = findTarget(); waves(place === 'in' ? 0.1 : clamp(1.15 - g.isle.land(pl.x, pl.z) / 11, 0.15, 1)); if (mode === 'play') music(hourNow()); }
+  const f = fish, text = f ? (f.state === 'show' ? 'Cất đi' : 'Kéo!') : target?.label ?? ''; if (text !== label) { label = text; $('act').textContent = text; $('act').hidden = !text; } if (hot !== (hot = f?.state === 'bite')) $('act').classList.toggle('hot', hot);
+  view.makeIcons(mode === 'title' ? 4 : 1); if (mode === 'title') view.warm();
   view.draw(dt, { pl, folk, fish, crew: [...crew.values()], pets: petsHere(), mark: goalSpot(), hour: hourNow(), calm: calm.matches, held: showing ?? fish?.id }); drawEmotes();
 }
 const upright = matchMedia('(orientation: portrait) and (max-width: 700px)');
