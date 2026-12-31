@@ -78,10 +78,12 @@ for (const bad of ['{', 'null', '[]', '7', '{"seed":5,"bag":{"__proto__":3,"xoai
 { const q = new Game({ getItem() { throw new Error('chặn'); }, setItem() { throw new Error('đầy'); } }); assert(!q.save()); assert(q.shake(q.d.plants.find(isTree))); }
 for (const a of [...Array(30)].map(() => Math.random() * N | 0)) assert.equal(findPath(() => false, a, a, () => false), null);
 { // nhịp khung hình ở màn 60, 90, 120Hz, đồng hồ làm tròn từng mili giây
-  const run = (p, n, f) => { const out = []; for (let i = 0; i < n; i++) { const r = p.add(f(i)); if (r) out.push(r); } return out; }, vsync = (hz) => { let a = 0; return () => { const b = a; a += 1000 / hz; return Math.round(a) - Math.round(b); }; };
+  const run = (p, n, f) => { const out = []; for (let i = 0; i < n; i++) if (p.add(f(i))) out.push(p.level); return out; }, vsync = (hz) => { let a = 0; return () => { const b = a; a += 1000 / hz; return Math.round(a) - Math.round(b); }; };
   for (const hz of [60, 90, 120]) { const p = new Pace(), f = vsync(hz); assert.deepEqual(run(p, 600, f), []); assert(Math.abs(p.step - 1000 / hz) < 0.3, `màn ${hz}Hz đo ra ${p.step}`); const s = new Set(Array.from({ length: 60 }, () => p.even(f()).toFixed(3))); assert.equal(s.size, 1); assert(Math.abs(p.even(2000 / hz) - 2 * p.step) < 0.01); }
-  const slow = new Pace(); run(slow, 120, () => 16.7); assert.deepEqual(run(slow, 180, (i) => (i % 3 ? 16.7 : 33.4)), ['down']); assert.deepEqual(run(slow, 200, () => 16.7), []); assert.equal(slow.poor, true); // giảm nét xong mượt lại thì giữ
-  const saver = new Pace(); run(saver, 120, () => 16.7); assert.deepEqual(run(saver, 900, () => 33.3), ['down', 'back']); // bật tiết kiệm pin: nhịp 30Hz là do máy ép, phải trả lại độ nét
+  const lag = (i) => (i % 3 ? 16.7 : 33.4), fine = () => 16.7;
+  const slow = new Pace(); run(slow, 120, fine); assert.deepEqual(run(slow, 180, lag), [1]); assert.deepEqual(run(slow, 18000, fine), []); assert.deepEqual(run(slow, 180, lag), [2]); // đỡ rồi thì giữ, nhưng chơi lâu máy nóng lên vẫn hạ tiếp được
+  const saver = new Pace(); run(saver, 120, fine); assert.deepEqual(run(saver, 9000, () => 33.3), [1, 2, 0]); // tiết kiệm pin: nhịp 30Hz là do máy ép, phải trả lại độ nét và thôi thử
+  const weak = new Pace(); run(weak, 120, fine); let load = 40; const hot = []; for (let i = 0; i < 6000; i++) if (weak.add(i % 2 ? load : 16.7)) { hot.push(weak.level); load = [40, 40, 34, 28, 17][weak.level]; } assert.equal(hot.at(-1), 4, 'máy yếu phải xuống tới nấc nhẹ nhất: ' + hot);
   assert.deepEqual(run(new Pace(), 900, () => 33.3), []);
 }
 { // bắt bọ, đào, gõ đá, chế đồ, bảo tàng

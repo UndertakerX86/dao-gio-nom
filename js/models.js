@@ -30,11 +30,13 @@ function finish(P, Nn, I, c, x, y, z, rot) {
   }
   return { p, n, k, i: I, finish:finishes.get(c)??0, eye:(c==='muc'||c==='trang') && y>.72 && z>.13 };
 }
-const fit = (r, n) => Math.max(5, Math.min(n, Math.ceil(52 * Math.sqrt(r)))); // số cạnh vừa đủ tròn theo cỡ thật trên màn hình: khối bé không cần nhiều mặt
+let fine = 52; // người và quần áo có lúc soi gần nên mịn; cảnh vật luôn đứng xa nên thưa hơn, để điện thoại đỡ nóng
+const fit = (r, n) => Math.max(5, Math.min(n, Math.ceil(fine * Math.sqrt(r)))); // số cạnh vừa đủ tròn theo cỡ thật trên màn hình: khối bé không cần nhiều mặt
 // Khối tròn; e nhỏ thì thành hộp bo góc. x, y, z là tâm.
 export function O(c, w, h, d, x = 0, y = 0, z = 0, rot = null, e = 1, U = 0, V = 0) {
   const big = Math.max(w, h, d); U ||= big > .45 ? 20 : big > .185 ? 14 : 9; V ||= big > .45 ? 12 : big > .185 ? 9 : 6;
   if (e === 1) { U = fit(Math.max(w, d) / 2, U); V = Math.max(3, Math.min(V, Math.ceil(fit(big / 2, 99) / 1.7))); }
+  if (e < 1 && fine < 52 && big < 1.3) { U = Math.min(U, 12); V = Math.min(V, 5); }
   const P = [], Q = [], I = [], pw = (v, q) => Math.sign(v) * Math.abs(v) ** q;
   for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) {
     let a = i / U * Math.PI * 2, b = j / V * Math.PI - Math.PI / 2;
@@ -142,6 +144,7 @@ export const FOLKS = {
 
 
 // Low-cost handmade surfaces for small repeated details.
+fine = 34;
 function plank(c,w,h,d,x,y,z,rot){
   if(Math.min(w,h,d)>.098 && Math.max(w,h,d)>.37)
     return O(c,w,h,d,x,y,z,rot,.22,12,6);
@@ -568,6 +571,7 @@ FURN.tu.push(two(s=>plank('god',.276,.81,.034,s*.209,.793,.417)),two(s=>plank('g
 FURN.longden.push(loop(10,(i,a)=>bead('rom',.021,.387,.024,.25*Math.cos(a),1.18,.12+.25*Math.sin(a))));
 
 // ----- quà thú nuôi kiếm về
+fine = 52;
 const nest=(r,y)=>[O('romd',r*2,.13,r*2,0,y,0,null,1,20,8),loop(14,(i,a)=>plank(i%2?'rom':'#D3A95C',r*.62,.035,.045,r*.92*Math.sin(a),y+.03+(i%3)*.022,r*.92*Math.cos(a),[0,a+.25,(i%2?.18:-.18)]))];
 const egg=(c,x,y,z,k,rz=0)=>[O(c,.25*k,.33*k,.25*k,x,y,z,[0,0,rz],1,22,16)];
 NATURE.trungga=[nest(.24,.06),egg('#FFDDBD',0,.22,0,1.12)];

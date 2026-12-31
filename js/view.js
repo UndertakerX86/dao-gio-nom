@@ -530,7 +530,6 @@ export class View {
     const w = innerWidth, h = innerHeight; this.w = w; this.h = h; this.cam.aspect = U.uAspect.value = w / h;
     this.r.setPixelRatio(Math.min(this.dpr, Math.sqrt(2.6e6 / (w * h)))); this.r.setSize(w, h, false);
   }
-  noShadow() { this.out.sun.castShadow = false; } // máy rất yếu: bỏ bóng đổ, vẫn còn vệt tối dưới chân
   burst(x, y, z, n, { up = 2, size = 0.10, life = 0.5, spread = 1 } = {}) { for (let i = 0; i < n; i++) { const a = Math.PI * 2 * (i + Math.random()) / n, s = (0.5 + Math.random()) * spread; this.bits.push({ x, y, z, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: up * (0.6 + Math.random() * 0.6), life, max: life, size: size * (0.7 + Math.random() * 0.7) }); } }
   shake(p) { this.shaken.set(p, 0.7); }
 

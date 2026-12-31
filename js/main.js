@@ -263,9 +263,9 @@ function castAt(w) {
   stop(); pl.toYaw = Math.atan2(w.x - pl.x, w.z - pl.z); const n = Math.floor(Math.random() * 3), at = 1.6 + n * 1.0 + Math.random() * 1.8;
   fish = { state: 'cast', t: 0, x: w.x, z: w.z, at: w.at, dip: 0, pull: 0, bite: at, nib: Array.from({ length: n }, (_, i) => 0.9 + i * 1.0 + Math.random() * 0.4) }; play('cast');
 }
-function endFish() { fish = null; view.hold(null); view.toZoom = 1; $('catch').hidden = true; }
+function endFish() { fish = null; view.hold(null); $('catch').hidden = true; }
 function fishing(dt) {
-  const f = fish; if (!f) return; f.t += dt; f.dip = Math.max(0, f.dip - dt * (f.state === 'bite' ? 0 : 3)); view.toZoom = f.state === 'show' ? 0.8 : 0.9;
+  const f = fish; if (!f) return; f.t += dt; f.dip = Math.max(0, f.dip - dt * (f.state === 'bite' ? 0 : 3));
   if (f.state === 'cast' && f.t > 0.57) { f.state = 'wait'; f.t = 0; play('plop'); view.burst(f.x, 0, f.z, 7, { up: 1.4, size: 0.07 }); }
   else if (f.state === 'wait') { if (f.nib.length && f.t > f.nib[0]) { f.nib.shift(); f.dip = 0.45; play('nibble'); } if (f.t > f.bite) { f.state = 'bite'; f.t = 0; f.dip = 1; play('bite'); navigator.vibrate?.(60); view.burst(f.x, 0, f.z, 10, { up: 2, size: 0.09 }); } }
   else if (f.state === 'bite' && f.t > 1.0) { endFish(); play('miss'); toast('Cá nhả mồi mất rồi. Phao chìm hẳn là kéo ngay nhé!'); }
@@ -349,7 +349,7 @@ const low = (id) => ITEMS[id].name[0].toLowerCase() + ITEMS[id].name.slice(1);
 const one = (id) => `${{ fish: 'con', fruit: 'quả', flower: 'bông', shell: 'con' }[ITEMS[id].kind] ?? 'món'} ${low(id)}`.replace('con sò', 'vỏ sò').replace(/con (cá)/, 'con $1');
 let skip = null;
 async function say(who, lines, choices = null) { // trả về số thứ tự lựa chọn
-  const box = $('talk'), was = busy; busy = true; stop(); box.hidden = false; document.body.classList.add('talking'); box.dataset.who = who?.id ?? ''; $('who').textContent = who?.name ?? ''; $('who').hidden = !who; $('picks').replaceChildren(); if (who) who.talk = true; view.toZoom = who ? 0.82 : 1; view.toSide = who ? 0.4 : 0; view.toLift = who ? 0.13 : 0;
+  const box = $('talk'), was = busy; busy = true; stop(); box.hidden = false; document.body.classList.add('talking'); box.dataset.who = who?.id ?? ''; $('who').textContent = who?.name ?? ''; $('who').hidden = !who; $('picks').replaceChildren(); if (who) who.talk = true; view.toSide = who ? 0.4 : 0; view.toLift = who ? 0.13 : 0;
   let got = 0;
   for (let i = 0; i < lines.length; i++) {
     const text = lines[i], last = i === lines.length - 1; $('words').textContent = ''; $('next').hidden = true; let full = false; skip = () => { full = true; };
@@ -359,7 +359,7 @@ async function say(who, lines, choices = null) { // trả về số thứ tự l
     else { $('next').hidden = false; await new Promise((r) => { skip = r; }); play('tap'); }
     if (who) who.talk = !last;
   }
-  skip = null; box.hidden = true; document.body.classList.remove('talking'); if (who) who.talk = false; view.toZoom = 1; view.toSide = view.toLift = 0; busy = was; return got;
+  skip = null; box.hidden = true; document.body.classList.remove('talking'); if (who) who.talk = false; view.toSide = view.toLift = 0; busy = was; return got;
 }
 function aside(v) { // bước sang bên cạnh để cả hai cùng thấy mặt, không ai che ai
   const s0 = pl.x < v.x ? -1 : 1; for (const s of [s0, -s0]) { const x = v.x + s * 1.2, z = v.z + 0.42; if (!free(x, z)) continue; pl.slide = { x, z, t: 0.7, yaw: -s * 1.1 }; return; }
@@ -631,7 +631,7 @@ $('acc').onclick = openAcc; $('tk').onsubmit = (e) => { e.preventDefault(); ente
 $('tkOut').onclick = () => tryAcc(async () => { mine.save(); await cloud.leave(); reborn(); });
 $('pickNet').onclick = () => { cloud.take(pickRow); reborn(); }; $('pickHere').onclick = () => tryAcc(async () => { cloud.spare(JSON.stringify(pickRow.save)); cloud.patch({ ban: pickRow.ban, h: 0, next: null }); await cloud.push(); pickRow = null; $('tk').hidden = true; });
 const upload = (hide) => { if (cloud.me?.rt && !clash && !pickRow && !gone && !looking) cloud.push(hide).catch((e) => { if (e.clash) { clash = true; toast('Đảo này vừa được chơi ở máy khác. Mở lại game để chọn đảo nhé.'); } }); }; // lỗi mạng thì lần sau gửi lại
-if (cloud.me?.rt) { if (!guest) looking = lookUp(cloud.boot).catch(() => {}).finally(() => { looking = null; }); setInterval(() => { if (!document.hidden) { mine.save(); upload(); } }, 45e3); }
+if (cloud.me?.rt && !guest) looking = lookUp(cloud.boot).catch(() => {}).finally(() => { looking = null; }); cloud.find().then((ok) => ok && drawAcc()); setInterval(() => { if (!document.hidden && cloud.me?.rt) { mine.save(); upload(); } }, 45e3);
 drawAcc();
 const wake = () => { if (cloud.me?.rt && !guest && !net && !gone && !pickRow && !looking) { const raw = cloud.raw(); looking = lookUp(raw).catch(() => {}).finally(() => { looking = null; }); } }; // mở lại sau khi đã chơi ở máy khác
 $('start').onclick = start; $('turnMe').onclick = wide; $('toFriend').onclick = DO.visit;
@@ -639,15 +639,13 @@ const leave = () => { if (place === 'out' && mode === 'play') g.d.pos = [+pl.x.t
 addEventListener('pagehide', () => { leave(); net?.close(); upload(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { leave(); upload(true); } else { if (mode === 'play') unlock(); wake(); } });
 addEventListener('storage', (e) => { if (e.key === KEY && document.hidden && !net) location.reload(); }); // chơi ở thẻ khác thì thẻ này đọc lại
 addEventListener('resize', () => view.resize()); canvas.addEventListener('contextmenu', (e) => e.preventDefault()); canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
-document.addEventListener('gesturestart', (e) => e.preventDefault());
+for (const k of ['gesturestart', 'dblclick']) document.addEventListener(k, (e) => e.preventDefault(), { passive: false }); // iPhone: chụm hai ngón hay chạm hai lần đều không phóng to trang
 
 // ----- vòng lặp
 let last = 0, label = '', hot = false;
 const pace = new Pace();
-function tune(ms) { // máy đuối thì giảm một nấc; giảm mà không mượt hơn thì trả lại độ nét và thôi hẳn
-  const act = pace.add(ms); if (act === 'back') { view.dpr = pace.old; view.resize(); } if (act !== 'down') return;
-  if (view.dpr > (pace.poor ? 1 : 1.5)) { pace.old = view.dpr; view.dpr -= 0.5; view.resize(); } else if (pace.poor && view.out.sun.castShadow) { view.noShadow(); pace.done = true; } else pace.done = true;
-}
+const DPR = view.dpr; // độ nét của máy này
+function tune(ms) { if (!pace.add(ms)) return; view.dpr = Math.min(DPR, [2, 1.6, 1.3, 1, 1][pace.level]); view.out.sun.castShadow = pace.level < 4; view.resize(); } // nấc cuối bỏ bóng đổ, vẫn còn vệt tối dưới chân
 function frame(t) {
   requestAnimationFrame(frame); const ms = t - last; last = t; if (ms <= 0) return; if (mode === 'play' && !document.hidden) tune(ms); const dt = Math.min(0.05, pace.even(ms) / 1000); if (upright.matches) return;
   walk(dt); if (place === 'out' || net) roam(dt); for (const c of crew.values()) follow(c, dt); petStep(dt); fishing(dt); bugStep(dt); kiteStep(dt); if ((tick += dt) > 0.12) { tick = 0; clock(); target = findTarget(); waves(place === 'in' ? 0.1 : clamp(1.15 - g.isle.land(pl.x, pl.z) / 11, 0.15, 1)); if (mode === 'play') music(hourNow()); }
