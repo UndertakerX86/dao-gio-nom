@@ -30,9 +30,11 @@ function finish(P, Nn, I, c, x, y, z, rot) {
   }
   return { p, n, k, i: I, finish:finishes.get(c)??0, eye:(c==='muc'||c==='trang') && y>.72 && z>.13 };
 }
+const fit = (r, n) => Math.max(5, Math.min(n, Math.ceil(52 * Math.sqrt(r)))); // số cạnh vừa đủ tròn theo cỡ thật trên màn hình: khối bé không cần nhiều mặt
 // Khối tròn; e nhỏ thì thành hộp bo góc. x, y, z là tâm.
 export function O(c, w, h, d, x = 0, y = 0, z = 0, rot = null, e = 1, U = 0, V = 0) {
   const big = Math.max(w, h, d); U ||= big > .45 ? 20 : big > .185 ? 14 : 9; V ||= big > .45 ? 12 : big > .185 ? 9 : 6;
+  if (e === 1) { U = fit(Math.max(w, d) / 2, U); V = Math.max(3, Math.min(V, Math.ceil(fit(big / 2, 99) / 1.7))); }
   const P = [], Q = [], I = [], pw = (v, q) => Math.sign(v) * Math.abs(v) ** q;
   for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) {
     let a = i / U * Math.PI * 2, b = j / V * Math.PI - Math.PI / 2;
@@ -46,7 +48,7 @@ export function O(c, w, h, d, x = 0, y = 0, z = 0, rot = null, e = 1, U = 0, V =
 }
 export const B = (c, w, h, d, x = 0, y = 0, z = 0, rot = null, e = 0.18) => O(c, w, h, d, x, y + (rot ? 0 : h / 2), z, rot, Math.max(.18,e), 20, Math.max(w,h,d) > .5 ? 10 : 6); // hộp bo góc, y là đáy
 export function K(c, r0, r1, h, x = 0, y = 0, z = 0, rot = null, U = 14) { // trụ hoặc nón, y là đáy
-  const P = [], Q = [], I = [], s = (r0 - r1) / h, l = Math.hypot(1, s);
+  U = fit(Math.max(r0, r1), U); const P = [], Q = [], I = [], s = (r0 - r1) / h, l = Math.hypot(1, s);
   for (let i = 0; i <= U; i++) { const a = i / U * Math.PI * 2, u = Math.cos(a), v = Math.sin(a); P.push([r0 * u, -h / 2, r0 * v], [r1 * u, h / 2, r1 * v]); Q.push([u / l, s / l, v / l], [u / l, s / l, v / l]); }
   for (let i = 0; i < U; i++) { const a = i * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   for (const [r, y2, ny] of [[r1, h / 2, 1], [r0, -h / 2, -1]]) if (r > 0.01) { const m = P.length; P.push([0, y2, 0]); Q.push([0, ny, 0]); for (let i = 0; i <= U; i++) { const a = i / U * Math.PI * 2; P.push([r * Math.cos(a), y2, r * Math.sin(a)]); Q.push([0, ny, 0]); } for (let i = 1; i <= U; i++) ny > 0 ? I.push(m, m + i + 1, m + i) : I.push(m, m + i, m + i + 1); }
@@ -73,7 +75,7 @@ export function make(parts) {
 const skull = (w, h, d, y, z = 0) => ({ w, h, d, y, z, at(x, v) { const q = 1 - (2 * x / w) ** 2 - (2 * (v - y) / h) ** 2; return z + d / 2 * Math.sqrt(Math.max(0, q)); } });
 // Miếng "vẽ" nằm sát mặt da: mượn đúng pháp tuyến của khối đầu nên không nổi cộm. fade: màu da để viền tan dần.
 function decal(c, s, x, y, w, h, lift = .004, fade = null, turn = 0) {
-  const P = [], N = [], I = [], U = 28, V = fade ? 5 : 2;
+  const P = [], N = [], I = [], U = 20, V = fade ? 4 : 2;
   for (let j = 0; j <= V; j++) for (let i = 0; i < U; i++) {
     const a = i / U * Math.PI * 2, u = Math.cos(a) * w / 2 * j / V, v = Math.sin(a) * h / 2 * j / V, X = x + u * Math.cos(turn) - v * Math.sin(turn), Y = y + u * Math.sin(turn) + v * Math.cos(turn), z = s.at(X - (s.x ?? 0), Y);
     const n = [(X - (s.x ?? 0)) / s.w ** 2, (Y - s.y) / s.h ** 2, (z - s.z) / s.d ** 2], l = Math.hypot(...n); for (let k = 0; k < 3; k++) n[k] /= l;
@@ -158,13 +160,13 @@ const bead=(c,w,h,d,x,y,z,rot=null)=>O(c,w,h,d,x,y,z,rot,1,6,4), pearl=(c,w,h,d,
 // A curved, closed frond. Sweep an elliptical cross-section along a
 // parabola and transform the normals by the inverse transpose of its shear.
 function blade(c,x,y,z,yaw,L,W,lift,arch=.11){
-  const long=L>.4, U=long?8:6,V=long?(W>.12?11:7):5;
+  const long=L>.4, U=long?6:4,V=long?(W>.12?8:6):4;
   const P=[],Q=[],I=[],thick=W*.34;
   for(let j=0;j<=V;j++){
     const t=(1-Math.cos(j*Math.PI/V))*.5, r=Math.pow(Math.sin(j*Math.PI/V),long?.55:.84);
     const slope=(lift+4*arch*(1-2*t))/L;
     for(let i=0;i<U;i++){
-      const a=i*Math.PI*2/U, u=Math.cos(a),v=Math.sin(a);
+      const a=(i-1)*Math.PI*2/U+Math.PI/2, u=Math.cos(a),v=Math.sin(a);
       P.push([W*r*u, t*lift+4*t*(1-t)*arch+thick*r*v,t*L]);
       const nx=u*r/W, ny=v*r/thick, nz=(4*t-2)/L*Math.pow(Math.max(.001,r),long?-1.6:0)-slope*ny;
       const k=1/Math.hypot(nx,ny,nz);
@@ -179,7 +181,7 @@ function blade(c,x,y,z,yaw,L,W,lift,arch=.11){
   const part=finish(P,Q,I,c,x,y,z,[0,yaw,0]);
   if(long)for(let j=0;j<=V;j++) for(let i=0;i<U;i++){
     const base=(j*U+i)*3;
-    const rib=i===U/4;
+    const rib=i===1;
     const tint=.89+.16*j/V+(rib?.14:0);
     part.k[base]*=tint*(rib?1.42:1.);
     part.k[base+1]*=tint;
@@ -189,13 +191,13 @@ function blade(c,x,y,z,yaw,L,W,lift,arch=.11){
 }
 const spray=(x,y,z,r,n=10,h=.23)=>loop(Math.min(n,6),(i,a)=>blade(i%2?'las':'la',x,y,z,a,r*(.83+.17*Math.sin(i*8)),r*.29,h*(.84+.16*Math.sin(i*5)),r*.18));
 function daisy(c,x,y,z,r,large=false){
-  return [loop(5,(i,a)=>O(c,r*.82,r*.59,r*1.08,x+Math.sin(a)*r*.55,y-Math.cos(a)*r*.29,z+Math.cos(a)*r*.49,[.53,a,0],1,large?10:7,large?6:4)),
+  return [loop(5,(i,a)=>O(c,r*.82,r*.59,r*1.08,x+Math.sin(a)*r*.55,y-Math.cos(a)*r*.29,z+Math.cos(a)*r*.49,[.53,a,0],1,large?7:5,large?4:3)),
     bead('vang',.76*r,.62*r,.74*r,x,y+r*.21,z+.14*r)];
 }
 // A continuous rolled hem for each tier. Each lobe has its own change
 // of slope, and the normals meet at the seam around the trunk.
-function crown(c,r,h,y,n,offset,simple){
-  const P=[],Q=[],I=[], cols=n*(simple?5:8);
+function crown(c,r,h,y,n,offset){
+  const P=[],Q=[],I=[], cols=n*4;
   const profile=[[0,-.33,0,-1],[.83,-.36,.5,-.86],[.99,-.22,1,-.2],
     [1,.02,.98,.27],[.85,.37,.73,.69],[.57,.61,.49,.87],[.29,.73,.22,.97],[0,.752,0,1]];
   profile.forEach(([radius,height,nr,ny],j)=>{
@@ -221,13 +223,13 @@ function crown(c,r,h,y,n,offset,simple){
   return part;
 }
 const shrub=(x,y,z,r)=>[O('la',r*1.74,r*1.16,r*1.74,x,y+.48*r,z,null,1,12,6),
-  loop(7,(i,a)=>O(i%2?'las':'#6BBB66',r*.85,r*.83,r*.84,x+r*.59*Math.sin(a),y+r*.44,z+r*.59*Math.cos(a),null,1,8,5))];
-function orchard(simple=false){
-  return [O('than',.528,.287,.524,0,.057,0,null,1,22,10),K('than',.223,.167,1.32,0,0,0,null,24),
-    two(s=>K('than',.145,.11,.84,s*.26,.911,0,[0,0,-s*.78],10)),
-    crown('#52AA67',1.1,.94,1.45,10,0,simple),
-    crown('#78C064',.971,.833,1.853,9,.35,simple),
-    crown('#90C966',.749,.614,2.226,7,.12,simple)];
+  loop(7,(i,a)=>O(i%2?'las':'#6BBB66',r*.85,r*.83,r*.84,x+r*.59*Math.sin(a),y+r*.44,z+r*.59*Math.cos(a),null,1,7,4))];
+function orchard(){
+  return [O('than',.528,.287,.524,0,.057,0,null,1,12,6),K('than',.223,.167,1.32,0,0,0,null,12),
+    two(s=>K('than',.145,.11,.84,s*.26,.911,0,[0,0,-s*.78],7)),
+    crown('#52AA67',1.1,.94,1.45,10,0),
+    crown('#78C064',.971,.833,1.853,9,.35),
+    crown('#90C966',.749,.614,2.226,7,.12)];
 }
 
 // Embroidered tunic and a woven hat. The brim tips back to keep the eyes visible.
@@ -288,6 +290,8 @@ for(const [id,parts] of Object.entries(FOLKS)){
   const center=id==='co'?1:id==='ech'?.66:.72;
   for(const part of parts.flat(Infinity)){
     const y=(Math.min(...part.p.filter((_,j)=>j%3===1))+Math.max(...part.p.filter((_,j)=>j%3===1)))*.5;
+    const mid=k=>{let a=9,b=-9;for(let i=k;i<part.p.length;i+=3){a=Math.min(a,part.p[i]);b=Math.max(b,part.p[i])}return(a+b)/2};
+    part.vest=Math.abs(mid(0))<.15 && mid(2)>-.12 && y>(id==='co'?.2:.142) && y<(id==='co'?.56:.5); // áo xống sẵn có: cởi ra khi mặc áo được tặng
     if(y>center-.19)tip(part,center,.23);
   }
 }
@@ -298,15 +302,15 @@ export const TREES = [
   orchard(),
 ];
 export const NATURE = {
-  xoai: [O('xoai', 0.209, 0.266, 0.199, 0, 0, 0, [0, 0, 0.25],1,24,14), O('la',.106,.037,.073,.062,.123,.012,[.05,.13,-.35]), K('lad', 0.012, 0.01, 0.06, 0, 0.12, 0, null, 5)],
-  cam: [O('cam', 0.23, 0.22, 0.23,0,0,0,null,1,28,16), O('la', 0.10, 0.025, 0.06, 0.04, 0.115, 0, [0, 0, 0.3], 1, 7, 4)],
-  thanhlong: [O('thanhlong', 0.21, 0.26, 0.21,0,0,0,null,1,26,16), [0, 1.3, 2.5, 3.8, 5].map((a, i) => O('tlla', 0.05, 0.12, 0.03, Math.cos(a) * 0.09, 0.02 + (i % 3 - 1) * 0.07, Math.sin(a) * 0.09, [0, -a, 0.6 * (i % 2 ? 1 : -1)], 1, 6, 4)), K('tlla', 0.04, 0.005, 0.10, 0, 0.12, 0, null, 6)],
+  xoai: [O('xoai', 0.209, 0.266, 0.199, 0, 0, 0, [0, 0, 0.25],1,12,7), O('la',.106,.037,.073,.062,.123,.012,[.05,.13,-.35]), K('lad', 0.012, 0.01, 0.06, 0, 0.12, 0, null, 5)],
+  cam: [O('cam', 0.23, 0.22, 0.23,0,0,0,null,1,12,7), O('la', 0.10, 0.025, 0.06, 0.04, 0.115, 0, [0, 0, 0.3], 1, 7, 4)],
+  thanhlong: [O('thanhlong', 0.21, 0.26, 0.21,0,0,0,null,1,12,7), [0, 1.3, 2.5, 3.8, 5].map((a, i) => O('tlla', 0.05, 0.12, 0.03, Math.cos(a) * 0.09, 0.02 + (i % 3 - 1) * 0.07, Math.sin(a) * 0.09, [0, -a, 0.6 * (i % 2 ? 1 : -1)], 1, 6, 4)), K('tlla', 0.04, 0.005, 0.10, 0, 0.12, 0, null, 6)],
 
-  palm:[loop(9,i=>K(i%3?'thans':'go',.155-i*.008,.13-i*.008,.25,i*i*.005,.12+i*.22,0,[0,0,-i*.044],14)),
+  palm:[loop(9,i=>K(i%3?'thans':'go',.155-i*.008,.13-i*.008,.25,i*i*.005,.12+i*.22,0,[0,0,-i*.044],9)),
     loop(2,j=>loop(j?6:8,(i,a)=>blade(j?'#83C568':i%2?'#53AC69':'#49A776',.36,2.01,0,a+j*.44,1.29-j*.46+.124*Math.sin(3*a),.288,-.58+j*.69+.126*Math.sin(a*3),.389))),
     loop(4,(i,a)=>O('dephong',.25,.29,.25,.35+.17*Math.sin(a),1.89,.17*Math.cos(a),null,1,10,6))],
   rock:[O('#948D88',.89,.75,.78,0,.22,0,null,.76,16,9),bead('dasang',.43,.39,.4,.36,.1,.17),shrub(-.24,0,-.19,.47),spray(.1,0,.3,.35)],
-  tuft:loop(3,(i,a)=>O(i%2?'#A9D979':'#88C267',.081,.141,.061,.048*Math.sin(a),.058,.048*Math.cos(a),[.43+.22*i,a,0],1,7,5)),
+  tuft:loop(3,(i,a)=>O(i%2?'#A9D979':'#88C267',.081,.141,.061,.048*Math.sin(a),.058,.048*Math.cos(a),[.43+.22*i,a,0],1,5,4)),
   sprout: [O('than', 0.17, 0.05, 0.17, 0, 0.01, 0), two((m) => O('nonla', 0.11, 0.03, 0.06, m * 0.05, 0.10, 0, [0, 0, m * 0.6], 1, 7, 4)), K('nonla', 0.012, 0.01, 0.09, 0, 0, 0, null, 5)],
   oc: [K('dadam', 0.085, 0.01, 0.20, 0, 0.07, 0, [1.35, 0, 0.5], 22), O('kem', 0.14, 0.12, 0.12, 0.05, 0.06, -0.06), O('mo', 0.07, 0.05, 0.05, 0.08, 0.06, -0.02, null, 1, 7, 5)],
   so: [O('hong', 0.27, 0.07, 0.23, 0, 0.05, 0,null,1,24,12), [-0.8, -0.4, 0, 0.4, 0.8].map((a) => O('kem', 0.028, 0.03, 0.18, Math.sin(a) * 0.075, 0.082, Math.cos(a) * 0.03 + 0.01, [0, a, 0], 1, 6, 4)), O('ma', 0.10, 0.05, 0.06, 0, 0.05, -0.105)],
@@ -335,12 +339,12 @@ function tiledRoof(shop){
   const palette=shop?['#419D96','#48AC9E','#46A29F']:['#D4634B','#EB7857','#DF6A54'];
   for(const sign of [-1,1])for(let j=0;j<n;j++){
     const p=[],q=[],idx=[];
-    for(let k=0;k<=12;k++)for(let a=0;a<7;a++){
-      const t=k/12,x=(j+a/6-n/2)*4.4/n;
+    for(let k=0;k<=8;k++)for(let a=0;a<7;a++){
+      const t=k/8,x=(j+a/6-n/2)*4.4/n;
       const curl=(sign<0?.064:.153)*Math.pow(Math.abs(x)/2.2,6);
       const ridge=Math.cos(a*Math.PI/3)*(sign<0?.54:1);
       const y=2.92-1.2*t*(1.38-.38*t)+curl+.064*ridge+(k%2?.012:0);
-      p.push([x,y,sign*(t*1.75+(k===12&&sign>0?.016*ridge:0))]);
+      p.push([x,y,sign*(t*1.75+(k===8&&sign>0?.016*ridge:0))]);
       const nx=.63*Math.sin(a*Math.PI/3)-.24*x*curl, nz=sign*(.95-.52*t);
       const l=Math.hypot(nx,1,nz);q.push([nx/l,1/l,nz/l]);
       if(k&&a){const i=p.length-1;idx.push(i-8,i-1,i,i-8,i,i-7)}
@@ -388,21 +392,15 @@ function cottage(shop){
       lantern(s*.54,1.24,1.63),shrub(1.67*s,0,.94,.51)]),
     K('ngoid',.16,.15,.93,-1.33,2.41,-.53,null,22),K('god',.205,.205,.12,-1.33,3.22,-.53,null,24),
   ];
-  if(shop)solid.push(loop(10,i=>[plank(i%2?'khan':'kem',.372,.09,.63,(i-4.5)*.37,1.48,1.68,[.35,0,0]),O(i%2?'khan':'kem',.37,.225,.073,(i-4.5)*.37,1.33,1.965,null,.5,16,8)]),
+  if(shop)solid.push(loop(10,i=>[plank(i%2?'khan':'kem',.372,.09,.63,(i-4.5)*.37,1.48,1.68,[.35,0,0]),O(i%2?'khan':'kem',.37,.225,.073,(i-4.5)*.37,1.33,1.965,null,.5,12,5)]),
     two(s=>[plank('go',.96,.38,.52,1.2*s,.2,1.54),loop(3,i=>[plank('gos',.97,.084,.04,1.2*s,.09+i*.128,1.82),
-      loop(2,j=>O(s>0?['cam','xoai','cam'][i]:['las','thanhlong','do'][i],.28,.28,.28,1.2*s+(i-1)*.29,.47+j*.1,1.69-j*.24))])]),
+      loop(2,j=>O(s>0?['cam','xoai','cam'][i]:['las','thanhlong','do'][i],.28,.28,.28,1.2*s+(i-1)*.29,.47+j*.1,1.69-j*.24,null,1,10,6))])]),
     B('god',1.65,.54,.14,0,1.82,1.73),B('rom',1.53,.44,.08,0,1.87,1.81),O('ngocd',.55,.27,.08,.06,2.09,1.87),O('ngocd',.22,.29,.07,-.22,2.09,1.87),bead('kem',.08,.08,.05,.2,2.115,1.91),two(s=>bead('ngoi',.19,.2,.06,.56*s,2.09,1.87)));
   else solid.push(jar(-1.57,1.48),jar(1.65,1.5),
     loop(4,i=>vine(1.9-i*.24,1.92+i*.099,1.76-i*.17,.285+.052*Math.cos(i*3))),
     vine(1.58,1.983,1.61,.341),loop(3,i=>vine(1.93-.09*Math.cos(i*4),1.72-.41*i,1.63,.29)),
     two(s=>loop(3,i=>daisy(['hong','vang','do'][i],s*1.07+i*.14-.14,.58,1.48,.11))));
-  // Keep the same tiles and window layout on the horizon. Omit the
-  // flower clusters, fruit crates and the fine shutter slats there.
-  const distant=[solid[0],solid[1],solid[2],solid[3],solid[4],solid[5],solid[6],solid[7],
-    two(s=>[plank('god',.79,.89,.11,s*1.12,.888,1.28),
-      plank('god',.045,.8,.05,s*1.12,.91,1.38),plank('god',.67,.04,.06,s*1.12,1,1.39),
-      O('do',.39,.46,.39,s*.54,1.24,1.63,null,1,12,7)])];
-  return {solid,distant,glow:two(s=>plank('trang',.62,.71,.04,1.12*s,.91,1.35))};
+  return {solid,glow:two(s=>plank('trang',.62,.71,.04,1.12*s,.91,1.35))};
 }
 export const BUILD={home:cottage(false),shop:cottage(true)};
 const hut = (wall, top, top2, extra) => ({ solid: [K('daxam', 0.98, 0.98, 0.10, 0, 0, 0, null, 20), K(wall, 0.86, 0.80, 1.05, 0, 0.06, 0, null, 20), K(top, 1.22, 0.52, 0.55, 0, 0.98, 0, null, 20), K(top, 0.60, 0.04, 0.52, 0, 1.46, 0, null, 18), K(top2, 1.24, 1.20, 0.07, 0, 0.96, 0, null, 20), K(top2, 0.62, 0.58, 0.07, 0, 1.44, 0, null, 18), O(top2, 0.20, 0.20, 0.20, 0, 1.98, 0), B('cua', 0.58, 0.82, 0.14, 0, 0.06, 0.80, null, 0.3), B('gos', 0.44, 0.70, 0.08, 0, 0.08, 0.86, null, 0.35), O('vang', 0.05, 0.05, 0.05, 0.14, 0.42, 0.91, null, 1, 6, 5), extra],
@@ -497,15 +495,11 @@ export const DECO={
   lotus:[K('#449359',.32,.32,.018,0,0,0,null,22),K('#82B93D',.219,.219,.024,.35,.002,-.19,null,18),loop(2,j=>loop(8,(i,a)=>blade(j?'#FFDDEB':'#FF6393',0,.024,0,a+j*.4,.238-j*.09,.072,.106+j*.124,.046))),bead('vang',.111,.19,.11,0,.108,0)],
   reeds:[spray(0,0,0,.38,11,.63),two(s=>[K('lad',.012,.012,.68,s*.11,0,0,null,4),bead('god',.06,.23,.06,s*.11,.68,0)])],
   shellbed:loop(7,(i,a)=>bead(i%3?'romd':'kem',.12,.062,.09,Math.cos(a)*i*.079,.016,Math.sin(a)*i*.066)),
-  stone:O('#E3BA84',.69,.044,.456,0,.012,0,null,.79,18,8),
+  stone:O('#FFF1D6',.69,.044,.456,0,.012,0,null,.79,18,8),
   boat:skiff(),
-  minitree:orchard(true),
   grove:[K('than',.22,.14,1.23,0,0,0,null,9),
     O('la',2.2,1.41,2.12,0,1.56,0,null,1,14,7),
     O('#90C966',1.67,.98,1.63,0,2,0,null,1,12,6)],
-  groveFar:[K('than',.22,.14,1.22,0,0,0,null,8),
-    O('la',2.17,1.5,2.07,0,1.56,0,null,1,10,5),
-    O('#90C966',1.71,.97,1.64,0,2,0,null,1,10,5)],
   shoot:[K('la',.025,.016,.19,0,0,0,null,4),two(s=>blade('nonla',0,.157,0,s*1.57,.13,.068,.094,.046))],
   fish:[bead('#087A86',.46,.039,.18,0,0,0),two(s=>bead('#087A86',.17,.035,.075,-.221,0,s*.044,[0,s*.45,0]))],
   petal:bead('hong',.118,.036,.068,0,0,0,[.62,0,.2]),
@@ -573,10 +567,4 @@ FURN.kesach.push(loop(3,j=>loop(9,i=>i===4+j?[]:plank('rom',.122,.032,.023,-.72+
 FURN.tu.push(two(s=>plank('god',.276,.81,.034,s*.209,.793,.417)),two(s=>plank('go',.239,.768,.035,s*.209,.793,.424)));
 FURN.longden.push(loop(10,(i,a)=>bead('rom',.021,.387,.024,.25*Math.cos(a),1.18,.12+.25*Math.sin(a))));
 
-export const SMALL={};
-for(const c of ['xoai','cam','thanhlong']){
-  SMALL[c]=[O(c,.235,.253,.224,0,0,0,null,1,12,7)];
-  SMALL[c+'Far']=[O(c,.235,.253,.224,0,0,0,null,1,8,5)];
-}
-for(const [key,c] of [['hoado','do'],['hoatim','tim'],['hoavang','vang']])SMALL[key]=[spray(0,0,0,.26,3,.21),daisy(c,0,.21,0,.17)];
 export { two, loop, decal, eyes, cheeks, smile, kid, tip, blossom, daisy, pearl, plank, hat, horn, shell, step };

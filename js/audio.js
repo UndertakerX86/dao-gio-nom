@@ -1,6 +1,7 @@
 // Âm thanh tự tổng hợp, không có tệp âm nào.
 let ctx = null, master = null, noiseBuf = null;
-export const sound = { on: true };
+import { songAt, playBar } from './music.js';
+export const sound = { on: true, music: true };
 
 export function unlock() { // phải gọi trong thao tác của người chơi
   if (!sound.on) return;
@@ -48,12 +49,23 @@ const FX = {
   miss: () => { tone('triangle', 392, 370, 0.16, 0.08); tone('triangle', 311, 262, 0.30, 0.08, 0.16); },
   win: () => [523, 659, 784, 1047].forEach((f, i) => { tone('triangle', f, f, 0.26, 0.09, i * 0.10); tone('sine', f * 2, f * 2, 0.20, 0.025, i * 0.10); }),
   door: () => { noise('lowpass', 500, 300, 0.12, 0.10); [880, 1175].forEach((f, i) => tone('sine', f, f, 0.35, 0.05, 0.08 + i * 0.09)); },
+  clap: () => { for (let i = 0; i < 6; i++) noise('bandpass', 1500, 900, 0.05, 0.10, i * 0.18); },
   put: () => { tone('sine', 190, 120, 0.09, 0.14); noise('lowpass', 900, 500, 0.05, 0.05); },
   talk: ([p, code]) => tone('triangle', (300 + (code % 9) * 26) * p, (290 + (code % 7) * 30) * p, 0.055, 0.05),
 };
 export function play(name, arg) {
   if (!sound.on || !ctx || ctx.state !== 'running') return;
   FX[name](arg);
+}
+
+// Nhạc nền: xếp trước từng ô nhịp, đổi bài theo giờ khi hết câu
+let band = null, song = null, bar = 0, next = 0;
+export function music(hour) {
+  if (!ctx || ctx.state !== 'running') return;
+  if (!band) { band = ctx.createGain(); band.gain.value = 0; band.connect(master); } band.gain.setTargetAtTime(sound.on && sound.music ? 0.55 : 0, ctx.currentTime, 0.5);
+  if (!sound.on || !sound.music) { song = null; return; }
+  const now = songAt(hour); if (!song || (song !== now && bar % 4 === 0)) { song = now; bar = 0; } if (next < ctx.currentTime) next = ctx.currentTime + 0.25;
+  while (next < ctx.currentTime + 0.5) next += playBar(ctx, band, song, bar++, next);
 }
 
 // Tiếng sóng rì rào, to dần khi tới gần biển

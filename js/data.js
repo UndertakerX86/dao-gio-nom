@@ -122,3 +122,10 @@ export const GOALS = [
   { key: 'dress', text: 'Mua một món đồ mặc ở sạp vải Cô Mây' },
 ];
 export const GOAL_PRIZE = 500;
+
+// Biểu cảm: face là bong bóng trên đầu, t là số giây (0: giữ tới khi bước đi), re là dân đảo đứng gần đáp lại
+export const EMOTES = {
+  vay: { name: 'Vẫy tay', face: 'Chào!', t: 2.2, re: 'Chào!' }, cuoi: { name: 'Cười', face: 'Ha ha', t: 2.2, re: 'Hi hi' }, votay: { name: 'Vỗ tay', face: '♪', t: 2.4, re: '♪' }, nhay: { name: 'Nhảy múa', face: '♪ ♪', t: 0, re: '♪' }, yeu: { name: 'Thích mê', face: '♥\uFE0E', t: 2.4, re: '♥\uFE0E' },
+  giatminh: { name: 'Giật mình', face: '!', t: 1.4, re: '?' }, ngoi: { name: 'Ngồi nghỉ', face: '', t: 0, re: '…' }, ngu: { name: 'Ngủ gật', face: 'z z z', t: 0, re: 'Suỵt' }, buon: { name: 'Buồn', face: '…', t: 2.8, re: '♥\uFE0E' }, gian: { name: 'Giận dỗi', face: 'Hừm!', t: 2.2, re: '!' },
+};
+export const PHRASES = ['Chào nha!', 'Đi theo tớ!', 'Câu cá không?', 'Lại đây nè!', 'Đẹp quá!', 'Cảm ơn nha!', 'Chờ tớ xíu', 'Tớ về nha!'];

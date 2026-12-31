@@ -69,6 +69,23 @@ export function dress(look) { // trả về các phần thân cho View ráp
     rod: [K('god', .022, .012, 1.45, 0, 0, 0, null, 7), K('khan', .03, .03, .16, 0, 0, 0, null, 8)],
   };
 }
+// ----- đồ cho dân đảo: cùng những món đó, co giãn theo cỡ đầu và thân từng người
+const FIT = { // s: đầu [rộng, cao, dày, tâm], e: mắt [x, y, z], b: thân [bề ngang, chân áo, cao], up/back: chỉnh chỗ đội mũ, c: điểm ngả đầu
+  meo: { s: [.72, .56, .62, .72], e: [.18, .745, .285], b: [.40, .13, .34], up: .01, back: -.02, c: .72 },
+  nghe: { s: [.70, .58, .60, .72], e: [.18, .80, .27], b: [.44, .13, .34], up: -.035, back: -.02, c: .72 },
+  ech: { s: [.62, .44, .52, .74], e: [.20, .905, .205], b: [.40, .13, .34], up: .05, back: -.13, c: .66 },
+  co: { s: [.56, .56, .54, 1.06], e: [.115, 1.03, .215], b: [.46, .26, .40], up: 0, back: -.03, c: 1 },
+  tam: { s: [.64, .57, .60, .73], e: [.165, .755, .28], b: [.42, .13, .34], up: 0, back: .01, c: .72 },
+};
+const remap = (parts, f) => parts.map((p) => ({ ...p, p: p.p.map((_, i, a) => f(a[i - i % 3], a[i - i % 3 + 1], a[i - i % 3 + 2])[i % 3]) }));
+export function outfit(vid, mac) {
+  const { s: [w, h, d, y0], e, b, up, back, c } = FIT[vid], out = [], body = (parts, k = 1) => remap(parts, (x, y, z) => [x * b[0] / .47 * k, Math.max(.03, (y - .22) / .36 * b[2] + b[1]), z * b[0] / .47 * k]);
+  if (mac.ao) { const t = TOP[mac.ao](), wing = vid === 'co'; out.push(...body(blind(t.body), 1.04), ...two((m) => O(t.sleeve, wing ? .15 : .135, t.short ? .14 : wing ? .27 : .19, wing ? .24 : .145, m * (b[0] / 2 - (wing ? .004 : .015)), t.short ? b[1] + .24 : b[1] + (wing ? .22 : .195), wing ? -.01 : .03, [0, 0, m * (wing ? .3 : .5)], 1, 20, 14))); }
+  if (mac.mu) { const m = remap(blind(MU[mac.mu]()), (x, y, z) => [x * w / .705, (y - .8) * h / .612 + y0 + up, z * d / .62 + back]); for (const p of m) tip(p, c, mac.mu === 'nonla' ? 0 : .25); out.push(...m); }
+  if (mac.phu) { const eye = mac.phu.startsWith('kinh'), k = e[0] / .151, z0 = kid.at(.151, .785), g = blind(PHU[mac.phu]()); out.push(...(eye ? remap(g, (x, y, z) => [x * k, (y - .785) * k + e[1], z - z0 + e[2]]) : body(g))); if (eye) for (const p of out.slice(-g.length)) tip(p, c, .23); }
+  return out;
+}
+
 export function piece(id) { // một món riêng, để làm ảnh nhỏ
   const { slot } = ITEMS[id]; if (slot === 'mu') return MU[id](); if (slot === 'phu') return PHU[id]();
   if (slot === 'quan') { const [c, cuff] = PANTS[id], h = cuff ? .34 : .20; return [two((s) => [K(c, .105, .115, h, s * .10, .30 - h, 0, [0, 0, s * .06], 24), cuff ? K(cuff, .110, .110, .05, s * .11, -.03, 0, [0, 0, s * .06], 24) : []]), K(c, .205, .185, .13, 0, .30, 0, null, 30)]; }

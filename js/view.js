@@ -2,10 +2,10 @@ import {
   PCFShadowMap, WebGLRenderer, PerspectiveCamera, OrthographicCamera, Scene, Group, Mesh, InstancedMesh, MeshLambertMaterial, MeshBasicMaterial, BufferGeometry, Float32BufferAttribute,
   DataTexture, LinearFilter, DirectionalLight, HemisphereLight, Color, Vector3, DynamicDrawUsage, NoToneMapping,
 } from '../vendor/three.min.js';
-import { SMALL, workshop, BLOCK, DECO, FOLKS, TREES, NATURE, FLOWERS, FISH, BUILD, DOCK, MISC, FURN, make } from './models.js';
+import { workshop, BLOCK, DECO, FOLKS, TREES, NATURE, FLOWERS, FISH, BUILD, DOCK, MISC, FURN, make } from './models.js';
 import { ITEMS } from './data.js';
 import { N, HOUSES, rng } from './island.js';
-import { dress, piece } from './wear.js';
+import { dress, piece, outfit } from './wear.js';
 import { ROOM, size, isTree } from './game.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, k) => a + (b - a) * k;
@@ -14,7 +14,7 @@ export const turnTo = (a, b, k) => { let d = b - a; d = Math.atan2(Math.sin(d), 
 export const mid = (b) => [b.x + (b.w - 1) / 2, b.y + (b.h - 1) / 2];
 
 // Các biến dùng chung cho mọi chất liệu: uBend = (z đang nhìn, độ cong)
-const U = {uHorizon:{value:.45}, uRoom:{value:0}, uAspect:{value:2}, uMist:{value:new Color()}, uGold:{value:0}, uBend: { value: new Vector3(0, 0.018, 0) }, uTime: { value: 0 }, uNight: { value: 0 }, uLamp: { value: HOUSES.map((b) => { const [x, y] = mid(b); return new Vector3(x, y + b.h / 2 + 0.7, 1.9); }) } };
+const U = {uHorizon:{value:.45}, uRoom:{value:0}, uAspect:{value:2}, uMist:{value:new Color()}, uGold:{value:0}, uBend: { value: new Vector3(0, 0.018, 0) }, uNoise: { value: null }, uTime: { value: 0 }, uNight: { value: 0 }, uLamp: { value: HOUSES.map((b) => { const [x, y] = mid(b); return new Vector3(x, y + b.h / 2 + 0.7, 1.9); }) } };
 const BEND = `vec4 mvPosition = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
 mvPosition = instanceMatrix * mvPosition;
@@ -31,19 +31,15 @@ varying vec4 vLocal;
 `;
 const GRADE = `
   float haze = smoothstep(5.,16., uBend.x-vW.z) * .48;
-  float edge = pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
+  float edge = 1.-max(0.,dot(normal,normalize(vViewPosition))); edge*=edge*edge;
   float sunward = max(0., dot(normal,vec3(-.72,.68,.1)));
   vec3 albedo = diffuseColor.rgb;
   vec3 local=vLocal.xyz;
   float finish=vLocal.w;
   vec2 uv=vec2(local.x+.61*local.z,local.y+.78*local.z);
-  float grain=sin(uv.y*97.+2.6*sin(uv.x*5.+.6*sin(uv.y*29.)));
-  float thread=sin(uv.x*174.)*sin(uv.y*163.);
   float silk=pow(max(0.,dot(normal,normalize(vec3(-.38,.56,.86)))),22.);
   float glaze=0.;
-  if(finish<.5) outgoingLight*=1.+.014*thread;
-  else if(finish<1.5) outgoingLight*=1.+.042*grain+.019*thread;
-  else if(finish<2.5) outgoingLight*=1.+.028*thread;
+  if(finish<.5||finish>1.5&&finish<2.5); else if(finish<1.5) outgoingLight*=1.+.042*sin(uv.y*97.+2.6*sin(uv.x*5.+.6*sin(uv.y*29.)));
   else if(finish<3.5) glaze=.21;
   else {
     // Small paired flecks on the sun-facing side of a leaf.
@@ -51,7 +47,7 @@ const GRADE = `
     leaf.x+=floor(leaf.y)*.5;
     vec2 q=fract(leaf)-.5;
     q.y+=.5*q.x*sign(fract(floor(leaf.x)*.618)-.5);
-    outgoingLight*=1.+.164*(1.-smoothstep(.145,.225,length(q*vec2(.88,1.7))))+.014*thread;
+    outgoingLight*=1.+.164*(1.-smoothstep(.145,.225,length(q*vec2(.88,1.7))));
   }
   outgoingLight+=vec3(1.,.953,.88)*(.038+glaze)*silk*(1.-.72*uNight);
   vec3 rim = mix(vec3(1.,.79,.35),vec3(.29,.49,1.),uNight);
@@ -156,7 +152,7 @@ function soft(m, { sway = false, ground = null, skin=false } = {}) {
       float sw = max(0.0, transformed.y - 0.25); transformed.x += sin(uTime * 1.5 + instanceMatrix[3].x * 1.7 + instanceMatrix[3].z) * 0.028 * sw; transformed.z += cos(uTime * 1.2 + instanceMatrix[3].x) * 0.016 * sw;`);
     if (!ground && m.isMeshLambertMaterial) {
       s.vertexShader='attribute float finishType; varying vec4 vLocal;\n'+s.vertexShader.replace('#include <begin_vertex>', 'vLocal=vec4(position,finishType);\n#include <begin_vertex>');
-      s.fragmentShader=PAINT+s.fragmentShader.replace('#include <opaque_fragment>', (skin ? GRADE.replace('float thread=', 'float thread=0.*') : GRADE) + (skin?'outgoingLight+=albedo*vec3(.131,.115,.112)+(.003+.048*edge)*(1.-uNight)+albedo*vec3(.12,.06,.04)*uNight;':'') + (sway ? 'outgoingLight+=vec3(.117,.055,.011)*albedo*(1.-uNight);' : '') + '\n#include <opaque_fragment>');
+      s.fragmentShader=PAINT+s.fragmentShader.replace('#include <opaque_fragment>', GRADE + (skin?'outgoingLight+=albedo*vec3(.131,.115,.112)+(.003+.048*edge)*(1.-uNight)+albedo*vec3(.12,.06,.04)*uNight;':'') + (sway ? 'outgoingLight+=vec3(.117,.055,.011)*albedo*(1.-uNight);' : '') + '\n#include <opaque_fragment>');
     }
     if (ground) {
       s.fragmentShader = GROUND_HEAD + s.fragmentShader.replace('#include <color_fragment>', GROUND).replace('#include <opaque_fragment>', GROUND_LIGHT);
@@ -165,7 +161,7 @@ function soft(m, { sway = false, ground = null, skin=false } = {}) {
   m.customProgramCacheKey = () => `soft${+skin}${+sway}${+!!ground}`;
   return m;
 }
-const GROUND_HEAD = `uniform sampler2D uMap; uniform float uTime, uNight; uniform vec3 uLamp[${HOUSES.length}]; varying vec3 vW;
+const GROUND_HEAD = `uniform sampler2D uMap,uNoise; uniform float uTime, uNight; uniform vec3 uLamp[${HOUSES.length}]; varying vec3 vW;
 vec3 hex(int h) { vec3 c = vec3(float((h >> 16) & 255), float((h >> 8) & 255), float(h & 255)) / 255.0; return pow(c, vec3(2.2)); }
 float hsh(vec2 p) { vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float pebble(vec2 p) { vec2 c = floor(p); float r = hsh(c); vec2 o = vec2(hsh(c + 3.1), hsh(c + 7.7)) * 0.5 + 0.25; return step(0.45, r) * (1.-smoothstep(0.12, 0.17, length((fract(p) - o) * vec2(1.0, 1.5)))); }
@@ -175,7 +171,7 @@ uniform vec3 uMist,uBend;
 uniform float uGold;
 float noise2(vec2 p){
  vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
- return mix(mix(hsh(i),hsh(i+vec2(1,0)),f.x),mix(hsh(i+vec2(0,1)),hsh(i+1.),f.x),f.y);
+ return texture2D(uNoise,(i+f+.5)/128.).r; // nhiễu nướng sẵn: một lần đọc ảnh thay cho bốn lần tính
 }
 `;
 const GROUND = `
@@ -208,19 +204,21 @@ const GROUND = `
   c=mix(c,hex(0xC68551),cov(bank+.35,px+.02));
   c=mix(c,hex(0xEFC783),cov(bank+.22,px+.04));
   float water=max(pond,sea);
+  float wet=cov(water,px+.02),streak=0.; vec3 aqua=vec3(0.);
+  if(wet>0.){ // chỗ khô thì khỏi tính nước
   float t=uTime*.65;
   vec2 r=w*vec2(1.15,4.2);r.y+=.5*sin(w.x*3.+t);
-  float streak=noise2(r+vec2(t*.4,t))*.58+noise2(r*1.7-vec2(t,t*.5))*.42;
+  streak=noise2(r+vec2(t*.4,t))*.58+noise2(r*1.7-vec2(t,t*.5))*.42;
   float depth=water+streak*.26-.13;
-  vec3 aqua=mix(hex(0x8ADFD7),hex(0x39BDBB),smoothstep(-.12,1.35,depth));
+  aqua=mix(hex(0x8ADFD7),hex(0x39BDBB),smoothstep(-.12,1.35,depth));
   aqua=mix(aqua,pond>sea?hex(0x268FA7):hex(0x197EBA),smoothstep(.5,3.45,depth));
   aqua*=.91+.16*streak;
   float surf=water+.046*(streak-.5);
   aqua=mix(aqua,vec3(.82,.99,.98),1.-smoothstep(.035,.127,surf));
   float crest=sin(water*8.+t*2.+.68*wash);
   aqua+=vec3(.105,.123,.11)*smoothstep(.65,1.,crest)*(1.-smoothstep(.22,2.25,water))*brush;
-  float wet=cov(water,px+.02);
   c=mix(c,aqua,wet);
+  }
   diffuseColor.rgb=c;
 `;
 const GROUND_LIGHT=`
@@ -230,7 +228,7 @@ const GROUND_LIGHT=`
   float moon=exp(-.085*pow(abs(w.x-uBend.z-2.5),2.));
   vec3 shine=mix(vec3(1.,.93,.62),vec3(.38,.79,1.),uNight);
   outgoingLight+=wet*(aqua*vec3(.02,.09,.20)*(1.-.56*uNight)+shine*(smoothstep(.79,.955,streak)*(.25-.17*uNight)+moon*(.035+.085*smoothstep(.65,.91,streak))));
-  for (int i=0;i<${HOUSES.length};i++){
+  if(uNight>.01) for (int i=0;i<${HOUSES.length};i++){
     vec2 q=w-uLamp[i].xy;
     outgoingLight+=(.3+c)*vec3(1.,.46,.085)*uNight*.82*exp(-dot(q,q)/2.4);
   }
@@ -239,6 +237,8 @@ const GROUND_LIGHT=`
   #include <opaque_fragment>
 `;
 
+const FAR = 14.5; let farZ = -99; // quá mốc này đồ vật chìm dần xuống sau đường chân trời, nên đi tới đâu là nhô lên từ từ tới đó
+const sink = (z) => { const d = farZ - z; return d > 0 ? -.09 * d * d : 0; };
 // Màu trời và nắng theo giờ thật: [giờ, trời trên, chân trời, nắng, sức nắng, nền trên, nền dưới, sức nền, đêm]
 const SKY = [
   [0, '#141B45', '#2D3F78', '#8FA8FF', 0.75, '#8C9FE6', '#56649A', 1.7, 1], [4.6, '#1B2350', '#40508A', '#8FA8FF', 0.7, '#8C9FE6', '#56649A', 1.7, 1],
@@ -261,11 +261,11 @@ export class View {
     this.r.shadowMap.enabled=true; this.r.shadowMap.type=PCFShadowMap;
     const sun=this.out.sun, sh=sun.shadow;
     sun.castShadow=true; this.out.add(sun.target);
-    sh.camera.layers.enable(1);sh.mapSize.set(1024,1024); sh.radius=5; sh.normalBias=.025; sh.bias=-.0004;
-    Object.assign(sh.camera,{left:-9,right:9,top:9,bottom:-9,near:.5,far:38});sh.camera.updateProjectionMatrix();
+    sh.camera.layers.enable(1);sh.mapSize.set(1280,1024); sh.radius=5; sh.normalBias=.025; sh.bias=-.0004;
+    Object.assign(sh.camera,{left:-12.5,right:12.5,top:10,bottom:-10,near:.5,far:44});sh.camera.updateProjectionMatrix();
     this.outdoor(); this.indoor(); this.people();
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.icons = null; this.resize();
+    this.sheet = { i: 0 }; this.resize();
   }
   stage() { const s = new Scene(), hemi = new HemisphereLight('#FFFFFF', '#A9BAA0', 1.8), sun = new DirectionalLight('#FFF6DC', 2.3); sun.position.set(-4, 7.5, 7.5); s.add(hemi, sun); return Object.assign(s, { hemi, sun }); }
 
@@ -276,14 +276,14 @@ export class View {
   }
   cast(m) { m.updateMatrixWorld(true); m.traverse((o) => { const s = o.userData.shadow; if (s) { s.visible = m.visible; flat(s.matrix).multiply(o.matrixWorld); } }); }
 
-  batch(parts, max, { room=false,shadow = true, mat = this.mat } = {}) {
+  batch(parts, max, { room=false,shadow = true, mat = this.mat, shaded = true } = {}) {
     const mesh = new InstancedMesh(make(parts), mat, max), a = mesh.instanceMatrix.array; mesh.instanceMatrix.setUsage(DynamicDrawUsage); mesh.frustumCulled = false; mesh.count = 0; (room?this.in:this.out).add(mesh);
-    mesh.castShadow=shadow; mesh.receiveShadow=true;
+    mesh.castShadow=shadow; mesh.receiveShadow=shaded;
     const b = {
-      n: 0,mesh,cost:mesh.geometry.index.count/3*(shadow?2:1),
+      n: 0,mesh,
       put(x, y, z, s = 1, yaw = 0, sy = s, tilt = 0, depth=s) { // tilt: nghiêng quanh trục z khi rung cây
         if (b.n >= max) return; const i = b.n++ * 16, c = Math.cos(yaw), q = Math.sin(yaw);
-        a[i] = s * c; a[i + 1] = 0; a[i + 2] = -s * q; a[i + 3] = 0; a[i + 4] = sy * tilt; a[i + 5] = sy; a[i + 6] = 0; a[i + 7] = 0; a[i + 8] = depth * q; a[i + 9] = 0; a[i + 10] = depth * c; a[i + 11] = 0; a[i + 12] = x; a[i + 13] = y; a[i + 14] = z; a[i + 15] = 1;
+        a[i] = s * c; a[i + 1] = 0; a[i + 2] = -s * q; a[i + 3] = 0; a[i + 4] = sy * tilt; a[i + 5] = sy; a[i + 6] = 0; a[i + 7] = 0; a[i + 8] = depth * q; a[i + 9] = 0; a[i + 10] = depth * c; a[i + 11] = 0; a[i + 12] = x; a[i + 13] = room ? y : y + sink(z); a[i + 14] = z; a[i + 15] = 1;
       },
       end() { mesh.count = b.n; mesh.visible = b.n > 0; if (b.n) { const m = mesh.instanceMatrix; m.clearUpdateRanges(); m.addUpdateRange(0, b.n * 16); m.needsUpdate = true; } b.n = 0; },
     };
@@ -299,6 +299,7 @@ export class View {
     for (const z of axis) for (const x of xs) { const l = land(x, z), q = pond(x, z); p.push(x, q > -.7 ? -.21 * clamp((q + .7) / .84, 0, 1) : -0.20 * clamp((0.9 - l) / 0.9, 0, 1), z); }
     for (let j = 0; j < axis.length - 1; j++) for (let i = 0; i < A - 1; i++) { const a = j * A + i; idx.push(a, a + A, a + 1, a + 1, a + A, a + A + 1); }
     const geo = new BufferGeometry(); geo.setAttribute('position', new Float32BufferAttribute(p, 3)); geo.setAttribute('normal', new Float32BufferAttribute(p.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); geo.setIndex(idx);
+    const seed = rng(5), noise = new DataTexture(Uint8Array.from({ length: 128 * 128 * 4 }, () => seed() * 256), 128, 128); noise.wrapS = noise.wrapT = 1000; noise.minFilter = noise.magFilter = LinearFilter; noise.needsUpdate = true; U.uNoise.value = noise;
     const ground = new Mesh(geo, soft(new MeshLambertMaterial({ color: '#FFFFFF' }), { ground: { uMap: { value: map } } })); ground.receiveShadow=true; ground.frustumCulled = false; this.out.add(ground);
 
     this.sky = new Mesh(quad(), skyMaterial()); this.sky.renderOrder = -10; this.sky.frustumCulled = false; this.cam.add(this.sky); this.out.add(this.cam);
@@ -308,24 +309,15 @@ export class View {
     this.smoke=this.batch(MISC.puff,15,{shadow:false,mat:soft(new MeshBasicMaterial({color:'#FFF3D1',transparent:true,opacity:.22,depthWrite:false}))});
     this.deco={};
     for(const [key,parts] of Object.entries(DECO)){
-      if(key==='groveFar')continue;
       const cast=['fence','laundry','boat'].includes(key);
-      this.deco[key]=this.batch([parts],key==="fern"?500:180,{shadow:cast,mat:['banana','bamboo','fern','bush','reeds','minitree'].includes(key)?this.leafy:this.mat});
+      this.deco[key]=this.batch([parts],key==="fern"?500:180,{shadow:cast,mat:['banana','bamboo','fern','bush','reeds'].includes(key)?this.leafy:this.mat});
     }
-    this.tree=this.batch(TREES[2],140,{mat:this.leafy,shadow:false});
+    this.tree=this.batch(TREES[2],140,{mat:this.leafy,shadow:false,shaded:false});
     this.treeShadow=this.batch(MISC.puff,180);
     this.treeShadow.mesh.layers.set(1);
-    this.bands=Array.from({length:64},()=>[]);
-    this.small={};
-    for(const [k,model] of Object.entries(SMALL))this.small[k]=this.batch(model,420,{shadow:false});
     this.fruit = Object.fromEntries(['xoai', 'cam', 'thanhlong'].map((k) => [k, this.batch(NATURE[k], 420, { shadow: false })]));
     this.flower = Object.fromEntries(Object.entries(FLOWERS).map(([k, v]) => [k, this.batch(v, 140, { mat: this.leafy,shadow:false })]));
-    this.nat = Object.fromEntries(['palm', 'rock', 'tuft', 'oc', 'so', 'sao'].map((k) => [k, this.batch(NATURE[k], k === 'tuft' ? 610 : 150, { mat: k === 'palm' || k === 'tuft' ? this.leafy : this.mat, shadow: k === 'rock' })]));
-    // Alternate geometry reuses the instance transforms on densely planted islands.
-    this.budgetMeshes=[
-      [this.deco.grove.mesh, make(DECO.groveFar)],
-      [this.nat.rock.mesh, make([NATURE.rock[0],NATURE.rock[1]])]
-    ].map(([mesh,light])=>({mesh,full:mesh.geometry,light}));
+    this.nat = Object.fromEntries(['palm', 'rock', 'tuft', 'oc', 'so', 'sao'].map((k) => [k, this.batch(NATURE[k], k === 'tuft' ? 610 : 150, { mat: k === 'palm' || k === 'tuft' ? this.leafy : this.mat, shadow: k === 'rock', shaded: k !== 'palm' })]));
     this.plank = this.batch(DOCK.plank, 10); this.post = this.batch(DOCK.post, 8);
     this.puff = this.batch(MISC.puff, 90, { shadow: false }); this.ring = this.batch(MISC.ring, 12, { shadow: false, mat: this.white });
     this.build = HOUSES.map(b=>{
@@ -336,12 +328,16 @@ export class View {
         const proxy=new Mesh(make(BLOCK),this.mat);
         proxy.layers.set(1);proxy.castShadow=true;m.castShadow=false;m.add(proxy);
       }
-      return {b,z,x,m,w,k:1,full:m.geometry,distant:model.distant?make(model.distant):null};
+      return {b,z,x,m,w};
     });
-    this.near=(x,z)=>z>this.focus.z-15 && z<this.focus.z+5.65 &&
-      Math.abs(x-this.focus.x)<this.visibleWidth+Math.max(0,this.focus.z-z)*.33;
+    this.near=(x,z,r=.8,h=1.2)=>{ // có chạm khung hình không: hình trụ bán kính r, cao h, tính cả độ cong mặt đất
+      const e=this.eye,dz=z-this.focus.z,y=sink(z)-U.uBend.value.y*dz*dz;
+      if(h+sink(z)<-.05)return false;
+      const Y=y-e.y,Z=z-e.z,far=-(Y*e.s+Z*e.c)*e.t,q=far*e.a;
+      if(far<=0||Math.abs(x-this.focus.x-e.mx*q)>q+r*1.15)return false;
+      return Y*e.c-Z*e.s-r*.6<(1-e.my)*far && (Y+h)*e.c-Z*e.s+r*.6>(-1-e.my)*(far-h*e.s*e.t);
+    };
     this.contact=(x,z,w,d=w)=>this.ao.put(x,.016,z,w,0,1,0,d);
-    this.palmHeight=new Float32Array(this.g.isle.palms.length);
     const r = rng(this.g.d.seed + 5); this.tufts = [];
     for (let i = 0; i < 900 && this.tufts.length < 82; i++) { const x = r() * N, z = r() * N; if (land(x, z) > 2.9 && path(x, z) < -0.25 && pond(x, z) < -0.6 && this.g.isGrass(Math.round(x), Math.round(z))) this.tufts.push([x, z, r() * 6, 0.72 + r() * .38]); }
 
@@ -363,7 +359,7 @@ export class View {
       }
       if(b.w>2)add('laundry',x+.34,z-1.46);
       if(b.id==='home')add('fence',x+1.24,z+1.65,0,.79,.05);
-      for(let j=0;j<3;j++)add('stone',b.door[0]+.09*Math.sin(j*4),b.door[1]+j*.36,0,.81+r()*.33,r()-.5);
+      for(let j=0;j<3;j++)add('stone',b.door[0]+.09*Math.sin(j*4),b.door[1]+j*.36,0,.56+r()*.14,r()-.5);
     }
     for(const [x,z] of this.g.isle.rocks){
       add('fern',x+.33,z+.2);
@@ -386,10 +382,6 @@ export class View {
       else if(this.tufts.length<225)this.tufts.push([x,z,r()*6,.66+r()*.45]);
     }
 
-    this.optional=[this.nat.tuft,this.deco.fern,this.deco.moth,this.deco.shellbed,this.deco.bush,this.deco.bamboo,this.deco.banana,this.deco.reeds,this.deco.laundry,this.deco.fence,this.deco.lotus,this.puff,this.treeShadow];
-    this.farFruit={};
-    for(const id of Object.keys(this.fruit))this.farFruit[id]=this.small[id+'Far'];
-    this.countTriangles=o=>{if(o.isMesh)this.triangles+=o.geometry.index.count/3*(o.count??1)*(o.castShadow?2:1)};
     this.dock = dock; this.arrow = this.mesh(MISC.arrow, this.out, { shadow: false });
     this.bob = this.mesh(MISC.bob, this.out, { shadow: false }); this.line = this.mesh(MISC.line, this.out, { shadow: false, mat: this.white });
   }
@@ -433,8 +425,10 @@ export class View {
   }
 
   people() {
-    this.skin=soft(new MeshLambertMaterial({vertexColors:true}),{skin:true});
-    this.pl = new Group(); this.dress(this.g.d.look); const pl = this.pl;
+    const mark={stencilWrite:true,stencilRef:2,stencilFunc:519,stencilZPass:7681}; // đánh dấu chỗ thấy được người
+    this.skin=soft(new MeshLambertMaterial({vertexColors:true,...mark}),{skin:true}); this.eye=soft(new MeshLambertMaterial({vertexColors:true,...mark}));
+    this.ghost=soft(new MeshBasicMaterial({color:'#FFF6D8',transparent:true,opacity:.5,depthWrite:false,depthFunc:6,stencilWrite:true,stencilRef:2,stencilFunc:517,stencilZPass:7681})); // khuất sau cây, sau nhà thì hiện bóng mờ
+    this.pl = new Group(); this.dress(this.g.d.look); const pl = this.pl; this.crew = new Map();
     this.out.add(pl); this.folk={};
     for(const [id,parts] of Object.entries(FOLKS)){
       const pivot=id==='co'?.255:.138;
@@ -444,7 +438,7 @@ export class View {
         for(let j=1;j<part.p.length;j+=3)top=Math.max(top,part.p[j]);
         if(top<pivot+.01)feet[+(part.p[0]>0)].push(part);else body.push(part);
       }
-      const actor=this.folk[id]=this.face(body);
+      const actor=this.folk[id]=this.face(body); actor.raw=body.filter(p=>!p.eye); this.suit(id);
       actor.feet=feet.map(parts=>{
         const foot=this.mesh(parts,actor,{mat:this.skin,shadow:false});
         foot.geometry.translate(0,-pivot,0);foot.position.y=pivot;
@@ -464,23 +458,30 @@ export class View {
     silhouette.layers.set(1);silhouette.castShadow=true;
     silhouette.scale.set(.71,1.08,.62);silhouette.position.y=.58;
     m.add(silhouette);
-    const eyes=new Mesh(make(all.filter(p=>p.eye)),this.mat);
+    const eyes=new Mesh(make(all.filter(p=>p.eye)),this.eye); eyes.renderOrder=m.renderOrder=1;
     eyes.geometry.computeBoundingSphere(); const y=eyes.geometry.boundingSphere.center.y;
     eyes.geometry.translate(0,-y,0); eyes.position.y=y;
     m.add(eyes);m.eyes=eyes; return m;
   }
-  dress(look) { // thay đồ cho người chơi
-    const key = JSON.stringify(look), pl = this.pl; if (key === this.worn) return; this.worn = key;
+  suit(id) { // dân đảo mặc đồ được tặng
+    const a = this.folk[id], mac = this.g.mac(id), key = JSON.stringify(mac); if (key === (a.worn ?? '{}')) return; a.worn = key;
+    a.geometry.dispose(); a.geometry = make([a.raw.filter((p) => !(mac.ao && p.vest)), outfit(id, mac)]);
+  }
+  leave(id) { const m = this.crew.get(id); if (!m) return; m.removeFromParent(); m.traverse((o) => o.geometry?.dispose()); this.crew.delete(id); }
+  dress(look, pl = this.pl) { // thay đồ cho một người
+    const key = JSON.stringify(look); if (key === pl.worn) return; pl.worn = key;
     for (const o of [...pl.children]) { pl.remove(o); o.traverse((m) => m.geometry?.dispose()); }
-    const p = dress(look), limb = (parts, s) => Object.assign(this.mesh(parts.flat(Infinity), pl, { mat: this.skin }), { s });
+    const p = dress(look), limb = (parts, s) => Object.assign(this.mesh(parts.flat(Infinity), pl, { mat: this.skin, shadow: false }), { s });
     pl.body = this.face(p.body); pl.add(pl.body); pl.legs = [1, -1].map((s) => limb(p.leg, s)); pl.arms = [1, -1].map((s) => limb(p.arm, s)); pl.rod = limb(p.rod, 1); pl.rod.visible = false;
+    for (const m of [pl.body, ...pl.legs, ...pl.arms]) { m.renderOrder = 1; const o = new Mesh(m.geometry, this.ghost); o.renderOrder = 5; o.frustumCulled = false; m.add(o); }
   }
   model(id) { if (ITEMS[id].kind === 'wear') return piece(id); return FISH[id] ?? FLOWERS[id] ?? NATURE[id] ?? FURN[id]; }
 
   resize() {
     const w = innerWidth, h = innerHeight; this.w = w; this.h = h; this.cam.aspect = U.uAspect.value = w / h;
-    this.r.setPixelRatio(Math.min(this.dpr, Math.sqrt(2.6e6 / (w * h)))); this.r.setSize(w, h, false); this.jump = true;
+    this.r.setPixelRatio(Math.min(this.dpr, Math.sqrt(2.6e6 / (w * h)))); this.r.setSize(w, h, false);
   }
+  noShadow() { this.out.sun.castShadow = false; } // máy rất yếu: bỏ bóng đổ, vẫn còn vệt tối dưới chân
   burst(x, y, z, n, { up = 2, size = 0.10, life = 0.5, spread = 1 } = {}) { for (let i = 0; i < n; i++) { const a = Math.PI * 2 * (i + Math.random()) / n, s = (0.5 + Math.random()) * spread; this.bits.push({ x, y, z, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: up * (0.6 + Math.random() * 0.6), life, max: life, size: size * (0.7 + Math.random() * 0.7) }); } }
   shake(p) { this.shaken.set(p, 0.7); }
 
@@ -505,7 +506,7 @@ export class View {
     this.out.hemi.color.lerp(CB.set('#FFD6EC'),U.uGold.value*.48);
     this.out.hemi.color.lerp(CB.set('#bcd7ff'),.32*(1-night)); this.out.hemi.groundColor.lerp(CB.set('#efaca0'),.36*(1-night));
     this.out.sun.intensity*=.75; this.out.hemi.intensity*=1.32+night*.14;
-    this.out.hemi.groundColor.lerp(CB.set('#ffe6dc'),.46*(1-night)); this.shade.opacity = lerp(0.21, 0.28, night); this.pane.color.set('#7FC4D8').lerp(CB.set('#FFD98A'), clamp(night * 1.6, 0, 1)); for (const m of this.window) m.color.copy(top).lerp(low, 0.7).lerp(CB.set('#FFFBDB'),(1-night)*.69);
+    this.out.hemi.groundColor.lerp(CB.set('#ffe6dc'),.46*(1-night)); this.shade.opacity = lerp(0.21, 0.28, night); this.ghost.opacity = lerp(.5, .3, night); this.pane.color.set('#7FC4D8').lerp(CB.set('#FFD98A'), clamp(night * 1.6, 0, 1)); for (const m of this.window) m.color.copy(top).lerp(low, 0.7).lerp(CB.set('#FFFBDB'),(1-night)*.69);
   }
 
   draw(dt, s) { // s: { pl, folk, fish, mark, hour, calm, held }
@@ -520,39 +521,44 @@ export class View {
     this.focus.x = lerp(this.focus.x, tx, k); this.focus.z = lerp(this.focus.z, tz, k); this.tall = this.jump ? tall : lerp(this.tall, tall, ease(dt, 0.2)); const dist = this.tall / 2 / tan, a = pitch * Math.PI / 180; this.jump = false;
     cam.position.set(this.focus.x, ty + Math.sin(a) * dist, this.focus.z + Math.cos(a) * dist); cam.lookAt(this.focus.x, ty, this.focus.z);
     cam.setViewOffset(this.w, this.h, this.side * this.w / 2, (this.lift = this.jump ? this.toLift : lerp(this.lift, this.toLift, ease(dt, 0.12))) * this.h, this.w, this.h); cam.updateMatrixWorld(); U.uBend.value.z=this.focus.x; U.uBend.value.x = this.focus.z; U.uBend.value.y = inside ? 0 : 0.0148;
+    farZ=this.focus.z-FAR; this.eye={y:cam.position.y,z:cam.position.z,s:Math.sin(a),c:Math.cos(a),t:tan,a:aspect,mx:this.side,my:this.lift*2};
 
     if(!inside){
       const z=cam.position.z-this.focus.z;
       const tangent=z-Math.sqrt(z*z+(cam.position.y+.2)/U.uBend.value.y);
       U.uHorizon.value=V3.set(this.focus.x,-.2-U.uBend.value.y*tangent*tangent,this.focus.z+tangent).project(cam).y;
     }
-    const sun=this.out.sun, sx=Math.round(this.focus.x*4)/4, sz=Math.round(this.focus.z*4)/4;
-    sun.position.set(sx-10,14-8*U.uGold.value,sz+6);sun.target.position.set(sx,0,sz);
-    this.drawPlayer(pl, dt, s);
+    const sun=this.out.sun, S=V5.set(-10,14-8*U.uGold.value,6), n0=S.length(), flatS=Math.hypot(S.x,S.z), R=[S.z/flatS,0,-S.x/flatS], T=[-S.x*S.y/flatS/n0,flatS/n0,-S.z*S.y/flatS/n0], snap=(q,d)=>Math.round(q/d)*d;
+    const X=this.focus.x,Z=this.focus.z-1.5,u=snap(X*R[0]+Z*R[2],25/1280)-(X*R[0]+Z*R[2]),v=snap(X*T[0]+Z*T[2],20/1024)-(X*T[0]+Z*T[2]); // nhích đúng từng điểm ảnh của bóng để mép bóng không lăn tăn khi đi
+    sun.target.position.set(X+u*R[0]+v*T[0],v*T[1],Z+u*R[2]+v*T[2]);sun.position.copy(sun.target.position).add(S);
+    this.drawPerson(this.pl, pl, dt, s.fish, !!this.heldMesh, s.calm);
+    for (const p of s.crew ?? []) { // bạn cùng chơi
+      let m = this.crew.get(p.id); if (!m) this.crew.set(p.id, m = new Group()); this.dress(p.look, m); const sc = inside ? this.in : this.out; if (m.parent !== sc) sc.add(m);
+      m.visible = p.in === inside && (inside || this.near(p.x, p.z, .8, 2)); if (m.visible) this.drawPerson(m, p, dt, p.fishing ? STILL : null, false, s.calm);
+    }
     if (this.heldMesh) { this.pop = s.calm?1:Math.min(1, this.pop + dt * 4); const e = 1 + 0.35 * Math.sin(this.pop * Math.PI), id = ITEMS[s.held], q = id?.kind === 'fish' ? 1 : id?.kind === 'furn' ? 0.55 : 1.3; this.heldMesh.position.set(pl.x, 2.07, pl.z + 0.06); this.heldMesh.scale.setScalar(this.pop * e * q); this.heldMesh.rotation.set(0, Math.sin(U.uTime.value * 1.6) * 0.35, 0); }
     if (!inside) this.drawIsland(dt, s, aspect); else this.roomLight(pl);
     this.r.render(inside ? this.in : this.out, cam);
   }
 
-  drawPlayer(p, dt, s) {
-    const g = this.pl, w = p.speed; p.step = (p.step ?? 0) + dt * (2.5 + w * 1.04) * (w > 0.1 ? 1 : 0); const sw = w > 0.1 ? Math.sin(p.step * 2) : 0, amp = clamp(w / 3.4, 0, 1), hop = s.calm?0:sw*sw*.044*amp;
+  drawPerson(g, p, dt, f, up, calm) {
+    const w = p.speed; p.step = (p.step ?? 0) + dt * (2.5 + w * 1.04) * (w > 0.1 ? 1 : 0); const sw = w > 0.1 ? Math.sin(p.step * 2) : 0, amp = clamp(w / 3.4, 0, 1), hop = calm?0:sw*sw*.044*amp;
     const phase=U.uTime.value;
     shut(g.body.eyes,blink(phase));
     g.scale.setScalar(1.22);
     g.position.set(p.x, p.y ?? 0, p.z); g.rotation.y = p.yaw;
-    g.body.position.x=sw*.028*amp*(s.calm?0:1); g.body.position.y = hop + (w < 0.1 ? Math.sin(phase * 2.2) * 0.006 : 0); g.body.rotation.set(0.10 * amp, 0, sw * .069 * amp * (s.calm?0:1)); g.body.scale.y = 1 + hop*.52 + (w < 0.1 ? Math.sin(phase * 2.2) * 0.008 : 0);
+    g.body.position.x=sw*.028*amp*(calm?0:1); g.body.position.y = hop + (w < 0.1 ? Math.sin(phase * 2.2) * 0.006 : 0); g.body.rotation.set(0.10 * amp, 0, sw * .069 * amp * (calm?0:1)); g.body.scale.y = 1 + hop*.52 + (w < 0.1 ? Math.sin(phase * 2.2) * 0.008 : 0);
     for (const l of g.legs) { l.position.set(l.s * 0.10, 0.26 + hop, 0); l.rotation.x = -l.s * sw * 0.85 * amp; }
-    const f = s.fish, up = !!this.heldMesh, cast = f && !up;
+    const cast = f && !up;
     for (const l of g.arms) { l.position.set(l.s * 0.185, 0.52 + hop, 0.01); l.rotation.set(up ? -2.75 : cast ? -1.15 + (f.pull ?? 0) * -0.7 : p.reach > 0 ? -1.5 + Math.sin(phase * 38) * 0.18 : l.s * sw * 0.75 * amp, 0, up ? l.s * -0.12 : cast ? -l.s * 0.35 : l.s * 0.34); }
     p.reach = Math.max(0, (p.reach ?? 0) - dt);
     g.rod.visible = !!cast; if (cast) { g.rod.position.set(0.02, 0.52, 0.26); g.rod.rotation.x = f.state === 'cast' ? lerp(-0.5, 0.95, clamp(f.t / 0.28, 0, 1)) : 0.95 - (f.pull ?? 0) * 0.55 - (f.dip > 0.5 ? -0.12 : 0); }
-
+    if (p.emote && !up && !cast) act(g, p, dt, calm);
   }
 
   drawIsland(dt, s, aspect) {
 
     const {x:fx,z:fz}=this.focus, g=this.g, px=s.pl.x,pz=s.pl.z;
-    const wide=this.visibleWidth=this.tall*aspect*(.5+.5*this.side)+1.34;
     const near=this.near, ao=this.contact;
     ao(px,pz,.62,.5);
 
@@ -560,17 +566,17 @@ export class View {
 
     this.glowMaterial.opacity=Math.min(1,night*1.9);
     for(const b of this.build){
-      if(!near(b.x,b.z)||b.z<fz-11)continue;
+      if(!near(b.x,b.z,3,4.5))continue;
       if(b.b.w===4){
         for(let j=0;j<4;j++){
           const f=(t*.43+j*.25)%1;
-          if(b.k>.86)this.smoke.put(b.x-1.33+f*.48,3.43+f*1.25,b.z-.52,.35*Math.sin(f*Math.PI)+.02);
+          this.smoke.put(b.x-1.33+f*.48,3.43+f*1.25,b.z-.52,.35*Math.sin(f*Math.PI)+.02);
         }
         if(night>.01) for(let j=-1;j<=1;j+=2){
-          this.glow.put(b.x+j*.54,1.24*b.k,b.z+1.88,.81);
-          this.glow.put(b.x+j*1.11,.89*b.k,b.z+1.48,.74);
+          this.glow.put(b.x+j*.54,1.24,b.z+1.88,.81);
+          this.glow.put(b.x+j*1.11,.89,b.z+1.48,.74);
         }
-      }else if(night>.01)this.glow.put(b.x-.46,.72*b.k,b.z+1.23,.85);
+      }else if(night>.01)this.glow.put(b.x-.46,.72,b.z+1.23,.85);
     }
     if(night>.1){
       for(let j=0;j<69;j++){
@@ -580,15 +586,11 @@ export class View {
       }
     }
     for(const item of this.trim){
-      const {key,x,y,z,k,yaw}=item;
-      if(!near(x,z)||z<fz-11||z>fz+4.9)continue;
-      if(key==="fern"&&(Math.abs(x-fx)>this.tall*aspect*.54+.22*Math.max(0,fz-z)||z<fz-11||z>fz+4))continue;
-      const low=(key==='banana'||key==='bamboo'||key==='laundry'||key==='bush'||key==='fence')&&z>pz-.12&&z<pz+3.7&&Math.abs(px-x)<1.16;
-      D[key].put(x,y,z,k,yaw,low?k*.20:k);
-
+      const {key,x,y,z,k,yaw}=item,[r,h]=SIZE[key];
+      if(near(x,z,r*k,h*k))D[key].put(x,y,z,k,yaw);
     }
     const pier=this.dock;
-    if(near(pier.x+2,pier.y1-1)){
+    if(near(pier.x+2,pier.y1-1,2.5,1.6)){
       this.ao.put(pier.x+2.19,-.174,pier.y1-1,2.04,-.35,1,0,.78);
       D.boat.put(pier.x+2.19,-.143+Math.sin(t*1.67)*.035,pier.y1-1,1.15,-.35,1.15,Math.sin(t*1.27)*.045);
       if(night>.01)this.glow.put(pier.x+3.18,.79,pier.y1-.77,.98);
@@ -598,8 +600,8 @@ export class View {
       if(night<.5&&near(x,z))D.petal.put(x,1.33+Math.sin(a)*1.29,z,.86,a);
       if(j<2 && !s.fish){
         const q=a*.6,r=1+j*.23;
-        if(near(20,30))D.fish.put(19.6+r*Math.sin(q),-.182,30+.73*r*Math.cos(q),.9,q);
-        if(near(pier.x,pier.y1))D.fish.put(pier.x-1+3*Math.sin(q),-.162,pier.y1-1.3+j*.57,1.16,.2*Math.sin(a));
+        if(near(20,30,4))D.fish.put(19.6+r*Math.sin(q),-.182,30+.73*r*Math.cos(q),.9,q);
+        if(near(pier.x,pier.y1,5))D.fish.put(pier.x-1+3*Math.sin(q),-.162,pier.y1-1.3+j*.57,1.16,.2*Math.sin(a));
       }
       if(night<.65&&j<3)D.gull.put(fx+((t*1.15+j*14)%32)-16,2.55+Math.sin(a)*.36,fz-9-j,.78,.26,1.4+.65*Math.sin(6*a));
     }
@@ -609,79 +611,46 @@ export class View {
     }
 
 
-    // Sort into distance bands without allocating or changing the save's plant order.
-    for(const band of this.bands)band.length=0;
-    let visiblePlants=0, markerHeight=0;
-    for(const p of g.d.plants){
-      if(!near(p.x,p.y))continue;
-      visiblePlants++;
-      const d2=(p.x-px)**2+(p.y-pz)**2;
-      this.bands[Math.min(63,Math.floor(d2/5))].push(p);
-    }
-    let extra=visiblePlants>33?16500:32500;
-    let standard=visiblePlants>33?4:18;
-    for(const band of this.bands)for(const p of band){
+    let markerHeight=0;
+    for(const p of g.d.plants){ // mỗi loại chỉ một mẫu, xa gần như nhau, nên không bao giờ thấy cây đổi hình
       const st=g.stage(p), tree=isTree(p);
-      ao(p.x,p.y,tree&&st>1?.77:.36);
-      if(!st){
-        D.shoot.put(p.x,0,p.y,tree?1.7:1);
+      if(!tree||st<2){
+        if(!near(p.x,p.y,.8,1))continue;
+        ao(p.x,p.y,.36);
+        if(!st)D.shoot.put(p.x,0,p.y,tree?1.7:1); else if(tree)D.grove.put(p.x,0,p.y,.36); else this.flower[p.id].put(p.x,0,p.y,1.16,(p.x*7+p.y)%6);
         continue;
       }
-      if(!tree){
-        const cost=this.flower[p.id].cost;
-        const detail=extra>=cost && band!==this.bands[63];if(detail)extra-=cost;
-        (detail?this.flower[p.id]:this.small[p.id]).put(p.x,0,p.y,1.16,(p.x*7+p.y)%6);
-        continue;
-      }
-      if(st===1){D.grove.put(p.x,0,p.y,.36);continue;}
-      const q=this.shaken.get(p)??0, tilt=q&&!s.calm?Math.sin(q*34)*.10*q:0;
-      const fold=pz<p.y+.32&&pz>p.y-5.1&&Math.abs(px-p.x)<1.79;
-      p.f=lerp(p.f??(fold?.22:1),fold?.22:1,s.calm?1:ease(dt,.049));
-      const cost=this.tree.cost+(st===3?3*this.fruit[p.id].cost:0);
-      const detail=extra>=cost && band!==this.bands[63];if(detail)extra-=cost;
       const grow=.99+((p.x*13+p.y*7)%7)*.042;
-      if(s.mark && p.x===s.mark[0] && p.y===s.mark[1]){
-        markerHeight=2.72*grow*p.f;
-        if(fold)markerHeight=Math.min(markerHeight,.56);
-      }
-      this.treeShadow.put(p.x,1.59*grow*p.f,p.y,2.1*grow*p.f,0,1.65*grow*p.f);
-      const distant=!detail && standard<=0;
-      if(!detail)standard--;
-      (detail?this.tree:distant?D.grove:D.minitree).put(p.x,0,p.y,grow*p.f,Math.sin(p.x*3+p.y*5)*.43,grow*p.f,tilt);
-      if(st===3)for(const [a,h,d] of FRUIT){
-        (detail?this.fruit[p.id]:distant?this.farFruit[p.id]:this.small[p.id]).put(p.x+(a+tilt*h)*grow*p.f,h*p.f*grow,p.y+d*grow*p.f,1.52*grow*p.f);
-      }
+      if(near(p.x,p.y,4,3.4))this.treeShadow.put(p.x,1.59*grow,p.y,2.1*grow,0,1.65*grow); // cây ngoài màn vẫn đổ bóng vào trong
+      if(!near(p.x,p.y,1.6,3.4))continue;
+      ao(p.x,p.y,.77);
+      const q=this.shaken.get(p)??0, tilt=q&&!s.calm?Math.sin(q*34)*.10*q:0;
+      if(s.mark && p.x===s.mark[0] && p.y===s.mark[1])markerHeight=2.72*grow;
+      this.tree.put(p.x,0,p.y,grow,Math.sin(p.x*3+p.y*5)*.43,grow,tilt);
+      if(st===3)for(const [a,h,d] of FRUIT)this.fruit[p.id].put(p.x+(a+tilt*h)*grow,h*grow,p.y+d*grow,1.52*grow);
     }
     for (const [p, q] of this.shaken) q - dt > 0 ? this.shaken.set(p, q - dt) : this.shaken.delete(p);
-    for(let j=0;j<g.isle.palms.length;j++){
-      const [x,z]=g.isle.palms[j];
-      if(!near(x,z))continue;
-      const low=z>pz-.32 && z<pz+5.1 && Math.abs(x-px)<2.08;
-      const h=this.palmHeight[j]=lerp(this.palmHeight[j]||(low?.235:1.15),low?.235:1.15,s.calm?1:ease(dt,.045));
+    for(const [x,z] of g.isle.palms){
+      if(near(x,z,5,3))this.treeShadow.put(x+.16,2.25,z,2.35,0,1.13);
+      if(!near(x,z,2.6,3))continue;
       ao(x,z,.55);
-      this.treeShadow.put(x+.16,1.96*h,z,2.04*h,0,.98*h);
-      this.nat.palm.put(x,0,z,h,(x*5+z)%6,h);
+      this.nat.palm.put(x,0,z,1.15,(x*5+z)%6);
     }
-    for(const [x,z] of g.isle.rocks)if(near(x,z)&&z>fz-11){
+    for(const [x,z] of g.isle.rocks)if(near(x,z,1.1,1)){
       ao(x,z,.88);
-      this.nat.rock.put(x,0,z,1,(x+z*3)%6,z>pz&&z<pz+1.5&&Math.abs(x-px)<.75?.38:1);
+      this.nat.rock.put(x,0,z,1,(x+z*3)%6);
     }
-    for (const [x, z, r, k] of this.tufts) if (Math.abs(x-fx)<wide-2 && z>fz-8 && z<fz+4) this.nat.tuft.put(x, 0, z, k, r);
+    for (const [x, z, r, k] of this.tufts) if (near(x,z,.2,.25)) this.nat.tuft.put(x, 0, z, k, r);
     for (const h of g.shells) if (near(h.x, h.y)) this.nat[h.id].put(h.x, 0, h.y, 1.25, h.n);
     for (let y = this.dock.y0 - 1; y <= this.dock.y1; y++) if (near(this.dock.x, y)) { this.plank.put(this.dock.x, 0.02, y); if ((y - this.dock.y1) % 3 === 0) for (const q of [-0.66, 0.66]) this.post.put(this.dock.x + q, 0, y + 0.3); }
-    for(const house of this.build){
-      const {b,m,w,x,z,full,distant}=house;
-      const range=Math.hypot(x-px,z-pz);
-      const visible=Math.abs(x-fx)<wide+2.5+.26*Math.max(0,fz-z) && z>fz-15 && z<fz+7.6;
-      m.visible=w.visible=visible;
-      if(!visible)continue;
-      if(distant)m.geometry=range>9?distant:full;
+    for(const {b,m,w,x,z} of this.build){
+      m.visible=w.visible=near(x,z,b.w/2+1.4,3.7);
+      if(!m.visible)continue;
+      m.position.y=w.position.y=sink(z);
       ao(x,z,b.w*.81,b.h*.85);
-      const back=b.y-pz, hide=back>.3&&back<4.8&&Math.abs(px-x)<b.w/2+.58;
-      house.k=lerp(house.k,hide?.09:1,s.calm?1:ease(dt,.069));
-      m.scale.y=w.scale.y=house.k;
     }
-    for (const v of s.folk) { const m = this.folk[v.id], on = near(v.x, v.z) && !(this.close > .4 && Math.hypot(v.x - s.pl.x, v.z - s.pl.z) < 2.4); m.visible = on;  if (!on) continue; ao(v.x,v.z,.46); const b = !s.calm && v.speed > 0.05 ? Math.sin(v.step * 9) : 0; m.position.set(v.x, Math.abs(b) * 0.06 + (v.hop > 0 && !s.calm ? Math.sin((1 - v.hop) * Math.PI) * 0.28 : 0), v.z); m.rotation.set(0, v.yaw, b * 0.07); const phase=U.uTime.value, squash=s.calm?0:Math.sin(phase*2+v.x)*.016+(v.talk?Math.sin(phase*17)*.031:0)+Math.abs(b)*.037;
+    for (const p of s.crew ?? []) if (!p.in && near(p.x, p.z)) ao(p.x, p.z, .46);
+    for (const v of s.folk) { const m = this.folk[v.id], on = near(v.x, v.z, .8, 2) && !(this.close > .4 && Math.hypot(v.x - s.pl.x, v.z - s.pl.z) < 2.4); m.visible = on;  if (!on) continue; ao(v.x,v.z,.46); const b = !s.calm && v.speed > 0.05 ? Math.sin(v.step * 9) : 0; m.position.set(v.x, sink(v.z) + Math.abs(b) * 0.06 + (v.hop > 0 && !s.calm ? Math.sin((1 - v.hop) * Math.PI) * 0.28 : 0), v.z); m.rotation.set(0, v.yaw, b * 0.07); const phase=U.uTime.value, squash=s.calm?0:Math.sin(phase*2+v.x)*.016+(v.talk?Math.sin(phase*17)*.031:0)+Math.abs(b)*.037;
       m.feet[0].rotation.x=b*.66;m.feet[1].rotation.x=-b*.66;
       shut(m.eyes,blink(phase+(v.id==='meo'?1.6:v.id==='co'?2.2:.9)));
       m.scale.set(1.22-squash*.5,1.22+squash,1.22-squash*.5); }
@@ -692,49 +661,46 @@ export class View {
       this.bob.position.copy(b); b.y += 0.10; const dir = V3.copy(b).sub(tip), L = dir.length(); this.line.position.copy(tip); this.line.scale.set(1, L, 1); this.line.quaternion.setFromUnitVectors(UP, dir.normalize());
       if (u === 1) { const w = (t * 0.8) % 1; this.ring.put(f.x, -0.10, f.z, 0.7 + w * 1.5 + (f.dip ?? 0) * 1.4); }
     }
-    const m = s.mark; this.arrow.visible = !!m && !(markerHeight && markerHeight<1 && m[1]-pz<1.44); if (m) this.arrow.position.set(m[0], (markerHeight||m[2]) + Math.abs(Math.sin(t * 3.4)) * 0.16, m[1]);
+    const m = s.mark; this.arrow.visible = !!m; if (m) this.arrow.position.set(m[0], (markerHeight||m[2]) + Math.abs(Math.sin(t * 3.4)) * 0.16, m[1]);
     if(s.calm)this.bits.length=0;
     for (const b of this.bits) { b.life -= dt; b.vy -= 7 * dt; b.x += b.vx * dt; b.y = Math.max(0.02, b.y + b.vy * dt); b.z += b.vz * dt; if (b.life > 0) this.puff.put(b.x, b.y, b.z, b.size * Math.min(1, b.life / b.max * 2)); }
     let alive=0;for(const b of this.bits)if(b.life>0)this.bits[alive++]=b;this.bits.length=alive;
     const h = Math.tan(11 * Math.PI / 180) * 100 * 1.05; this.sky.scale.set(h * aspect * 2.2, h, 1); this.sky.position.set(0, 0, -100);
-    for(const entry of this.budgetMeshes)entry.mesh.geometry=entry.full;
     for (const b of this.batches) b.end();
-    // Include shadow submissions even outside the light frustum. Thin background dressing first.
-    this.triangles=0;this.out.traverseVisible(this.countTriangles);
-    for(const batch of this.optional){
-      if(this.triangles<=218800)break;
-      const o=batch.mesh,n=Math.min(o.count,Math.ceil((this.triangles-218800)/batch.cost));
-      o.count-=n;o.visible=o.count>0;this.triangles-=n*batch.cost;
-    }
-    for(const {mesh,full,light} of this.budgetMeshes){
-      if(this.triangles<=218800)break;
-      if(!mesh.visible)continue;
-      mesh.geometry=light;
-      this.triangles-=(full.index.count-light.index.count)/3*mesh.count*(mesh.castShadow?2:1);
-    }
-    // Keep the buildings, windows and playable plants in place under load.
-    if(this.triangles>218800)for(const house of this.build){
-      if(!house.m.visible || !house.distant || house.m.geometry===house.distant)continue;
-      house.m.geometry=house.distant;
-      this.triangles=0;this.out.traverseVisible(this.countTriangles);
-      if(this.triangles<=218800)break;
-    }
   }
 
-  makeIcons(ids) { // ảnh nhỏ của từng món, dựng một lần thành một tấm rồi cắt bằng CSS
-    const n = 128, cols = 8, rows = Math.ceil(ids.length / cols), sc = new Scene(), cam = new OrthographicCamera(-1, 1, 1, -1, 0.1, 40), hemi = new HemisphereLight('#FFFFFF', '#C9BFA9', 2.0), sun = new DirectionalLight('#FFF3D6', 2.2); sun.position.set(-3, 6, 5); sc.add(hemi, sun);
-    const save = U.uBend.value.y; const room=U.uRoom.value,night=U.uNight.value,gold=U.uGold.value; U.uRoom.value=U.uGold.value=U.uNight.value=U.uBend.value.y = 0; const r = this.r; r.setPixelRatio(1); r.setSize(cols * n, rows * n, false); r.setClearColor('#FFFFFF', 0); r.setScissorTest(true);
-    ids.forEach((id, i) => {
-      const geo = make([this.model(id)]), m = new Mesh(geo, this.mat); geo.computeBoundingSphere(); const { center: c, radius: R } = geo.boundingSphere, fish = !!FISH[id]; sc.add(m); if (!fish) m.rotation.y = 0.45;
-      const k = R * (fish ? 0.92 : 0.98); Object.assign(cam, { left: -k, right: k, top: k, bottom: -k }); cam.updateProjectionMatrix(); const q = c.clone().applyAxisAngle(UP, m.rotation.y); cam.position.set(q.x, q.y + (fish ? 2 : 7), q.z + 10); cam.lookAt(q);
-      const x = (i % cols) * n, y = (rows - 1 - ((i / cols) | 0)) * n; r.setViewport(x, y, n, n); r.setScissor(x, y, n, n); r.render(sc, cam); sc.remove(m); geo.dispose();
-    });
-    const url = r.domElement.toDataURL(); r.setScissorTest(false); U.uRoom.value=room;U.uNight.value=night;U.uGold.value=gold; U.uBend.value.y = save; this.hour = -1; this.resize(); r.setViewport(0, 0, this.w, this.h);
-    this.icons = { url, pos: Object.fromEntries(ids.map((id, i) => [id, `${(i % cols) / (cols - 1) * 100}% ${((i / cols) | 0) / Math.max(1, rows - 1) * 100}%`])), size: `${cols * 100}% ${rows * 100}%` };
+  makeIcons(count = Infinity) { // ảnh nhỏ của từng món: mỗi khung hình dựng vài món vào một tấm, nên không lúc nào phải đứng chờ
+    const n = 128, cols = 8, ids = Object.keys(ITEMS), rows = Math.ceil(ids.length / cols), q = this.sheet; if (q.i >= ids.length) return;
+    if (!q.cv) { q.cv = Object.assign(document.createElement('canvas'), { width: cols * n, height: rows * n }); q.sc = new Scene(); q.cam = new OrthographicCamera(-1, 1, 1, -1, 0.1, 40); const sun = new DirectionalLight('#FFF3D6', 2.2); sun.position.set(-3, 6, 5); q.sc.add(new HemisphereLight('#FFFFFF', '#C9BFA9', 2.0), sun); }
+    const r = this.r, px = n / r.getPixelRatio(), old = [U.uRoom, U.uNight, U.uGold].map((u) => u.value), bend = U.uBend.value.y; U.uRoom.value = U.uGold.value = U.uNight.value = U.uBend.value.y = 0; r.setClearColor('#FFFFFF', 0); r.setViewport(0, 0, px, px); r.setScissor(0, 0, px, px); r.setScissorTest(true);
+    for (const id of ids.slice(q.i, q.i + count)) {
+      const geo = make([this.model(id)]), m = new Mesh(geo, this.mat); geo.computeBoundingSphere(); const { center: c, radius: R } = geo.boundingSphere, fish = !!FISH[id]; q.sc.add(m); if (!fish) m.rotation.y = 0.45;
+      const k = R * (fish ? 0.92 : 0.98), o = c.clone().applyAxisAngle(UP, m.rotation.y); Object.assign(q.cam, { left: -k, right: k, top: k, bottom: -k }); q.cam.updateProjectionMatrix(); q.cam.position.set(o.x, o.y + (fish ? 2 : 7), o.z + 10); q.cam.lookAt(o);
+      r.render(q.sc, q.cam); q.sc.remove(m); geo.dispose(); q.cv.getContext('2d').drawImage(r.domElement, 0, r.domElement.height - n, n, n, q.i % cols * n, (q.i / cols | 0) * n, n, n); q.i++;
+    }
+    r.setScissorTest(false); r.setViewport(0, 0, this.w, this.h); [U.uRoom, U.uNight, U.uGold].forEach((u, i) => { u.value = old[i]; }); U.uBend.value.y = bend; this.hour = -1;
+    if (q.i >= ids.length) q.cv.toBlob((b) => document.documentElement.style.setProperty('--do', `url(${URL.createObjectURL(b)})`));
+  }
+  iconAt(id) { const ids = Object.keys(ITEMS), i = ids.indexOf(id), rows = Math.ceil(ids.length / 8); return `background-size:800% ${rows * 100}%;background-position:${i % 8 / 7 * 100}% ${(i / 8 | 0) / Math.max(1, rows - 1) * 100}%`; }
+}
+const STILL = { state: 'wait', t: 9, pull: 0, dip: 0 };
+function act(g, p, dt, calm) { // tư thế biểu cảm, chồng lên dáng đứng
+  const e = p.emote; e.q = (e.q ?? 0) + dt; const q = calm ? 1.57 / 7 : e.q, k = Math.min(1, e.q / .18), [r, l] = g.arms, arm = (a, x, z) => { a.rotation.x = lerp(a.rotation.x, x, k); a.rotation.z = lerp(a.rotation.z, a.s * z, k); }, both = (x, z) => { arm(r, x, z); arm(l, x, z); }, b = g.body;
+  switch (e.id) {
+    case 'vay': arm(l, -.75, 1.55 + .38 * Math.sin(q * 10)); b.rotation.z = .07 * Math.sin(q * 5); break;
+    case 'cuoi': both(-.95, -.35); b.rotation.x = -.10 + .05 * Math.sin(q * 18); b.position.y += .02 * Math.abs(Math.sin(q * 9)); shut(b.eyes, .16); break;
+    case 'votay': both(-1.35, -.12 - .26 * Math.abs(Math.sin(q * 9))); b.position.y += .025 * Math.abs(Math.sin(q * 9)); break;
+    case 'nhay': { const s = Math.sin(q * 7), j = Math.abs(s) * .09; arm(r, -.6, 1.35 + s * .85); arm(l, -.6, 1.35 - s * .85); b.rotation.z = s * .13; b.position.x = s * .05; g.position.y += j; g.rotation.y += Math.sin(q * 3.5) * .55; for (const o of g.legs) o.rotation.x = -.55 * Math.max(0, s * o.s); break; }
+    case 'yeu': both(-.75, 1.6 + .14 * Math.sin(q * 8)); b.rotation.z = .10 * Math.sin(q * 4); shut(b.eyes, .16); break;
+    case 'giatminh': both(-.6, 1.5); g.position.y += calm ? 0 : .3 * Math.max(0, Math.sin(Math.min(q * 8, Math.PI))); b.rotation.x = -.10; break;
+    case 'ngoi': case 'ngu': g.position.y -= .20 * k; for (const o of g.legs) { o.rotation.x = -1.42 * k; o.position.y += .02; } both(-.45, .16); if (e.id === 'ngu') { b.rotation.x = .16 + .07 * Math.sin(q * 1.6); shut(b.eyes, .078); } break;
+    case 'buon': both(.12, .10); b.rotation.x = .24; b.rotation.z = .03 * Math.sin(q * 2); shut(b.eyes, .5); break;
+    case 'gian': { const s = Math.sin(q * 13); both(-.25, 1.0); b.rotation.z = .045 * s; for (const o of g.legs) o.rotation.x = -.5 * Math.max(0, s * o.s); break; }
   }
 }
 const shut=(eyes,k)=>{eyes.scale.y=k;eyes.position.z=(1-k)*.022}; // nhích ra để mí nhắm không lún vào mặt cong
 const blink=t=>clamp(Math.abs((t%3.9)-3.58)*10,.078,1);
+const SIZE={banana:[1.3,2.2],bamboo:[.8,2.8],bush:[1,1],fern:[.6,.6],laundry:[1,1.5],fence:[.9,.8],stone:[.6,.2],shellbed:[.7,.2],lotus:[.6,.4],reeds:[.7,1.2]}; // [bán kính, cao] để biết khi nào ra khỏi khung hình
 const FRUIT=[[-.715,1.226,.851],[.755,1.18,.812],[.02,1.416,1.112]];
 const V3 = new Vector3(), V4 = new Vector3(), V5 = new Vector3(), UP = new Vector3(0, 1, 0), CA = new Color(), CB = new Color();
 function quad() { const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute([-1, 1, 0, 1, 1, 0, -1, -1, 0, 1, -1, 0], 3)); g.setAttribute('color', new Float32BufferAttribute(new Float32Array(12), 3)); g.setIndex([0, 2, 1, 1, 2, 3]); return g; }

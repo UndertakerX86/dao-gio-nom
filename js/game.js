@@ -13,6 +13,13 @@ export const inHours = ([a, b], h) => (a < b ? h >= a && h < b : h >= a || h < b
 const int = (v, max = 1e9) => (Number.isFinite(v) && v > 0 ? Math.min(max, Math.floor(v)) : 0);
 const rows = (v, max) => (Array.isArray(v) ? v.slice(0, max).filter((o) => o && typeof o === 'object') : []);
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+export const nick = (v) => (typeof v === 'string' ? v.replace(/[\p{C}<>&"]/gu, '').trim().slice(0, 12) : '');
+export function neat(o, has = () => true) { // ngoại hình đọc từ bản lưu hoặc từ máy bạn: sai chỗ nào thì về mặc định chỗ đó
+  const look = { ...FIRST }; o = obj(o); for (const k in LOOKS) if (Number.isInteger(o[k]) && o[k] >= 0 && o[k] < LOOKS[k]) look[k] = o[k];
+  for (const k in SLOTS) if (o[k] === null ? k === 'mu' || k === 'phu' : isWear(o[k]) && ITEMS[o[k]].slot === k && has(o[k])) look[k] = o[k]; return look;
+}
+const isWear = (id) => typeof id === 'string' && Object.hasOwn(ITEMS, id) && ITEMS[id].kind === 'wear', dressed = (o) => { const m = {}; o = obj(o); for (const k of ['mu', 'ao', 'phu']) if (isWear(o[k]) && ITEMS[o[k]].slot === k) m[k] = o[k]; return m; };
+const KEEP = ['coins', 'bag', 'book', 'stat', 'folk', 'closet', 'look', 'prize', 'sound', 'music', 'name'];
 const str = (v) => (typeof v === 'string' ? v.slice(0, 60) : '');
 export const isPlant = (id) => ['fruit', 'flower'].includes(ITEMS[id]?.kind);
 const isTree = (p) => ITEMS[p.id].kind === 'fruit';
@@ -32,27 +39,43 @@ export class Game {
     this.isle = makeIsland(seed); const { trees, flowers, native } = this.isle;
     const d = this.d = {
       v: 1, seed, coins: fresh ? RULE.start : int(o.coins), bag: {}, book: {}, stat: {}, folk: {}, room: [], plants: [],
-      day: typeof o.day === 'string' ? o.day : '', got: rows(o.got?.map?.((n) => ({ n })), 20).map((e) => int(e.n)), sound: o.sound !== false, prize: o.prize === true, met: o.met === true,
+      day: typeof o.day === 'string' ? o.day : '', got: rows(o.got?.map?.((n) => ({ n })), 20).map((e) => int(e.n)), sound: o.sound !== false, music: o.music !== false, name: nick(o.name), prize: o.prize === true, met: o.met === true,
       pos: Array.isArray(o.pos) && o.pos.length === 2 && o.pos.every(Number.isFinite) ? o.pos : null,
     };
     for (const [id, n] of Object.entries(obj(o.bag))) if (Object.hasOwn(ITEMS, id) && int(n)) d.bag[id] = int(n, 999);
     for (const id of of('fish')) if (Array.isArray(o.book?.[id])) d.book[id] = [int(o.book[id][0]), int(o.book[id][1])];
     for (const g of GOALS) d.stat[g.key] = int(o.stat?.[g.key]);
-    for (const f of FOLK) { const s = obj(o.folk?.[f.id]); d.folk[f.id] = { heart: int(s.heart, 99), done: str(s.done), gift: s.gift === true, pt: int(s.pt, 9999), lv: int(s.lv, RULE.levels.length - 1), chat: str(s.chat), gave: str(s.gave), saw: str(s.saw) }; }
-    d.closet = [...new Set([...of('wear').filter((id) => ITEMS[id].own), ...(Array.isArray(o.closet) ? o.closet.filter((id) => typeof id === 'string' && Object.hasOwn(ITEMS, id) && ITEMS[id].kind === 'wear') : [])])];
-    d.look = { ...FIRST }; const look = obj(o.look);
-    for (const k in LOOKS) if (Number.isInteger(look[k]) && look[k] >= 0 && look[k] < LOOKS[k]) d.look[k] = look[k];
-    for (const k in SLOTS) if (this.wearable(k, look[k])) d.look[k] = look[k];
+    for (const f of FOLK) { const s = obj(o.folk?.[f.id]); d.folk[f.id] = { heart: int(s.heart, 99), done: str(s.done), gift: s.gift === true, pt: int(s.pt, 9999), lv: int(s.lv, RULE.levels.length - 1), chat: str(s.chat), gave: str(s.gave), saw: str(s.saw), fit: str(s.fit), mac: dressed(s.mac) }; }
+    d.closet = [...new Set([...of('wear').filter((id) => ITEMS[id].own), ...(Array.isArray(o.closet) ? o.closet.filter(isWear) : [])])];
+    d.look = neat(o.look, (id) => d.closet.includes(id));
     this.taken = new Map();
     const src = fresh || !Array.isArray(o.plants) ? [...trees.map(([x, y]) => ({ id: native, x, y, t: 0, s: 0 })), ...flowers.map(([x, y], i) => ({ id: of('flower')[i % 3], x, y, t: 0, s: 0 }))] : rows(o.plants, 400);
     for (const p of src) {
       if (!isPlant(p.id) || !Number.isInteger(p.x) || !Number.isInteger(p.y) || !this.isGrass(p.x, p.y) || this.taken.has(key(p.x, p.y)) || (isTree(p) && HOUSES.some((h) => h.door[0] === p.x && h.door[1] === p.y))) continue;
       const q = { id: p.id, x: p.x, y: p.y, t: when(p.t), s: when(p.s) }; d.plants.push(q); this.taken.set(key(q.x, q.y), q);
     }
-    for (const f of rows(o.room, 60)) { const g = { id: f.id, x: f.x, y: f.y, r: f.r & 3 }; if (Object.hasOwn(ITEMS, g.id) && ITEMS[g.id].kind === 'furn' && this.fits(g)) d.room.push(g); }
+    this.furnish(o.room);
     this.rollDay();
   }
   save() { try { this.store.setItem(KEY, JSON.stringify(this.d)); this.ok = true; } catch { this.ok = false; } return this.ok; }
+
+  // ----- chơi chung: khách mang túi đồ của mình sang, còn đảo, cây, nhà là của chủ
+  get world() { const { seed, plants, got, day, room, folk } = this.d; return { seed, plants, got, day, room, macs: Object.fromEntries(FOLK.map((v) => [v.id, folk[v.id].mac])) }; }
+  visit(w) {
+    const { seed, plants, got, day, room } = obj(w), away = new Game({ getItem: () => JSON.stringify({ ...this.d, seed: int(seed, 2 ** 31) || 1, plants, got, day, room, pos: null }), setItem() {} }, this.now);
+    away.dressUp(obj(w).macs); away.save = () => { for (const k of KEEP) this.d[k] = away.d[k]; return (away.ok = this.save()); }; return away;
+  }
+  dressUp(macs) { this.macs = Object.fromEntries(FOLK.map((v) => [v.id, dressed(obj(macs)[v.id])])); }
+  mac(vid) { return this.macs?.[vid] ?? this.d.folk[vid].mac; }
+  apply(o, boss) { // việc người khác vừa làm trên cùng hòn đảo; boss: do chủ đảo làm, khách không được trồng hay nhổ
+    const p = Number.isInteger(o.x) && Number.isInteger(o.y) ? this.taken.get(key(o.x, o.y)) : null;
+    if (o.k === 'shake' && p && isTree(p) && this.stage(p) === 3) p.s = this.now();
+    else if (o.k === 'shell') { const i = this.shells.findIndex((s) => s.n === o.n); if (i < 0) return false; this.shells.splice(i, 1); this.d.got.push(o.n); }
+    else if (boss && o.k === 'pull' && p) { this.d.plants.splice(this.d.plants.indexOf(p), 1); this.taken.delete(key(o.x, o.y)); }
+    else if (boss && o.k === 'plant' && !p && isPlant(o.id) && this.isGrass(o.x, o.y) && this.d.plants.length < 400) { const q = { id: o.id, x: o.x, y: o.y, t: this.now(), s: 0 }; this.d.plants.push(q); this.taken.set(key(q.x, q.y), q); }
+    else return false; this.save(); return true;
+  }
+  furnish(room) { this.d.room = []; for (const f of rows(room, 60)) { const g = { id: f.id, x: f.x, y: f.y, r: f.r & 3 }; if (Object.hasOwn(ITEMS, g.id) && ITEMS[g.id].kind === 'furn' && this.fits(g)) this.d.room.push(g); } }
 
   rollDay() { // vỏ sò, hàng ở tiệm và lời nhờ đổi theo ngày thật
     const day = today(new Date(this.now())), d = this.d;
@@ -165,6 +188,12 @@ export class Game {
     const s = this.d.folk[vid]; if (s.gave === this.d.day || !this.take(id)) return null;
     const like = this.taste(vid, id); s.gave = this.d.day; s.pt += RULE.gift[like]; this.save(); return like;
   }
+  fit(vid, id) { // dân đảo mặc món mình đưa, món đang mặc thì trả về tủ. Đồ sẵn có và quần thì không nhận
+    const s = this.d.folk[vid], it = ITEMS[id]; if (!isWear(id) || it.own || it.slot === 'quan' || !this.d.closet.includes(id)) return false;
+    this.d.closet.splice(this.d.closet.indexOf(id), 1); if (this.d.look[it.slot] === id) this.d.look[it.slot] = it.slot === 'ao' ? FIRST.ao : null;
+    this.unfit(vid, it.slot); s.mac[it.slot] = id; if (s.fit !== this.d.day) { s.fit = this.d.day; s.pt += RULE.gift[1]; } this.save(); return true;
+  }
+  unfit(vid, slot) { const m = this.d.folk[vid].mac; if (!m[slot]) return false; this.own(m[slot]); delete m[slot]; this.save(); return true; }
   levelUp(vid) { // lên một bậc thân thiết thì có quà; gọi lại đến khi trả về null
     const s = this.d.folk[vid], v = FOLK.find((f) => f.id === vid); if (s.lv + 1 >= RULE.levels.length || s.pt < RULE.levels[s.lv + 1]) return null;
     s.lv++; const id = s.lv === 1 ? v.wear : s.lv === 3 ? 'anh' + vid : null, coins = s.lv === 2 ? 800 : s.lv === 4 ? 3000 : 0;

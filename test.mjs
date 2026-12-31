@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { ITEMS, FOLK, GOALS, of } from './js/data.js';
 import { makeIsland, findPath, HOUSES, N, key } from './js/island.js';
-import { Game, RULE, ROOM, KEY, isTree } from './js/game.js';
+import { Game, RULE, ROOM, KEY, isTree, nick, neat } from './js/game.js';
 
 const mem = (v) => ({ v, getItem() { return this.v ?? null; }, setItem(_, s) { this.v = s; } });
 // 1) Đảo nào cũng đi tới được mọi cửa nhà, cầu tàu, cây, vỏ sò và mép nước
@@ -42,6 +42,16 @@ for (let i = 1; i <= 3; i++) { const w = g.ask(v); g.add(w); const r = g.give(v)
 { const s = g.d.folk.ech; assert(g.chat('ech')); assert(!g.chat('ech')); g.add('dep', 2); assert.equal(g.gift('ech', 'dep'), 2); assert.equal(g.gift('ech', 'dep'), null); assert.equal(g.has('dep'), 1); assert.equal(g.levelUp('ech'), null);
   s.pt = 999; const got = []; for (let r; (r = g.levelUp('ech'));) got.push(r.id ?? r.coins); assert.deepEqual(got, ['muech', 800, 'anhech', 3000]); assert(g.d.closet.includes('muech') && g.has('anhech') === 1); g.d.bag = {}; }
 for (const v of FOLK) { assert.equal(ITEMS[v.wear].kind, 'wear'); assert(ITEMS['anh' + v.id]); for (const id of v.love) assert(ITEMS[id], id); }
+// dân đảo mặc đồ được tặng
+{ g.own('mulen'); g.own('muluoi'); g.wear('mu', 'mulen'); assert(!g.fit('meo', 'nonla')); assert(!g.fit('meo', 'quanbo')); assert(!g.fit('meo', 'aodai')); const p = g.d.folk.meo.pt; assert(g.fit('meo', 'mulen')); assert(!g.d.closet.includes('mulen') && g.d.look.mu === null && g.d.folk.meo.pt === p + RULE.gift[1]);
+  assert(g.fit('meo', 'muluoi')); assert(g.d.closet.includes('mulen') && g.mac('meo').mu === 'muluoi' && g.d.folk.meo.pt === p + RULE.gift[1]); assert(new Game(g.store, g.now).mac('meo').mu === 'muluoi', 'lưu đồ của dân đảo'); assert(g.unfit('meo', 'mu') && !g.unfit('meo', 'mu') && g.d.closet.includes('muluoi')); g.d.closet = g.d.closet.filter((id) => !id.startsWith('mul')); }
+// sang đảo bạn: đảo của chủ, túi của mình; dữ liệu bậy từ máy bạn không làm hỏng gì
+{ const mem = {}, box = (k) => ({ getItem: () => mem[k] ?? null, setItem: (_, v) => { mem[k] = v; } }), A = new Game(box('a'), g.now), B = new Game(box('b'), g.now); A.d.name = 'Lan'; B.add('oc', 2); B.save(); A.own('mulen'); A.fit('ech', 'mulen');
+  const seedB = B.d.seed, V = B.visit(JSON.parse(JSON.stringify(A.world))); assert.equal(V.d.seed, A.d.seed); assert.equal(V.has('oc'), 2); assert.equal(V.mac('ech').mu, 'mulen'); assert.equal(V.d.plants.length, A.d.plants.length);
+  const tree = V.d.plants.find((p) => isTree(p)), got = V.shake(tree); assert(got && A.apply({ k: 'shake', x: tree.x, y: tree.y })); assert.equal(A.stage(A.taken.get(key(tree.x, tree.y))), 2); assert(!A.apply({ k: 'pull', x: tree.x, y: tree.y }, false), 'khách không nhổ được cây'); assert(V.apply({ k: 'pull', x: tree.x, y: tree.y }, true));
+  const sh = V.shells[0]; assert(V.pickShell(sh) && A.apply({ k: 'shell', n: sh.n }) && !A.apply({ k: 'shell', n: sh.n })); const back = new Game(box('b'), g.now); assert.equal(back.d.seed, seedB); assert.equal(back.has(tree.id), got); assert.equal(back.d.got.length, 0); assert.equal(back.mac('ech').mu, undefined);
+  for (const bad of [null, 5, 'x', { seed: 'a', plants: [{ id: '__proto__' }], room: {}, macs: 3 }, { seed: -4, plants: 'zz', got: [{}], day: 7, room: [null], macs: { ech: { mu: 'aodai' } } }]) { const q = B.visit(bad); assert(q.d.plants.every((p) => ITEMS[p.id])); assert.deepEqual(q.mac('ech'), {}); for (const o of [{}, { k: 'plant', x: 1, y: 1, id: 'zz' }, { k: 'shell', n: {} }, { k: 'shake', x: 'a' }]) assert(!q.apply(o, true)); }
+  assert.equal(nick('  <b>Lan&"\u0000 dài quá mười hai chữ'), 'bLan dài quá'); assert.deepEqual(neat({ mu: 'aodai', ao: null, da: 9, toc: 2, phu: null }), { ...neat({}), toc: 2, phu: null }); }
 // trang phục và chợ khoai
 { g.d.coins = 1e5; const id = g.wears[0], slot = ITEMS[id].slot; assert(!g.wear(slot, id), 'chưa mua thì chưa mặc được'); assert(g.buy(id)); assert.equal(g.d.look[slot], id); assert(!g.buy(id), 'mỗi món mua một lần'); assert(!g.wear('ao', null)); assert(!g.wear('mu', 'aoba')); assert(g.wear('mu', null)); assert(!g.wear('da', 99)); assert(g.wear('toc', 2)); assert(!g.wear('__proto__', 'x'));
   assert.equal(g.has(id), 0); const p = g.market(), c = g.d.coins; assert(g.buy('khoai', 10)); assert.equal(g.d.coins, c - 10 * p); assert(!g.buy('khoai', -5)); assert(!g.buy('khoai', 995)); t += 864e5; g.rollDay(); assert.equal(g.market(1), p); assert.equal(g.sell('khoai', 10), 10 * g.market());

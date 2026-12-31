@@ -25,14 +25,16 @@
   <div class="clock"><b id="time"></b><small id="date"></small></div>
   <p id="goal" hidden><i id="goalArrow"></i><span id="goalText"></span></p>
   <div id="purse"><i></i><b id="coins">0</b></div>
-  <div class="keys"><button id="edit" hidden>Trang trí</button><button id="bag" aria-label="Mở túi đồ"><i></i>Túi</button><button id="act" hidden></button></div>
+  <div class="keys"><button id="edit" hidden>Trang trí</button><button id="emo" aria-label="Biểu cảm"><i></i></button><button id="bag" aria-label="Mở túi đồ"><i></i>Túi</button><button id="act" hidden></button></div>
 </div>
 <div id="stick" hidden><i id="knob"></i></div>
 <div id="catch" hidden role="status"></div>
 <div id="toast" role="status"></div>
 <aside id="panel" hidden></aside>
 <div id="talk" hidden role="dialog"><b id="who"></b><p id="words" aria-live="polite"></p><i id="next" hidden></i><div id="picks"></div></div>
-<section id="title"><h1><span>Đảo</span> Gió Nồm</h1><button id="start">Lên đảo</button></section>
+<section id="title"><div><p class="welcome">Welcome Gia Linh to Claude Entertainment</p><h1><span>Đảo</span> Gió Nồm</h1></div><div class="go"><button id="start">Lên đảo</button><button id="toFriend">Sang đảo bạn</button><button id="app" hidden>Cài như một app</button>
+  <form id="go" hidden><label>Tên của bạn<input id="goName" maxlength="12" autocomplete="off"></label><label>Mã đảo<input id="goCode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button class="main" id="goBtn">Sang đảo</button><button type="button" id="goHome">Về đảo nhà</button><p id="goNote" role="status">Nhập mã bạn mình gửi. Bạn ấy phải đang mở game.</p></form></div></section>
+<section id="how" hidden role="dialog" aria-labelledby="howT"><div><h2 id="howT">Chơi toàn màn hình trên iPhone</h2><ol><li>Bấm nút Chia sẻ của Safari.</li><li>Chọn “Thêm vào MH chính”.</li><li>Mở Đảo Gió Nồm từ màn hình chính.</li></ol><p>Đảo trong app được lưu riêng với đảo trong Safari, nên làm việc này trước khi chơi lâu nhé.</p><button class="main" id="howOk">Hiểu rồi</button></div></section>
 <div id="fade"></div>
 <section id="upright"><i></i><h2>Xoay ngang điện thoại nhé</h2><p>Đảo rộng lắm, cầm ngang mới ngắm hết được.</p><button id="turnMe">Xoay giúp mình</button></section>
 <noscript>Trò chơi cần JavaScript để chạy.</noscript>
