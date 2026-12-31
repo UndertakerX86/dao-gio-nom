@@ -1,0 +1,38 @@
+{
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "lang": "vi",
+  "name": "Đảo Gió Nồm",
+  "short_name": "Đảo Gió Nồm",
+  "description": "Sống thong thả trên hòn đảo nhỏ của riêng bạn.",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "orientation": "landscape",
+  "background_color": "#7CCBF2",
+  "theme_color": "#4CC3CC",
+  "categories": [
+    "games"
+  ],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

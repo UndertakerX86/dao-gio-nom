@@ -1,0 +1,76 @@
+// Người chơi và quần áo. Mỗi món là một hàm trả về khối mới, vì khối bị nghiêng theo đầu sau khi ráp.
+import { ITEMS } from './data.js';
+import { O, B, K, C, two, loop, decal, eyes, cheeks, smile, kid, tip, blossom, daisy, pearl, plank, hat, horn, shell, step } from './models.js';
+
+export const SKIN = ['#FCDCBE', '#F6C9A0', '#E2AB7D', '#B67C54', '#855A3E'], HAIR = ['#503138', '#2B2A33', '#8F5B39', '#DDA353', '#C65149', '#6A8CC2', '#E89AB2', '#DAD5CE'], EYES = ['#2B2A3A', '#6B4128', '#2C6E56', '#33579B'];
+export const HAIRS = ['Tóc bob', 'Tóc ngắn', 'Tóc dài', 'Hai bím', 'Đuôi ngựa'];
+
+const fringe = (a) => .60 - .42 * (a - .3) ** 2, cut = (low, back = low) => (a) => { const s = step(.98, 1.24, Math.abs(a)); return fringe(a) * (1 - s) + s * (low + (back - low) * step(1.6, 2.4, Math.abs(a))); };
+const HEADS = [
+  (c) => shell(c, cut(-.80)),
+  (c) => shell(c, cut(-.18, -.55), { flare: 0 }),
+  (c) => [shell(c, cut(-.80)), O(c, .66, .74, .27, 0, .52, -.185, [-.06, 0, 0], .9, 32, 20)],
+  (c) => [shell(c, cut(-.25, -.6), { flare: 0 }), two((s) => [O(c, .20, .36, .20, s * .43, .655, -.03, [0, 0, s * .28], 1, 22, 16), pearl('khan', .12, .08, .12, s * .385, .80, -.03)])],
+  (c) => [shell(c, cut(-.18, -.6), { flare: 0 }), O(c, .22, .50, .24, 0, .72, -.46, [.42, 0, 0], 1, 24, 18), pearl('khan', .15, .13, .13, 0, .93, -.36)],
+];
+
+// ----- áo: thân là hình nón, bán kính đổi theo độ cao
+const R = (y) => .235 - .2917 * (y - .22), trunk = (c) => [K(c, .235, .13, .36, 0, .22, 0, null, 36), O(c, .47, .12, .47, 0, .23, 0, null, 1, 36, 12)];
+const band = (c, y, h, e = .003) => K(c, R(y) + e, R(y + h) + e, h, 0, y, 0, null, 36), front = (y) => R(y) + .004;
+const TOP = {
+  aoba: () => ({ body: [trunk('ao'), band('vang', .243, .018, .009), [.31, .40].map((y) => pearl('vang', .032, .032, .024, 0, y, front(y))), blossom(-.098, .314, .192, .035)], sleeve: 'aos', cuff: 'vang' }),
+  aosoc: () => ({ body: [trunk('co'), [.255, .345, .435, .525].map((y) => band('do', y, .044))], sleeve: 'co', cuff: 'do' }),
+  aodai: () => ({ body: [K('#F2B53C', .285, .235, .20, 0, .05, 0, null, 36), trunk('#F2B53C'), K('#F2B53C', .15, .14, .07, 0, .53, 0, null, 30), blossom(.10, .20, .245, .04, 'do'), blossom(-.06, .34, .205, .036, 'do'), blossom(.05, .45, .172, .028, 'do'), two((s) => plank('kem', .012, .17, .012, s * .262, .15, .02))], sleeve: '#F2B53C', cuff: '#E09A2B' }),
+  damhoa: () => ({ body: [K('#F28FAB', .345, .20, .26, 0, .09, 0, null, 40), O('#F28FAB', .69, .08, .69, 0, .10, 0, null, 1, 40, 10), trunk('#F28FAB'), band('kem', .335, .03, .006), loop(9, (i, a) => pearl('kem', .045, .045, .03, .318 * Math.sin(a), .155, .318 * Math.cos(a), [0, a, 0])), loop(9, (i, a) => pearl('kem', .04, .04, .026, .262 * Math.sin(a + .35), .245, .262 * Math.cos(a + .35), [0, a + .35, 0]))], sleeve: '#F28FAB', short: true }),
+  aomua: () => ({ body: [K('#FFC93C', .275, .15, .44, 0, .15, 0, null, 36), O('#FFC93C', .55, .08, .55, 0, .16, 0, null, 1, 36, 10), O('#FFC93C', .50, .22, .36, 0, .575, -.12, [-.2, 0, 0], 1, 30, 14), [.25, .34, .43].map((y) => pearl('trang', .045, .045, .026, 0, y, .275 - .284 * (y - .15) + .002)), two((s) => plank('#EFAE22', .09, .06, .02, s * .13, .27, .215, [0, s * .5, 0]))], sleeve: '#FFC93C', cuff: '#EFAE22' }),
+  aolen: () => ({ body: [trunk('#5F9270'), O('#4E7D5E', .49, .10, .49, 0, .235, 0, null, 1, 36, 12), band('kem', .35, .07), loop(12, (i, a) => pearl('khan', .04, .04, .022, .192 * Math.sin(a), .385, .192 * Math.cos(a), [0, a, 0])), O('#4E7D5E', .37, .13, .36, 0, .555, .01, null, 1, 32, 14)], sleeve: '#5F9270', cuff: 'kem' }),
+  aoyem: () => ({ body: [trunk('co'), K('cana', .245, .19, .155, 0, .215, 0, null, 36), O('cana', .49, .11, .49, 0, .225, 0, null, 1, 36, 12), plank('cana', .19, .15, .03, 0, .425, .165, [-.27, 0, 0]), two((s) => [plank('cana', .035, .15, .022, s * .085, .535, .125, [-.55, 0, s * -.15]), pearl('vang', .035, .035, .025, s * .075, .475, .165)])], sleeve: 'co', cuff: 'do' }),
+};
+const PANTS = { quankem: ['kem', 'kem'], quanbo: ['cana', 'bac'], quandui: ['#C79B62', null], quantim: ['#7560A8', '#8F7BC4'] };
+
+// ----- nón mũ: dựng quanh đầu đứng thẳng, ráp xong mới ngả ra sau cùng đầu
+const cap = (c, low, puff = .10) => shell(c, () => low, { edge: 1.10, puff, flare: 0, roll: .12 });
+const MU = {
+  nonla: () => hat(),
+  muluoi: () => [cap('cana', .42), O('vang', .56, .055, .40, 0, .95, .42, [.05, 0, 0], .9, 30, 10), pearl('vang', .07, .05, .07, 0, 1.17, 0), O('kem', .845, .035, .745, 0, .945, 0, null, .9, 40, 8)],
+  mulen: () => [cap('#6A8CC2', .40, .13), O('kem', .87, .13, .77, 0, .945, 0, null, .85, 40, 12), O('kem', .21, .20, .21, 0, 1.20, 0, null, 1, 20, 14)],
+  mutaibeo: () => [cap('reu', .44), O('reu', 1.06, .06, .98, 0, .945, 0, null, 1, 44, 10), O('god', .845, .06, .745, 0, .985, 0, null, .9, 40, 8)],
+  vonghoa: () => loop(13, (i, a) => [pearl(i % 2 ? 'la' : 'las', .13, .06, .10, .345 * Math.sin(a + .24), .985, .305 * Math.cos(a + .24), [0, a, 0]), daisy(['hong', 'vang', 'kem', 'tim'][i % 4], .345 * Math.sin(a), 1.0, .305 * Math.cos(a), .078, true)]),
+  lasen: () => [O('la', 1.04, .13, .98, 0, 1.115, 0, null, 1, 40, 12), O('las', .34, .05, .32, 0, 1.175, 0, null, 1, 26, 10), loop(11, (i, a) => plank('lad', .010, .008, .36, .28 * Math.sin(a), 1.168, .27 * Math.cos(a), [.14, a, 0])), K('las', .022, .018, .17, .02, 1.18, 0, [0, 0, -.25], 12)],
+  taimeo: () => [arch('muopd'), two((s) => [K('muop', .13, .015, .25, s * .235, 1.12, 0, [0, 0, -s * .30], 24), K('hong', .075, .01, .16, s * .230, 1.105, .055, [.1, 0, -s * .30], 20)])],
+  sungnghe: () => [arch('nghed'), two((s) => tipped(horn(s), 0, -.03, .01))],
+  muech: () => [cap('com', .42), two((s) => [O('com', .24, .24, .22, s * .19, 1.11, .10, null, 1, 22, 16), O('trang', .165, .17, .08, s * .19, 1.125, .185, null, 1, 20, 14), O('muc', .085, .11, .04, s * .185, 1.12, .220, null, 1, 16, 12), pearl('trang', .03, .035, .02, s * .185 + .016, 1.145, .238)])],
+};
+const arch = (c) => Array.from({ length: 29 }, (_, i) => { const a = (i / 28 - .5) * 2.7; return O(c, .075, .035, .07, .40 * Math.sin(a), .80 + .345 * Math.cos(a), 0, [0, 0, -a], 1, 12, 8); });
+const tipped = (p, x, y, z) => ({ ...p, p: p.p.map((v, i) => v + [x, y, z][i % 3]) });
+
+const spec = (c, lens) => two((s) => { const z = kid.at(.151, .79) + .035; return [loop(20, (i, a) => K(c, .010, .010, .034, s * .151 + .098 * Math.sin(a), .785 + .092 * Math.cos(a), z - .012 * Math.abs(Math.sin(a)), [0, 0, 1.571 - a], 6)), lens ? O(lens, .185, .175, .03, s * .151, .785, z - .012, [0, s * .28, 0], 1, 24, 14) : [], plank(c, .10, .014, .014, s * .285, .80, z - .07, [0, s * 1.0, 0])]; }).concat([[plank(c, .12, .014, .014, 0, .80, kid.at(.05, .8) + .035)]]);
+const scarf = (c, c2) => [O(c2, .444, .134, .438, 0, .54, .022, null, 1, 36, 14), B(c, .11, .274, .062, .118, .388, .211, [-.19, 0, .22], .48)];
+const PHU = {
+  khando: () => scarf('khan', '#EF5251'),
+  khanran: () => [scarf('co', 'co'), loop(30, (i, a) => plank('muc', .017, .10, .02, .214 * Math.sin(a), .54, .022 + .211 * Math.cos(a), [0, a, 0])), [.515, .555].map((y) => O('muc', .452, .016, .446, 0, y, .022, null, 1, 36, 6)), [0, 1, 2, 3, 4, 5].map((i) => plank('muc', .114, .012, .066, .095 + i * .0095, .490 - i * .040, .194 + i * .008, [-.19, 0, .22])), [-1, 0, 1].map((m) => plank('muc', .010, .25, .066, .118 + m * .030, .388, .212, [-.19, 0, .22]))],
+  kinhtron: () => spec('god'),
+  kinhram: () => spec('muc', '#33313F'),
+  tuicoi: () => [Array.from({ length: 44 }, (_, i) => { const a = i / 44 * Math.PI * 2, y = .41 - .15 * Math.cos(a), r = R(y) + .010; return O('god', .062, .032, .024, r * Math.sin(a + 1.571), y, r * Math.cos(a + 1.571), [0, a + 1.571, .55 * Math.sin(a)], 1, 8, 6); }), B('rom', .10, .19, .22, .285, .17, .03, null, .4), B('romd', .108, .06, .228, .285, .30, .03, null, .4), pearl('khan', .03, .045, .045, .342, .30, .03)],
+  canhchuon: () => two((s) => [[.60, .42, .35], [.44, .34, -.25]].map(([y, w, r]) => [O('kinh', w, .15, .018, s * (w / 2 + .05), y, -.235, [0, s * .32, s * r], 1, 26, 12), O('bac', w * .85, .016, .024, s * (w / 2 + .05), y, -.235, [0, s * .32, s * r], 1, 14, 6)])).concat([[O('cana', .07, .34, .07, 0, .47, -.205, null, 1, 14, 12)]]),
+  nolua: () => [two((s) => O('#EF5A78', .17, .13, .075, s * .092, .515, .215, [0, s * .35, s * .22], .9, 20, 12)), pearl('#D43F61', .07, .075, .07, 0, .515, .235)],
+};
+
+const mean = (p) => { let y = 0; for (let i = 1; i < p.p.length; i += 3) y += p.p[i]; return y * 3 / p.p.length; };
+const lean = (parts, angle = .27, from = .62) => { const all = parts.flat(Infinity); for (const p of all) if (mean(p) > from) tip(p, .8, angle); return all; };
+const blind = (parts) => parts.flat(Infinity).map((p) => Object.assign(p, { eye: false })); // phần trắng, đen của mũ và kính không chớp theo mắt
+export function dress(look) { // trả về các phần thân cho View ráp
+  const top = TOP[look.ao](), [c, cuff] = PANTS[look.quan], skin = SKIN[look.da], mu = look.mu;
+  return {
+    body: [blind(top.body), lean([O(skin, kid.w, kid.h, kid.d, 0, kid.y, 0, null, 1, 48, 32), HEADS[look.toc](HAIR[look.mau]), eyes(kid, .151, .792, 1.06, EYES[look.mat]), cheeks(kid, .235, .70, skin), O(skin, .046, .036, .034, 0, .732, kid.at(0, .732) + .002, null, 1, 16, 10), smile(kid, .658, .059, .025), !mu || mu === 'nonla' ? blossom(-.281, .917, .206, .058) : []]),
+      look.phu ? blind(lean(PHU[look.phu](), .27, look.phu.startsWith('kinh') ? 0 : 9)) : [], mu ? blind(mu === 'nonla' ? MU.nonla() : lean(MU[mu](), .30)) : []],
+    leg: [cuff ? [K(c, .097, .094, .17, 0, -.17, 0, null, 24), K(cuff, .100, .099, .035, 0, -.169, 0, null, 24)] : [K(skin, .068, .075, .17, 0, -.17, 0, null, 24), K(c, .102, .094, .10, 0, -.09, 0, null, 24)], O('dephong', .16, .10, .23, 0, -.20, .03, null, 1, 20, 12), O('toc', .18, .049, .246, 0, -.24, .027, null, 1, 20, 10), plank('rom', .15, .026, .042, 0, -.161, .078)],
+    arm: [top.short ? [K(skin, .046, .052, .18, 0, -.18, 0, null, 24), O(top.sleeve, .155, .12, .155, 0, -.03, 0, null, 1, 22, 14)] : [K(top.sleeve, .055, .075, .18, 0, -.18, 0, null, 24), K(top.cuff, .063, .060, .02, 0, -.175, 0, null, 24)], O(skin, .115, .12, .115, 0, -.21, 0, null, 1, 20, 14)],
+    rod: [K('god', .022, .012, 1.45, 0, 0, 0, null, 7), K('khan', .03, .03, .16, 0, 0, 0, null, 8)],
+  };
+}
+export function piece(id) { // một món riêng, để làm ảnh nhỏ
+  const { slot } = ITEMS[id]; if (slot === 'mu') return MU[id](); if (slot === 'phu') return PHU[id]();
+  if (slot === 'quan') { const [c, cuff] = PANTS[id], h = cuff ? .34 : .20; return [two((s) => [K(c, .105, .115, h, s * .10, .30 - h, 0, [0, 0, s * .06], 24), cuff ? K(cuff, .110, .110, .05, s * .11, -.03, 0, [0, 0, s * .06], 24) : []]), K(c, .205, .185, .13, 0, .30, 0, null, 30)]; }
+  const t = TOP[id](); return [t.body, two((s) => [O(t.sleeve, t.short ? .16 : .13, t.short ? .13 : .26, .15, s * .205, .44, 0, [0, 0, s * .75], 1, 22, 14)])];
+}

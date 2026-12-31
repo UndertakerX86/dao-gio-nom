@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import { ITEMS, FOLK, GOALS, of } from './js/data.js';
+import { makeIsland, findPath, HOUSES, N, key } from './js/island.js';
+import { Game, RULE, ROOM, KEY, isTree } from './js/game.js';
+
+const mem = (v) => ({ v, getItem() { return this.v ?? null; }, setItem(_, s) { this.v = s; } });
+// 1) Đảo nào cũng đi tới được mọi cửa nhà, cầu tàu, cây, vỏ sò và mép nước
+const seeds = +process.argv[2] || 300; let fewest = 99;
+for (let s = 1; s <= seeds; s++) {
+  const st = mem(JSON.stringify({ seed: s * 7919, plants: [] })), g = new Game(mem()); g.load(null);
+  const orig = Math.random; Math.random = () => (s * 7919 - 0.5) / 1e9; const h = new Game(mem()); Math.random = orig;
+  const { dock, tile } = h.isle, [sx, sy] = [N / 2, N / 2 - 3];
+  assert(h.open(sx, sy), 'chỗ đứng đầu tiên'); for (const b of HOUSES) for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) assert.equal(tile[key(x, y)], 2, `nhà ${b.id} phải nằm trên cỏ, đảo ${s}`);
+  const reach = new Set(); { const q = [[sx, sy]]; reach.add(key(sx, sy)); for (const [x, y] of q) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (h.open(x + a, y + b) && !reach.has(key(x + a, y + b))) { reach.add(key(x + a, y + b)); q.push([x + a, y + b]); } }
+  for (const b of HOUSES) assert(reach.has(key(...b.door)), `cửa ${b.id} đảo ${s}`);
+  assert(reach.has(key(dock.x, dock.y1)), 'cầu tàu ' + s); assert.equal(h.water(dock.x, dock.y1 + 2), 'sea');
+  const trees = h.d.plants.filter(isTree); fewest = Math.min(fewest, trees.length);
+  for (const p of trees) assert([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => reach.has(key(p.x + a, p.y + b))), 'cây ' + s);
+  assert(h.shells.length >= 5, 'vỏ sò ' + s); for (const q of h.shells) assert(reach.has(key(q.x, q.y)), 'vỏ sò tới được ' + s);
+  let bank = 0; for (const k of reach) for (const a of [0, 1.57, 3.14, 4.71]) if (h.water((k % N) + Math.cos(a) * 1.8, ((k / N) | 0) + Math.sin(a) * 1.8) === 'pond') bank++; assert(bank > 5, 'bờ ao ' + s);
+  for (const v of FOLK) if (v.wants) assert(ITEMS[h.asks[v.id]], 'lời nhờ ' + s);
+}
+assert(fewest >= 8, 'ít cây: ' + fewest);
+
+// 2) Luật chơi, với đồng hồ giả
+let t = new Date(2027, 0, 5, 10).getTime(); const st = mem(), g = new Game(st, () => t);
+const tree = g.d.plants.find(isTree), fruit = tree.id;
+assert.equal(g.shake(tree), 3); assert.equal(g.shake(tree), 0, 'rung lại ngay thì hết quả'); assert.equal(g.has(fruit), 3);
+t += RULE.refruit; assert.equal(g.stage(tree), 3, 'quả mọc lại');
+assert.equal(g.sell(fruit, 9), 0); assert.equal(g.sell(fruit, -1), 0); g.hot = null; assert.equal(g.sell(fruit, 1), ITEMS[fruit].price); assert.equal(g.d.coins, RULE.start + ITEMS[fruit].price); g.hot = fruit; assert.equal(g.price(fruit), 2 * ITEMS[fruit].price, 'món được giá');
+let spot; for (let y = 0; y < N && !spot; y++) for (let x = 0; x < N; x++) if (g.canPlant(fruit, x, y)) { spot = [x, y]; break; }
+const p = g.plant(fruit, ...spot); assert(p); assert(!g.open(...spot), 'cây chắn lối'); assert.equal(g.plant(fruit, spot[0] + 1, spot[1]), null, 'không trồng sát nhau');
+assert.equal(g.stage(p), 0); t += RULE.sprout; assert.equal(g.stage(p), 1); t += RULE.grown; assert.equal(g.stage(p), 3); assert.equal(g.pull(p), null, 'cây lớn không nhổ được');
+g.d.coins = 5000; assert(g.buy('hatdo')); let fs; for (let x = 0; x < N * N && !fs; x++) if (g.canPlant('hatdo', x % N, (x / N) | 0)) fs = [x % N, (x / N) | 0];
+const fl = g.plant('hatdo', ...fs); assert.equal(fl.id, 'hoado'); assert(g.open(...fs)); t += RULE.bloom; assert.equal(g.pull(fl), 'hoado');
+assert(!g.buy('goimeo'), 'quà không bán'); const no = of('furn').find((id) => ITEMS[id].buy && !g.stock.includes(id)); assert(!g.buy(no), 'hôm nay không bày');
+for (let h = 0; h < 24; h++) { t = new Date(2027, 0, 5, h).getTime(); for (const at of ['pond', 'sea']) for (let r = 0; r < 1; r += 0.01) { const f = ITEMS[g.bite(at, () => r)]; assert(f.at === at || f.at === 'both'); } }
+const c = g.land('cachep', () => 0.5); assert(c.first && c.cm > 25); assert(!g.land('cachep', () => 0.1).best);
+const v = 'meo', want = g.ask(v); g.d.bag = {}; assert.equal(g.give(v), null); 
+for (let i = 1; i <= 3; i++) { const w = g.ask(v); g.add(w); const r = g.give(v); assert(r.pay > ITEMS[w].price); assert.equal(!!r.gift, i === 3); assert.equal(g.ask(v), null, 'mỗi ngày một lần'); t += 864e5; assert(g.rollDay()); }
+// thân thiết: trò chuyện, tặng quà mỗi ngày một lần, lên bậc có quà
+{ const s = g.d.folk.ech; assert(g.chat('ech')); assert(!g.chat('ech')); g.add('dep', 2); assert.equal(g.gift('ech', 'dep'), 2); assert.equal(g.gift('ech', 'dep'), null); assert.equal(g.has('dep'), 1); assert.equal(g.levelUp('ech'), null);
+  s.pt = 999; const got = []; for (let r; (r = g.levelUp('ech'));) got.push(r.id ?? r.coins); assert.deepEqual(got, ['muech', 800, 'anhech', 3000]); assert(g.d.closet.includes('muech') && g.has('anhech') === 1); g.d.bag = {}; }
+for (const v of FOLK) { assert.equal(ITEMS[v.wear].kind, 'wear'); assert(ITEMS['anh' + v.id]); for (const id of v.love) assert(ITEMS[id], id); }
+// trang phục và chợ khoai
+{ g.d.coins = 1e5; const id = g.wears[0], slot = ITEMS[id].slot; assert(!g.wear(slot, id), 'chưa mua thì chưa mặc được'); assert(g.buy(id)); assert.equal(g.d.look[slot], id); assert(!g.buy(id), 'mỗi món mua một lần'); assert(!g.wear('ao', null)); assert(!g.wear('mu', 'aoba')); assert(g.wear('mu', null)); assert(!g.wear('da', 99)); assert(g.wear('toc', 2)); assert(!g.wear('__proto__', 'x'));
+  assert.equal(g.has(id), 0); const p = g.market(), c = g.d.coins; assert(g.buy('khoai', 10)); assert.equal(g.d.coins, c - 10 * p); assert(!g.buy('khoai', -5)); assert(!g.buy('khoai', 995)); t += 864e5; g.rollDay(); assert.equal(g.market(1), p); assert.equal(g.sell('khoai', 10), 10 * g.market());
+  const all = []; for (let i = 0; i < 400; i++) all.push(g.market(i)); assert(Math.min(...all) >= 40 && Math.max(...all) <= 420 && Math.max(...all) > 250); }
+// trong nhà
+g.d.bag = { giuong: 1, tham: 1, ghe: 2, tu: 40 }; const bed = g.put('giuong'), rug = g.put('tham'); assert(bed && rug, 'thảm nằm dưới giường được');
+assert(!g.move(bed, 7, 0)); assert(g.move(bed, 6, 0)); assert(g.turn(bed)); assert(g.fits(bed, bed)); while (g.put('tu')); assert(g.roomOpen(...ROOM.door), 'cửa luôn trống'); assert(g.stow(bed)); assert.equal(g.has('giuong'), 1);
+// lưu rồi mở lại y nguyên; dữ liệu hỏng thì vẫn chơi được
+g.save(); assert.deepEqual(new Game(st, () => t).d, g.d);
+for (const bad of ['{', 'null', '[]', '7', '{"seed":5,"bag":{"__proto__":3,"xoai":-4,"zzz":2},"plants":[null,{"id":"xoai","x":1e9,"y":2},{"id":"giuong","x":20,"y":20}],"room":[{"id":"giuong","x":99,"y":0},{"id":"xoai","x":0,"y":0}],"coins":"x","got":{"a":1},"folk":[],"closet":["zz","aodai"],"look":{"ao":"aodai","mu":"aodai","quan":7,"da":-1,"toc":3},"pos":[null,1]}'])
+  { const q = new Game(mem(bad)); assert(q.d.coins >= 0 && q.d.room.length === 0 && !q.has('zzz') && q.has('xoai') === 0); assert(q.save()); assert.equal(q.d.look.mu, 'nonla'); assert.equal(q.d.look.quan, 'quankem'); assert.equal(q.d.look.da, 1); if (bad.includes('aodai')) assert(q.d.look.ao === 'aodai' && q.d.look.toc === 3 && !q.d.closet.includes('zz')); }
+{ const q = new Game({ getItem() { throw new Error('chặn'); }, setItem() { throw new Error('đầy'); } }); assert(!q.save()); assert(q.shake(q.d.plants.find(isTree))); }
+for (const a of [...Array(30)].map(() => Math.random() * N | 0)) assert.equal(findPath(() => false, a, a, () => false), null);
+console.log(`OK · ${seeds} đảo đều đi được hết, ít nhất ${fewest} cây; luật chơi và lưu đều đúng`);
