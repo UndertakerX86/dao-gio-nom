@@ -15,6 +15,39 @@ const list = {
   catrang: { name: 'Cá trăng', kind: 'fish', at: 'sea', h: [20, 4], w: 2, price: 2400, cm: [90, 210] },
   dep: { name: 'Chiếc dép trôi', kind: 'junk', at: 'both', h: [0, 24], w: 6, price: 5 },
 
+  // Bọ: at = chỗ hay đậu, fly = bay lượn chứ không bò
+  buomcam: { name: 'Bướm cam', kind: 'bug', at: 'flower', fly: true, h: [6, 18], w: 28, price: 90, cm: [4, 9] },
+  borua: { name: 'Bọ rùa', kind: 'bug', at: 'flower', h: [6, 19], w: 24, price: 80, cm: [1, 2] },
+  bongua: { name: 'Bọ ngựa', kind: 'bug', at: 'flower', h: [8, 19], w: 9, price: 320, cm: [5, 11] },
+  buomlua: { name: 'Bướm lụa xanh', kind: 'bug', at: 'flower', fly: true, h: [9, 17], w: 3, price: 1300, cm: [8, 14] },
+  ngai: { name: 'Ngài trăng', kind: 'bug', at: 'flower', fly: true, h: [19, 5], w: 14, price: 420, cm: [8, 16] },
+  vesau: { name: 'Ve sầu', kind: 'bug', at: 'tree', h: [7, 19], w: 26, price: 130, cm: [3, 7] },
+  canhcam: { name: 'Cánh cam', kind: 'bug', at: 'tree', h: [0, 24], w: 16, price: 240, cm: [2, 5] },
+  chuonot: { name: 'Chuồn chuồn ớt', kind: 'bug', at: 'pond', fly: true, h: [7, 19], w: 26, price: 160, cm: [4, 8] },
+  domdom: { name: 'Đom đóm', kind: 'bug', at: 'pond', fly: true, h: [18, 5], w: 26, price: 210, cm: [1, 2] },
+  demen: { name: 'Dế mèn', kind: 'bug', at: 'grass', h: [17, 8], w: 26, price: 120, cm: [2, 5] },
+  bohung: { name: 'Bọ hung sừng', kind: 'bug', at: 'grass', h: [18, 7], w: 6, price: 900, cm: [4, 9] },
+  conggio: { name: 'Còng gió', kind: 'bug', at: 'sand', h: [0, 24], w: 26, price: 110, cm: [2, 6] },
+
+  // Đồ cổ dưới đất: note là lời ghi trong bảo tàng
+  tienxu: { name: 'Đồng tiền lỗ vuông', kind: 'relic', rare: 26, price: 180, note: 'Ngày xưa người ta xâu cả chuỗi đeo ngang lưng đi chợ.' },
+  lahoa: { name: 'Lá hóa đá', kind: 'relic', rare: 24, price: 160, note: 'Chiếc lá rơi xuống bùn từ thuở đảo còn chưa có tên.' },
+  cucda: { name: 'Ốc cúc đá', kind: 'relic', rare: 22, price: 260, note: 'Con ốc cuộn tròn này sống trước cả khủng long.' },
+  binhco: { name: 'Bình men lam', kind: 'relic', rare: 16, price: 420, note: 'Hoa văn vẽ tay, nứt một đường mà vẫn đựng được nước.' },
+  riudong: { name: 'Rìu đồng', kind: 'relic', rare: 14, price: 460, note: 'Lưỡi rìu xòe như bàn chân, vừa làm rẫy vừa làm lễ.' },
+  xuongca: { name: 'Xương cá cổ', kind: 'relic', rare: 14, price: 380, note: 'Con cá này to bằng cái ghe. May mà giờ nó chỉ còn xương.' },
+  rangbien: { name: 'Răng thằn lằn biển', kind: 'relic', rare: 10, price: 620, note: 'Một chiếc răng thôi đã dài bằng gang tay.' },
+  hophach: { name: 'Hổ phách', kind: 'relic', rare: 9, price: 780, note: 'Nhựa cây đông lại, giữ luôn một con kiến đang đi dở.' },
+  vongngoc: { name: 'Vòng ngọc', kind: 'relic', rare: 8, price: 820, note: 'Chạm vào vẫn thấy mát, dù nằm dưới đất cả ngàn năm.' },
+  tuongde: { name: 'Tượng dê đất', kind: 'relic', rare: 8, price: 700, note: 'Trẻ con nặn chơi rồi bỏ quên. Quên hơi lâu.' },
+  chuongdong: { name: 'Chuông đồng', kind: 'relic', rare: 5, price: 1200, note: 'Gõ nhẹ một cái, tiếng ngân tới tận bến tàu.' },
+  trongdong: { name: 'Trống đồng', kind: 'relic', rare: 3, price: 2200, note: 'Giữa mặt trống là mặt trời, quanh là đàn chim bay.' },
+
+  // Vật liệu để chế đồ
+  canhgo: { name: 'Cành gỗ', kind: 'mat', price: 15 },
+  dacuoi: { name: 'Đá cuội', kind: 'mat', price: 20 },
+  thachanh: { name: 'Thạch anh', kind: 'mat', price: 650 },
+
   // Quà thú nuôi kiếm về mỗi ngày
   trungga: { name: 'Trứng gà', kind: 'goods', price: 110 },
   colabon: { name: 'Cỏ bốn lá', kind: 'goods', price: 150 },
@@ -53,6 +86,13 @@ const list = {
   quat: { name: 'Quạt cây', kind: 'furn', s: [1, 1], buy: 760 },
   dai: { name: 'Đài cát-xét', kind: 'furn', s: [1, 1], buy: 640 },
   truong: { name: 'Trường kỷ', kind: 'furn', s: [2, 1], buy: 980 },
+  // Đồ tự chế: make = vật liệu cần có
+  ghegoc: { name: 'Ghế gốc cây', kind: 'furn', s: [1, 1], price: 160, make: { canhgo: 4 } },
+  bonhoa: { name: 'Bồn hoa đá', kind: 'furn', s: [2, 1], price: 420, make: { dacuoi: 5, hoado: 1, hoavang: 1 } },
+  guongso: { name: 'Gương vỏ sò', kind: 'furn', s: [1, 1], price: 520, make: { canhgo: 3, so: 2, sao: 1 } },
+  dendom: { name: 'Đèn đom đóm', kind: 'furn', s: [1, 1], price: 700, make: { canhgo: 2, domdom: 2 } },
+  bandacuoi: { name: 'Bàn mặt đá', kind: 'furn', s: [2, 1], price: 480, make: { canhgo: 4, dacuoi: 6 } },
+  tuongrua: { name: 'Tượng rùa đá', kind: 'furn', s: [1, 1], price: 1500, make: { dacuoi: 10, thachanh: 1 } },
   goimeo: { name: 'Nệm Mướp', kind: 'furn', s: [1, 1], price: 400 },
   binhgom: { name: 'Bình gốm Nghé', kind: 'furn', s: [1, 1], price: 400 },
   dentrang: { name: 'Đèn trăng', kind: 'furn', s: [1, 1], price: 400 },
@@ -96,6 +136,7 @@ const list = {
 for (const it of Object.values(list)) it.price ??= Math.floor((it.buy ?? 0) / 4);
 export const SLOTS = { mu: 'Nón mũ', ao: 'Áo', quan: 'Quần', phu: 'Phụ kiện' }; // mu và phu có thể để trống
 export const ITEMS = list;
+export const SHOW = { fish: 'Cá', bug: 'Bọ', relic: 'Đồ cổ' }; // những loại có trong sổ và trong bảo tàng
 export const of = (kind) => Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind);
 
 export const FOLK = [
@@ -106,11 +147,11 @@ export const FOLK = [
     hi: ['Tớ đang tập thể dục đó. Nằm yên cũng là một bài tập.', 'Cậu có ngửi thấy mùi cá không? Không hả? Tiếc ghê.', 'Nắng trưa mà có cái nệm thì nhất đảo luôn.', 'Tớ đếm được bảy con cá trong ao. Rồi tớ ngủ quên.'],
     night: ['Suỵt, đêm là lúc mắt tớ sáng nhất.', 'Cá trê hay ra lúc trời tối lắm, cậu thử ở ao xem.'],
     ask: 'Bụng tớ kêu từ sáng. Cậu câu giúp tớ một {x} được không?' },
-  { id: 'nghe', name: 'Nghé', pitch: 0.62, wants: ['fruit', 'flower'], love: ['hoatim', 'thanhlong', 'chaucay'], like: ['fruit', 'flower', 'seed'], wear: 'sungnghe', gift: 'binhgom',
+  { id: 'nghe', name: 'Nghé', pitch: 0.62, wants: ['fruit', 'flower'], love: ['hoatim', 'thanhlong', 'chaucay', 'cucda'], like: ['fruit', 'flower', 'seed', 'relic'], wear: 'sungnghe', gift: 'binhgom',
     hi: ['Đất đảo mình tơi lắm. Cắm trái nào xuống cũng lên cây.', 'Tui đi vòng quanh ao mỗi ngày một trăm bước. Bước thứ một trăm là ngồi nghỉ.', 'Trồng cây nhớ chừa chỗ cho rễ nghen, sát quá nó giận.', 'Gió nồm về là sắp mưa đó.'],
     night: ['Đom đóm bữa nay đi đâu hết trơn.', 'Tui ngồi canh cho mấy cái cây ngủ.'],
     ask: 'Tui đang nặn cái bình, thiếu một {x} để ngắm cho ra dáng. Bạn kiếm giúp tui nghen?' },
-  { id: 'ech', name: 'Cốm', pitch: 1.75, wants: ['shell', 'flower'], love: ['dep', 'sao', 'longden'], like: ['shell', 'flower', 'junk'], wear: 'muech', gift: 'dentrang',
+  { id: 'ech', name: 'Cốm', pitch: 1.75, wants: ['shell', 'flower'], love: ['dep', 'sao', 'longden', 'domdom'], like: ['shell', 'flower', 'junk', 'bug'], wear: 'muech', gift: 'dentrang',
     hi: ['Ộp! Cậu biết gì chưa? Tớ cũng chưa. Nhưng chắc chắn có chuyện!', 'Sáng nào sóng cũng đẩy vỏ sò mới lên bãi. Tớ kiểm tra rồi!', 'Tớ nhảy từ bến tàu xuống nước được ba vòng. Hai vòng rưỡi. Thôi, một vòng.', 'Bà Tư đổi hàng mỗi ngày đó, coi kẻo lỡ!'],
     night: ['Trăng đêm nay tròn hơn tối qua đúng một xíu!', 'Tớ hát ban đêm nghe hay hơn. Ai cũng nói vậy. Tớ nói vậy.'],
     ask: 'Tớ đang gom đồ làm đèn mà thiếu đúng một {x}! Cậu tìm giúp tớ nha, nha?' },
@@ -128,6 +169,9 @@ export const GOALS = [
   { key: 'place', text: 'Vào nhà mái đỏ, đặt món đồ vừa mua' },
   { key: 'chat', text: 'Trò chuyện với một người trên đảo' },
   { key: 'dress', text: 'Mua một món đồ mặc ở sạp vải Cô Mây' },
+  { key: 'net', text: 'Lại gần từ từ, bắt một con bọ' },
+  { key: 'dig', text: 'Đào chỗ đất có dấu chéo' },
+  { key: 'mus', text: 'Tặng một món cho thuyền bảo tàng ở cầu tàu' },
 ];
 export const GOAL_PRIZE = 500;
 
@@ -153,5 +197,6 @@ export const TASKS = {
   shake: { n: [2, 4], pay: 40, xp: 5, text: 'Rung {n} cây ăn quả' }, fish: { n: [2, 4], pay: 70, xp: 7, text: 'Câu {n} con cá' }, pond: { n: [1, 3], pay: 90, xp: 8, text: 'Câu {n} con cá ở ao' }, sea: { n: [1, 3], pay: 80, xp: 8, text: 'Câu {n} con cá ở biển' },
   big: { n: [1, 1], pay: 160, xp: 16, text: 'Câu một con cá dài từ 40 cm' }, shell: { n: [2, 4], pay: 60, xp: 6, text: 'Nhặt {n} vỏ sò ngoài bãi' }, plant: { n: [1, 3], pay: 60, xp: 6, text: 'Trồng {n} cây hoặc hoa' }, sell: { n: [4, 10], pay: 25, xp: 2, text: 'Bán {n} món cho Bà Tư Cò' },
   chat: { n: [1, 3], pay: 50, xp: 6, text: 'Trò chuyện với {n} người' }, gift: { n: [1, 2], pay: 90, xp: 10, text: 'Tặng quà cho {n} người' }, help: { n: [1, 1], pay: 150, xp: 18, text: 'Giúp một người có dấu “!” trên đầu' }, care: { n: [1, 2], pay: 60, xp: 8, text: 'Cho {n} bé thú nuôi ăn' },
+  bug: { n: [2, 4], pay: 70, xp: 7, text: 'Bắt {n} con bọ' }, dig: { n: [1, 3], pay: 90, xp: 9, text: 'Đào {n} chỗ có dấu chéo' }, rock: { n: [3, 6], pay: 25, xp: 3, text: 'Gõ đá {n} lần' }, craft: { n: [1, 1], pay: 160, xp: 16, text: 'Tự chế một món đồ' },
 };
-export const XP = { shake: 1, fish: 4, shell: 2, chat: 3, gift: 5, help: 10, care: 4 };
+export const XP = { shake: 1, fish: 4, shell: 2, chat: 3, gift: 5, help: 10, care: 4, bug: 4, dig: 5, rock: 1, craft: 6 };

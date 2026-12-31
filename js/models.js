@@ -614,4 +614,4 @@ export const CRITTERS={
 };
 for(const c of Object.values(CRITTERS))for(const p of c.head.flat(Infinity))tip(p,c.y,.2);
 
-export { two, loop, decal, eyes, cheeks, smile, kid, tip, blossom, daisy, pearl, plank, hat, horn, shell, step };
+export { two, loop, decal, eyes, cheeks, smile, kid, tip, blossom, daisy, pearl, plank, hat, horn, shell, step, bead, spray };

@@ -3,7 +3,9 @@ import {
   DataTexture, LinearFilter, DirectionalLight, HemisphereLight, Color, Vector3, DynamicDrawUsage, NoToneMapping,
 } from '../vendor/three.min.js';
 import { workshop, BLOCK, DECO, FOLKS, TREES, NATURE, FLOWERS, FISH, BUILD, DOCK, MISC, FURN, CRITTERS, make } from './models.js';
+import { BUGS, RELICS, MATS, CRAFT, TOOLS, PLACES } from './finds.js';
 import { ITEMS } from './data.js';
+const GOODS = { ...FISH, ...FLOWERS, ...NATURE, ...BUGS, ...RELICS, ...MATS, ...FURN, ...CRAFT };
 const ICONS = [...Object.keys(ITEMS), ...Object.keys(CRITTERS).map((id) => 'pet:' + id)], ROWS = Math.ceil(ICONS.length / 8);
 import { N, HOUSES, rng } from './island.js';
 import { dress, piece, outfit } from './wear.js';
@@ -334,6 +336,7 @@ export class View {
       return {b,z,x,m,w};
     });
     this.near=(x,z,r=.8,h=1.2)=>{ // có chạm khung hình không: hình trụ bán kính r, cao h, tính cả độ cong mặt đất
+      if(!this.eye)return false; // chưa vẽ khung nào
       const e=this.eye,dz=z-this.focus.z,y=sink(z)-U.uBend.value.y*dz*dz;
       if(h+sink(z)<-.05)return false;
       const Y=y-e.y,Z=z-e.z,far=-(Y*e.s+Z*e.c)*e.t,q=far*e.a;
@@ -385,6 +388,8 @@ export class View {
       else if(this.tufts.length<225)this.tufts.push([x,z,r()*6,.66+r()*.45]);
     }
 
+    this.mark = this.batch(PLACES.mark, 8, { shadow: false }); this.gold = this.batch(PLACES.gold, 2, { shadow: false }); this.bugMesh = new Map(); this.bugGeo = {};
+    this.kite = this.mesh(PLACES.kite, this.out); this.box = this.mesh(PLACES.box, this.out); this.kite.visible = this.box.visible = false;
     this.dock = dock; this.arrow = this.mesh(MISC.arrow, this.out, { shadow: false });
     this.bob = this.mesh(MISC.bob, this.out, { shadow: false }); this.line = this.mesh(MISC.line, this.out, { shadow: false, mat: this.white });
   }
@@ -400,13 +405,13 @@ export class View {
     this.cursor=this.mesh([{p:[-.5,0,-.5,-.5,0,.5,.5,0,.5,.5,0,-.5],n:card.n,k:card.k,i:card.i}],this.in,
       {mat:new MeshBasicMaterial({color:'#FFF091',transparent:true,opacity:.6}),shadow:false});
     this.cursor.visible=false;
-    this.furn=new Map();this.furnGeo={};
+    this.furn=new Map();this.furnGeo={}; this.hall = new Group(); this.hall.visible = false; this.in.add(this.hall); this.stand = make(PLACES.stand); this.dark = new MeshBasicMaterial({ color: '#4B4358' });
   }
   roomLight(pl){
     const ao=this.roomAO,light=this.roomGlow;
     light.put(.02,2.18,.31,1.1);light.put(6.98,2.18,.31,1.1);
     ao.put(pl.x,.013,pl.z,.61);
-    for(const [f,m] of this.furn){
+    if (this.hall.visible) { for (const [x, z] of HALL) ao.put(x, .013, z, .62); ao.put(...GUIDE.slice(0, 1), .013, GUIDE[1], .5); } else for(const [f,m] of this.furn){
       const {x,z}=m.position;
       if(!ITEMS[f.id].flat)ao.put(x,.013,z,m.userData.w*.89,0,1,0,m.userData.d*.86);
       if(f.id==='longden'||f.id==='dentrang'){
@@ -417,11 +422,26 @@ export class View {
     light.end();ao.end();
   }
 
+  showHall(list) { // phòng trưng bày: list là [mã món, đã có chưa]; null là về lại căn nhà của mình
+    this.hall.clear(); this.hall.visible = !!list; for (const m of this.furn.values()) m.visible = m.userData.shadow.visible = !list; if (!list) return; this.cursor.visible = false;
+    const put = (geo, mat, x, y, z, k = 1, yaw = 0) => { const m = new Mesh(geo, mat); m.position.set(x, y, z); m.scale.setScalar(k); m.rotation.y = yaw; this.hall.add(m); return m; };
+    list.forEach(([id, has], i) => { const [x, z] = HALL[i], geo = this.furnGeo[id] ??= make([GOODS[id]]); if (!geo.boundingSphere) geo.computeBoundingSphere(); const { center: c, radius: r } = geo.boundingSphere, k = .36 / r, q = put(geo, has ? this.mat : this.dark, x, .76, z, k); q.geometry = geo; q.position.y -= c.y * k; if (ITEMS[id].kind === 'bug') q.rotation.y = .6; put(this.stand, this.mat, x, 0, z); });
+    const t = this.pet('rua'); t.position.set(GUIDE[0], 0, GUIDE[1]); t.scale.setScalar(1.75); this.hall.add(t); const a = put(this.arrow.geometry, this.mat, NEXT[0], .55, NEXT[1], 1); a.rotation.set(0, 0, Math.PI / 2);
+  }
+  drawBugs(list, calm) {
+    for (const [b, m] of this.bugMesh) if (!list.includes(b)) { this.out.remove(m); this.bugMesh.delete(b); }
+    const t = U.uTime.value; for (const b of list) {
+      let m = this.bugMesh.get(b); if (!m) { m = new Mesh(this.bugGeo[b.id] ??= make([BUGS[b.id]]), this.mat); m.frustumCulled = false; this.out.add(m); this.bugMesh.set(b, m); }
+      if (!(m.visible = this.near(b.x, b.z, .5, b.y + .8))) continue; const f = ITEMS[b.id].fly && !calm ? Math.sin(t * (b.id === 'chuonot' ? 60 : 17) + b.x) : 0; m.position.set(b.x, b.y + sink(b.z) + f * .02, b.z); m.rotation.set(b.tilt ?? 0, b.yaw, 0); const k = 1.25 * (b.size ?? 1); m.scale.set(k * (.8 + .2 * f), k, k);
+      if (b.y < 1.5) this.ao.put(b.x, .016, b.z, .2 * k); if (b.id === 'domdom') this.glow.put(b.x, b.y + .08, b.z, .30 + .12 * Math.sin(t * 3 + b.x * 5));
+    }
+  }
+
   refreshRoom(held = null) {
     for (const [f, m] of this.furn) if (!this.g.d.room.includes(f)) { this.in.remove(m, m.userData.shadow); this.furn.delete(f); }
     for (const f of this.g.d.room) {
       let m = this.furn.get(f);
-      if (!m) { const geo = this.furnGeo[f.id] ??= make([FURN[f.id]]); m = new Mesh(geo, this.mat); const s = new Mesh(geo, this.shade); s.matrixAutoUpdate = false; s.renderOrder = 2; m.userData.shadow = s; s.frustumCulled = m.frustumCulled = false; this.in.add(m, s); this.furn.set(f, m); }
+      if (!m) { const geo = this.furnGeo[f.id] ??= make([GOODS[f.id]]); m = new Mesh(geo, this.mat); const s = new Mesh(geo, this.shade); s.matrixAutoUpdate = false; s.renderOrder = 2; m.userData.shadow = s; s.frustumCulled = m.frustumCulled = false; this.in.add(m, s); this.furn.set(f, m); }
       const [w, d] = size(f); m.userData.w=w;m.userData.d=d; m.position.set(f.x + (w - 1) / 2, ITEMS[f.id].flat ? 0.012 : f === held ? 0.12 : 0.03, f.y + (d - 1) / 2); m.rotation.y = -f.r * Math.PI / 2; this.cast(m);
     }
     this.cursor.visible = !!held; if (held) { const [w, d] = size(held); this.cursor.scale.set(w, 1, d); this.cursor.position.set(held.x + (w - 1) / 2, 0.05, held.y + (d - 1) / 2); }
@@ -448,7 +468,7 @@ export class View {
         return foot;
       });
     }
-    this.held = {}; this.pop = 0; this.pets = new Map(); this.petGeo = {};
+    this.tools = Object.fromEntries(Object.entries(TOOLS).map(([k, p]) => { const m = this.mesh(p, this.pl, { mat: this.skin, shadow: false }); m.visible = false; m.userData.keep = true; m.renderOrder = 1; return [k, m]; })); this.held = {}; this.pop = 0; this.pets = new Map(); this.petGeo = {};
   }
   setPlace(place) { this.place = place; U.uRoom.value=+(place==="in"); const s = place === 'in' ? this.in : this.out; s.add(this.pl, this.cam); this.sky.visible = place !== 'in';  this.jump = true; }
   hold(id) { // giơ con cá hay món đồ vừa kiếm được lên đầu
@@ -473,7 +493,7 @@ export class View {
   leave(id) { const m = this.crew.get(id); if (!m) return; m.removeFromParent(); m.traverse((o) => o.geometry?.dispose()); this.crew.delete(id); }
   dress(look, pl = this.pl) { // thay đồ cho một người
     const key = JSON.stringify(look); if (key === pl.worn) return; pl.worn = key;
-    for (const o of [...pl.children]) { pl.remove(o); o.traverse((m) => m.geometry?.dispose()); }
+    for (const o of [...pl.children]) { if (o.userData.keep) continue; pl.remove(o); o.traverse((m) => m.geometry?.dispose()); }
     const p = dress(look), limb = (parts, s) => Object.assign(this.mesh(parts.flat(Infinity), pl, { mat: this.skin, shadow: false }), { s });
     pl.body = this.face(p.body); pl.add(pl.body); pl.legs = [1, -1].map((s) => limb(p.leg, s)); pl.arms = [1, -1].map((s) => limb(p.arm, s)); pl.rod = limb(p.rod, 1); pl.rod.visible = false;
     for (const m of [pl.body, ...pl.legs, ...pl.arms]) { m.renderOrder = 1; const o = new Mesh(m.geometry, this.ghost); o.renderOrder = 5; o.frustumCulled = false; m.add(o); }
@@ -499,7 +519,7 @@ export class View {
       const e = p.sleep ? .078 : blink(t + p.key.length * .7 + CRITTERS[p.id].y * 9); m.eyes.scale.y = e; m.eyes.position.z = (1 - e) * .011;
     }
   }
-  model(id) { if (id.startsWith('pet:')) { const c = CRITTERS[id.slice(4)]; return [c.body, c.head, c.legs.map(([x, y, z]) => c.leg.map((p) => ({ ...p, p: p.p.map((v, i) => (i % 3 ? v : v * Math.sign(x)) + [x, y, z][i % 3]), n: p.n.map((v, i) => (i % 3 ? v : v * Math.sign(x))), i: x < 0 ? p.i.map((_, j) => p.i[j - j % 3 + [1, 0, 2][j % 3]]) : p.i })))]; } if (ITEMS[id].kind === 'wear') return piece(id); return FISH[id] ?? FLOWERS[id] ?? NATURE[id] ?? FURN[id]; }
+  model(id) { if (id.startsWith('pet:')) { const c = CRITTERS[id.slice(4)]; return [c.body, c.head, c.legs.map(([x, y, z]) => c.leg.map((p) => ({ ...p, p: p.p.map((v, i) => (i % 3 ? v : v * Math.sign(x)) + [x, y, z][i % 3]), n: p.n.map((v, i) => (i % 3 ? v : v * Math.sign(x))), i: x < 0 ? p.i.map((_, j) => p.i[j - j % 3 + [1, 0, 2][j % 3]]) : p.i })))]; } if (ITEMS[id].kind === 'wear') return piece(id); return GOODS[id]; }
 
   warm() { // còn ở màn tên game: cho card đồ hoạ nhận sẵn mọi khối và mọi kiểu tô, để vào chơi không phải dừng lại nạp
     if (this.warmed || this.sheet.i < ICONS.length) return; this.warmed = true; const back = [], room = U.uRoom.value;
@@ -585,8 +605,13 @@ export class View {
     p.reach = Math.max(0, (p.reach ?? 0) - dt);
     g.rod.visible = !!cast; if (cast) { g.rod.position.set(0.02, 0.52, 0.26); g.rod.rotation.x = f.state === 'cast' ? lerp(-0.5, 0.95, clamp(f.t / 0.28, 0, 1)) : 0.95 - (f.pull ?? 0) * 0.55 - (f.dip > 0.5 ? -0.12 : 0); }
     if (p.emote && !up && !cast) act(g, p, dt, calm);
+    if (g === this.pl) this.useTool(g, p, dt);
   }
 
+  useTool(g, p, dt) { // vung vợt, cuốc đất, gõ đá: đưa lên rồi bổ xuống
+    const q = p.tool; for (const k in this.tools) this.tools[k].visible = q?.id === k; if (!q) return; q.t += dt; const m = this.tools[q.id], k = clamp(q.t / .34, 0, 1), e = k < .35 ? -.55 * (k / .35) : lerp(-.55, 1, ((k - .35) / .65) ** 2), a = lerp(-2.0, -.75, (e + .55) / 1.55);
+    for (const l of g.arms) l.rotation.set(a, 0, -l.s * .32); m.position.set(.2, .50 + .26 * Math.cos(a + Math.PI), .10 + .26 * Math.sin(-a)); m.rotation.set(lerp(-.5, q.id === 'vot' ? 1.55 : 2.15, (e + .55) / 1.55), 0, 0); g.body.rotation.x += .16 * Math.max(0, e); if (q.t > .52) p.tool = null;
+  }
   drawIsland(dt, s, aspect) {
 
     const {x:fx,z:fz}=this.focus, g=this.g, px=s.pl.x,pz=s.pl.z;
@@ -623,7 +648,7 @@ export class View {
     const pier=this.dock;
     if(near(pier.x+2,pier.y1-1,2.5,1.6)){
       this.ao.put(pier.x+2.19,-.174,pier.y1-1,2.04,-.35,1,0,.78);
-      D.boat.put(pier.x+2.19,-.143+Math.sin(t*1.67)*.035,pier.y1-1,1.15,-.35,1.15,Math.sin(t*1.27)*.045);
+      D.boat.put(pier.x+2.19,-.143+Math.sin(t*1.67)*.035,pier.y1-1,1.45,-.35,1.45,Math.sin(t*1.27)*.045);
       if(night>.01)this.glow.put(pier.x+3.18,.79,pier.y1-.77,.98);
     }
     for(let j=0;j<19;j++){
@@ -672,6 +697,8 @@ export class View {
       this.nat.rock.put(x,0,z,1,(x+z*3)%6);
     }
     for (const [x, z, r, k] of this.tufts) if (near(x,z,.2,.25)) this.nat.tuft.put(x, 0, z, k, r);
+    for (const h of g.marks) if (near(h.x, h.y)) { (h.gold ? this.gold : this.mark).put(h.x, 0, h.y, 1); if (h.gold && night > .01) this.glow.put(h.x, .2, h.y, .7); }
+    this.drawBugs(s.bugs, s.calm); for (const [m, q] of [[this.kite, s.kite], [this.box, s.box]]) if (m.visible = !!q && near(q.x, q.z, 1, 4)) { m.position.set(q.x, q.y + sink(q.z), q.z); m.rotation.set(0, 0, m === this.kite ? Math.sin(t * 1.3) * .12 : 0); ao(q.x, q.z, m === this.box ? .5 : .3); } if (s.kite) { this.box.visible = this.box.visible || near(s.kite.x, s.kite.z, 1, 4); if (!s.box) this.box.position.set(s.kite.x, s.kite.y - .42 + sink(s.kite.z), s.kite.z); }
     for (const h of g.shells) if (near(h.x, h.y)) this.nat[h.id].put(h.x, 0, h.y, 1.25, h.n);
     for (let y = this.dock.y0 - 1; y <= this.dock.y1; y++) if (near(this.dock.x, y)) { this.plank.put(this.dock.x, 0.02, y); if ((y - this.dock.y1) % 3 === 0) for (const q of [-0.66, 0.66]) this.post.put(this.dock.x + q, 0, y + 0.3); }
     for(const {b,m,w,x,z} of this.build){
@@ -714,6 +741,7 @@ export class View {
   }
   iconAt(id) { const i = ICONS.indexOf(id); return `background-size:800% ${ROWS * 100}%;background-position:${i % 8 / 7 * 100}% ${(i / 8 | 0) / Math.max(1, ROWS - 1) * 100}%`; }
 }
+export const HALL = [0, 1, 2, 3, 4, 5, 6, 7].map((x) => [x, 0]).concat([[0, 2], [1, 2], [6, 2], [7, 2]]), GUIDE = [1, 4], NEXT = [7, 4]; // chỗ đặt hiện vật, chỗ Cụ Rùa đứng, lối sang phòng kế
 const STILL = { state: 'wait', t: 9, pull: 0, dip: 0 };
 function act(g, p, dt, calm) { // tư thế biểu cảm, chồng lên dáng đứng
   const e = p.emote; e.q = (e.q ?? 0) + dt; const q = calm ? 1.57 / 7 : e.q, k = Math.min(1, e.q / .18), [r, l] = g.arms, arm = (a, x, z) => { a.rotation.x = lerp(a.rotation.x, x, k); a.rotation.z = lerp(a.rotation.z, a.s * z, k); }, both = (x, z) => { arm(r, x, z); arm(l, x, z); }, b = g.body;

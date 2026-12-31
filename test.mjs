@@ -84,4 +84,16 @@ for (const a of [...Array(30)].map(() => Math.random() * N | 0)) assert.equal(fi
   const saver = new Pace(); run(saver, 120, () => 16.7); assert.deepEqual(run(saver, 900, () => 33.3), ['down', 'back']); // bật tiết kiệm pin: nhịp 30Hz là do máy ép, phải trả lại độ nét
   assert.deepEqual(run(new Pace(), 900, () => 33.3), []);
 }
+{ // bắt bọ, đào, gõ đá, chế đồ, bảo tàng
+  let raw = null, t = new Date(2026, 5, 10, 10).getTime(); const store = { getItem: () => raw, setItem: (_, v) => { raw = v; } }, q = new Game(store, () => t), again = () => new Game(store, () => t);
+  for (let h = 0; h < 24; h++) { t = new Date(2026, 5, 10, h).getTime(); let any = 0; for (const at of ['flower', 'tree', 'pond', 'grass', 'sand']) { const id = q.bug(at); if (id) { any++; assert(ITEMS[id].at === at); } } assert(any >= 2, `${h} giờ quá ít bọ`); }
+  t = new Date(2026, 5, 10, 10).getTime(); const c = q.net('vesau', () => 0.5); assert(c.first && c.cm === 5 && q.has('vesau') === 1 && !q.net('vesau', () => 0.4).best);
+  for (let s = 1; s < 60; s++) { const w = new Game({ getItem: () => JSON.stringify({ seed: s }), setItem() {} }, () => t); assert(w.marks.length >= 3, `đảo ${s} chỉ có ${w.marks.length} chỗ đào`); for (const m of w.marks) { assert(w.open(m.x, m.y) && !w.canPlant('hatdo', m.x, m.y)); assert(findPath((a, b) => w.open(a, b), 22, 21, (a, b) => Math.hypot(a - m.x, b - m.y) < 1.2), `đảo ${s} có chỗ đào không tới được`); } }
+  const n = q.marks.length, coins = q.d.coins, gold = q.marks.find((m) => m.gold); assert(q.dig(gold).coins >= 300 && q.d.coins > coins && q.dig(gold) === null); const dug = q.dig(q.marks[0]); assert(ITEMS[dug.id].kind === 'relic' && dug.first); assert.equal(again().marks.length, n - 2, 'tải lại không đào lại được');
+  const L = q.lucky, other = (L + 1) % q.isle.rocks.length, sum = q.d.coins; let k = 0; while (q.knock(L)) k++; assert(k === 8 && q.d.coins === sum + 950); assert(q.knock(other, () => 0.5).id === 'dacuoi' && q.left(other) === 2 && again().left(L) === 0);
+  assert(!q.craft('ghegoc')); q.add('canhgo', 4); assert(q.craft('ghegoc') && q.has('ghegoc') === 1 && !q.has('canhgo')); assert(!q.craft('giuong')); assert(!q.canMake('constructor'));
+  const m = q.d.coins; assert.equal(q.donate('vesau').n, 1); assert(q.d.coins === m + 50 && q.donate('vesau') === null && q.donate('xoai') === null && q.donate('__proto__') === null); q.add('caro'); q.donate('caro'); assert(q.donate(dug.id).big); assert.deepEqual(again().d.mus, ['vesau', 'caro', dug.id]);
+  for (const r of [0, 0.5, 0.7, 0.8, 0.95]) { const o = q.parcel(() => r); assert(o.coins || ITEMS[o.id]); }
+  t += 864e5; q.rollDay(); assert(q.marks.length >= 3 && q.left(q.lucky) === 8); raw = JSON.stringify({ ...JSON.parse(raw), mus: ['vesau', 'vesau', 'xoai', 5, '__proto__'], dug: 'x', hit: { 0: 'a' } }); assert.deepEqual(again().d.mus, ['vesau']);
+}
 console.log(`OK · ${seeds} đảo đều đi được hết, ít nhất ${fewest} cây; luật chơi và lưu đều đúng`);
