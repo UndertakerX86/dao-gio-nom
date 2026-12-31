@@ -100,3 +100,6 @@ label { display: grid; gap: 2px; font-size: 15px; text-align: left; } input { fo
 .tim { color: var(--san); margin-left: 10px; letter-spacing: 2px; } .tim s { text-decoration: none; color: #DCCFAE; } #petName { margin-bottom: 6px; }
 .herd { grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 8px; } .herd .cell { border-radius: 16px; }
 .cheer #catch { bottom: auto; top: calc(var(--t) + 46px); width: max-content; max-width: 66vw; padding: 6px 24px 8px; pointer-events: none; line-height: 1.25; } .cheer #catch b { font-size: 21px; } .cheer #toast { top: calc(var(--t) + 142px); }
+
+/* iPhone phóng to cả trang khi chạm nhanh hai cái (đọc lời thoại) hoặc khi hai ngón cùng đặt lên màn. Bảng bên phải vẫn vuốt dọc được */
+body > :not(#panel), body > :not(#panel) * { touch-action: none; } #panel, #panel * { touch-action: pan-y; }
