@@ -95,8 +95,8 @@ export class Game {
     }
     this.shells = spots.filter((s) => !d.got.includes(s.n));
     const e = rng(hash('dao' + day + d.seed)), marks = []; // chỗ đất có dấu chéo; chỗ đầu tiên là hũ xu
-    for (let i = 0; i < 900 && marks.length < 5; i++) { const x = Math.floor(e() * N), y = Math.floor(e() * N); if (this.isGrass(x, y) && this.isle.path(x, y) < -0.6 && !HOUSES.some((h) => Math.abs(h.door[0] - x) < 4 && y > h.door[1] - 8 && y < h.door[1] + 2) && !marks.some((s) => Math.hypot(s.x - x, s.y - y) < 4)) marks.push({ n: marks.length + 1, x, y, gold: !marks.length }); }
-    this.marks = marks.filter((s) => !d.dug.includes(s.n) && !this.taken.has(key(s.x, s.y))); this.lucky = Math.floor(e() * this.isle.rocks.length);
+    for (let i = 0; i < 900 && marks.length < 5; i++) { const x = Math.floor(e() * N), y = Math.floor(e() * N); if (this.isGrass(x, y) && this.isle.path(x, y) < -0.6 && !this.taken.has(key(x, y)) && !HOUSES.some((h) => Math.abs(h.door[0] - x) < 4 && y > h.door[1] - 8 && y < h.door[1] + 2) && !marks.some((s) => Math.hypot(s.x - x, s.y - y) < 4)) marks.push({ n: marks.length + 1, x, y, gold: !marks.length }); }
+    this.marks = marks.filter((s) => !d.dug.includes(s.n)); this.lucky = Math.floor(e() * this.isle.rocks.length);
     const f = of('furn').filter((id) => ITEMS[id].buy); this.stock = [];
     while (this.stock.length < 6) this.stock.push(...f.splice(Math.floor(r() * f.length), 1));
     this.stock.sort((a, b) => ITEMS[a].buy - ITEMS[b].buy);

@@ -7,11 +7,13 @@ import { View, turnTo, HALL, GUIDE, NEXT } from './view.js';
 import { sound, unlock, hush, play, waves, music } from './audio.js';
 import { host, visit as sail, newCode, CODE } from './net.js';
 import { Pace } from './pace.js';
+import { Cloud } from './cloud.js';
+import { CLOUD } from './config.js';
 
 const $ = (id) => document.getElementById(id), canvas = $('c'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), pickOne = (a) => a[Math.floor(Math.random() * a.length)];
 let store; try { store = localStorage; } catch { store = { getItem() { throw new Error('chặn'); }, setItem() { throw new Error('chặn'); } }; }
-const mine = new Game(store), byHash = location.hash.slice(1).toUpperCase(); let net = null, full = true;
+const cloud = new Cloud(CLOUD, store, KEY), mine = new Game(store), byHash = location.hash.slice(1).toUpperCase(); let net = null, full = true;
 const g = byHash === 'SANG' || CODE.test(byHash) ? await travel(CODE.test(byHash) ? byHash : '') : mine, guest = g !== mine; let view;
 try { view = new View(canvas, g); } catch (e) { window.broken('Trình duyệt này chưa bật được đồ họa WebGL. Hãy cập nhật trình duyệt hoặc mở bằng Chrome, Safari mới.'); throw e; }
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -32,7 +34,7 @@ const petOf = (m) => (typeof m.pet === 'string' && Object.hasOwn(PETS, m.pet) ? 
 const crew = new Map(), num = (v, a, b) => (Number.isFinite(v) ? clamp(v, a, b) : 0), dec = (v) => Math.round(v * 100) / 100;
 function person(id, m) { return { id, name: nick(m.name) || 'Bạn', look: neat(m.look), pet: petOf(m), x: START[0], z: START[1], yaw: 0, speed: 0, in: false, fishing: false, at: [START[0], START[1], 0], emo: '', emoT: 0, emote: null }; }
 async function travel(code) { // màn sang đảo bạn: chờ nối xong mới dựng cảnh, vì đảo là của bạn
-  const f = $('go'), note = $('goNote'); $('start').hidden = $('toFriend').hidden = true; f.hidden = false; $('goName').value = mine.d.name; $('goCode').value = code; $('goHome').onclick = goHome; document.body.classList.add('empty');
+  const f = $('go'), note = $('goNote'); $('start').hidden = $('toFriend').hidden = $('acc').hidden = true; f.hidden = false; $('goName').value = mine.d.name; $('goCode').value = code; $('goHome').onclick = goHome; document.body.classList.add('empty');
   for (;;) {
     await new Promise((r) => { f.onsubmit = (e) => { e.preventDefault(); r(); }; }); const to = $('goCode').value.trim().toUpperCase(); mine.d.name = nick($('goName').value); mine.save();
     if (!CODE.test(to)) { note.textContent = 'Mã đảo gồm 5 chữ và số, ví dụ K7M2P.'; continue; }
@@ -604,12 +606,37 @@ addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); ask = e; $(
 async function howTo() { if (ask) { const e = ask; ask = null; $('app').hidden = true; e.prompt(); return; } $('how').hidden = false; }
 $('app').hidden = !canApp(); $('app').onclick = howTo; $('howOk').onclick = () => { $('how').hidden = true; };
 async function start() {
-  if (mode !== 'title') return; unlock(); wide();
+  if (mode !== 'title' || gone) return; unlock(); wide();
+  if (looking) { $('start').disabled = true; await Promise.race([looking, wait(3500)]); $('start').disabled = false; if (gone || pickRow || mode !== 'title') return; } // chờ xem tài khoản có đảo mới hơn không, mạng yếu thì cứ vào chơi
   mode = 'play'; document.body.dataset.mode = 'play'; view.toZoom = 1; play('win'); hud(); if (guest) return toast(`Tới đảo của ${crew.get(0).name} rồi!`); if (!g.d.met) { g.d.met = true; g.save(); await say(folk[0], ['A, người mới đây rồi! Bà là Tư Cò, coi cái tiệm mái xanh kế bên.', 'Cái nhà mái đỏ là của con. Trống trơn hà, từ từ mình sắm.', 'Kéo ngón tay để đi, chạm vô cái gì thì tới cái đó. Thử rung một cây ăn quả coi!']); }
 }
+// ----- tài khoản
+let looking = null, gone = false, pickRow = null, clash = false; const tkNote = (t) => { $('tkNote').textContent = t; };
+function reborn() { gone = true; mine.save = () => true; location.reload(); } // đảo trên máy vừa bị thay: không để bản đang mở ghi đè lên
+function drawAcc() {
+  const me = cloud.me, busyPick = !!pickRow; $('acc').hidden = !cloud.on || guest; $('acc').textContent = me ? 'Tài khoản' : 'Đăng nhập'; if (cloud.on) document.querySelector('.welcome').textContent = `Welcome ${me ? me.name + ' ' : ''}to Claude Entertainment`;
+  const open = !$('tk').hidden; if (open || busyPick) for (const id of ['start', 'toFriend', 'acc', 'app']) $(id).hidden = true; else { $('start').hidden = $('toFriend').hidden = false; $('app').hidden = !canApp(); }
+  const need = !me?.rt; for (const e of document.querySelectorAll('.tkIn')) e.hidden = !need || busyPick; $('tkNew').hidden = !need || !!me || busyPick; $('tkOut').hidden = !me || busyPick; $('tkBack').hidden = busyPick; $('tkPick').hidden = !busyPick; $('tkName').readOnly = !!me; if (me) $('tkName').value = me.name;
+}
+function openAcc() { $('tk').hidden = false; const me = cloud.me; tkNote(!me ? 'Có tài khoản thì đảo được cất trên mạng, đổi máy vẫn chơi tiếp. Nhớ kỹ mật khẩu, quên là không lấy lại được.' : me.rt ? `Đang chơi bằng tài khoản ${me.name}. Đảo tự lưu lên mạng.` : 'Phiên đăng nhập đã hết. Đăng nhập lại để lưu tiếp lên mạng.'); drawAcc(); }
+const about = (d, when) => { const q = new Game({ getItem: () => JSON.stringify(d), setItem() {} }); return `cấp ${q.rank.lv}, ${q.d.coins.toLocaleString('vi-VN')} xu${when ? `, lưu ${new Date(when).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'numeric' })}` : ''}`; };
+async function match(raw) { // so đảo trên máy với đảo trên tài khoản
+  const row = await cloud.pull(), k = cloud.what(row, raw); if (k === 'lay') { cloud.take(row); reborn(); } else if (k === 'gui') await cloud.push(); else if (k === 'hoi') return row;
+  return null;
+}
+async function lookUp(raw) { const row = await match(raw); if (!row) return; if (mode !== 'title') { clash = true; return toast('Đảo này vừa được chơi ở máy khác. Mở lại game để chọn đảo nhé.'); } pickRow = row; $('tk').hidden = false; $('pickNet').textContent = `Đảo trên tài khoản: ${about(row.save, row.luc)}`; $('pickHere').textContent = `Đảo trên máy này: ${about(mine.d)}`; tkNote('Hai nơi đang có hai đảo khác nhau. Chọn đảo muốn chơi tiếp, đảo kia sẽ được thay.'); drawAcc(); }
+async function tryAcc(fn) { const all = $('tk').querySelectorAll('button'); all.forEach((b) => { b.disabled = true; }); tkNote('Đợi chút nhé…'); try { await fn(); } catch (e) { tkNote(e.clash ? 'Đảo này vừa được chơi ở máy khác. Tải lại trang rồi chọn đảo nhé.' : e.message); } all.forEach((b) => { b.disabled = false; }); drawAcc(); }
+const enter = (fresh) => tryAcc(async () => { await cloud.enter($('tkName').value, $('tkPass').value, fresh); $('tkPass').value = ''; await lookUp(); if (!gone && !pickRow) { $('tk').hidden = true; } });
+$('acc').onclick = openAcc; $('tk').onsubmit = (e) => { e.preventDefault(); enter(false); }; $('tkNew').onclick = () => enter(true); $('tkBack').onclick = () => { $('tk').hidden = true; drawAcc(); };
+$('tkOut').onclick = () => tryAcc(async () => { mine.save(); await cloud.leave(); reborn(); });
+$('pickNet').onclick = () => { cloud.take(pickRow); reborn(); }; $('pickHere').onclick = () => tryAcc(async () => { cloud.spare(JSON.stringify(pickRow.save)); cloud.patch({ ban: pickRow.ban, h: 0, next: null }); await cloud.push(); pickRow = null; $('tk').hidden = true; });
+const upload = (hide) => { if (cloud.me?.rt && !clash && !pickRow && !gone && !looking) cloud.push(hide).catch((e) => { if (e.clash) { clash = true; toast('Đảo này vừa được chơi ở máy khác. Mở lại game để chọn đảo nhé.'); } }); }; // lỗi mạng thì lần sau gửi lại
+if (cloud.me?.rt) { if (!guest) looking = lookUp(cloud.boot).catch(() => {}).finally(() => { looking = null; }); setInterval(() => { if (!document.hidden) { mine.save(); upload(); } }, 45e3); }
+drawAcc();
+const wake = () => { if (cloud.me?.rt && !guest && !net && !gone && !pickRow && !looking) { const raw = cloud.raw(); looking = lookUp(raw).catch(() => {}).finally(() => { looking = null; }); } }; // mở lại sau khi đã chơi ở máy khác
 $('start').onclick = start; $('turnMe').onclick = wide; $('toFriend').onclick = DO.visit;
 const leave = () => { if (place === 'out' && mode === 'play') g.d.pos = [+pl.x.toFixed(2), +pl.z.toFixed(2)]; else if (place === 'in') g.d.pos = [home.door[0], home.door[1] + 0.2]; g.save(); hush(); };
-addEventListener('pagehide', () => { leave(); net?.close(); }); document.addEventListener('visibilitychange', () => (document.hidden ? leave() : mode === 'play' && unlock()));
+addEventListener('pagehide', () => { leave(); net?.close(); upload(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { leave(); upload(true); } else { if (mode === 'play') unlock(); wake(); } });
 addEventListener('storage', (e) => { if (e.key === KEY && document.hidden && !net) location.reload(); }); // chơi ở thẻ khác thì thẻ này đọc lại
 addEventListener('resize', () => view.resize()); canvas.addEventListener('contextmenu', (e) => e.preventDefault()); canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
 document.addEventListener('gesturestart', (e) => e.preventDefault());
