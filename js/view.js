@@ -2,8 +2,9 @@ import {
   PCFShadowMap, WebGLRenderer, PerspectiveCamera, OrthographicCamera, Scene, Group, Mesh, InstancedMesh, MeshLambertMaterial, MeshBasicMaterial, BufferGeometry, Float32BufferAttribute,
   DataTexture, LinearFilter, DirectionalLight, HemisphereLight, Color, Vector3, DynamicDrawUsage, NoToneMapping,
 } from '../vendor/three.min.js';
-import { workshop, BLOCK, DECO, FOLKS, TREES, NATURE, FLOWERS, FISH, BUILD, DOCK, MISC, FURN, make } from './models.js';
+import { workshop, BLOCK, DECO, FOLKS, TREES, NATURE, FLOWERS, FISH, BUILD, DOCK, MISC, FURN, CRITTERS, make } from './models.js';
 import { ITEMS } from './data.js';
+const ICONS = [...Object.keys(ITEMS), ...Object.keys(CRITTERS).map((id) => 'pet:' + id)], ROWS = Math.ceil(ICONS.length / 8);
 import { N, HOUSES, rng } from './island.js';
 import { dress, piece, outfit } from './wear.js';
 import { ROOM, size, isTree } from './game.js';
@@ -426,7 +427,7 @@ export class View {
 
   people() {
     const mark={stencilWrite:true,stencilRef:2,stencilFunc:519,stencilZPass:7681}; // đánh dấu chỗ thấy được người
-    this.skin=soft(new MeshLambertMaterial({vertexColors:true,...mark}),{skin:true}); this.eye=soft(new MeshLambertMaterial({vertexColors:true,...mark}));
+    this.skin=soft(new MeshLambertMaterial({vertexColors:true,...mark}),{skin:true}); this.iris=soft(new MeshLambertMaterial({vertexColors:true,...mark}));
     this.ghost=soft(new MeshBasicMaterial({color:'#FFF6D8',transparent:true,opacity:.5,depthWrite:false,depthFunc:6,stencilWrite:true,stencilRef:2,stencilFunc:517,stencilZPass:7681})); // khuất sau cây, sau nhà thì hiện bóng mờ
     this.pl = new Group(); this.dress(this.g.d.look); const pl = this.pl; this.crew = new Map();
     this.out.add(pl); this.folk={};
@@ -445,7 +446,7 @@ export class View {
         return foot;
       });
     }
-    this.held = {}; this.pop = 0;
+    this.held = {}; this.pop = 0; this.pets = new Map(); this.petGeo = {};
   }
   setPlace(place) { this.place = place; U.uRoom.value=+(place==="in"); const s = place === 'in' ? this.in : this.out; s.add(this.pl, this.cam); this.sky.visible = place !== 'in';  this.jump = true; }
   hold(id) { // giơ con cá hay món đồ vừa kiếm được lên đầu
@@ -458,7 +459,7 @@ export class View {
     silhouette.layers.set(1);silhouette.castShadow=true;
     silhouette.scale.set(.71,1.08,.62);silhouette.position.y=.58;
     m.add(silhouette);
-    const eyes=new Mesh(make(all.filter(p=>p.eye)),this.eye); eyes.renderOrder=m.renderOrder=1;
+    const eyes=new Mesh(make(all.filter(p=>p.eye)),this.iris); eyes.renderOrder=m.renderOrder=1;
     eyes.geometry.computeBoundingSphere(); const y=eyes.geometry.boundingSphere.center.y;
     eyes.geometry.translate(0,-y,0); eyes.position.y=y;
     m.add(eyes);m.eyes=eyes; return m;
@@ -475,7 +476,28 @@ export class View {
     pl.body = this.face(p.body); pl.add(pl.body); pl.legs = [1, -1].map((s) => limb(p.leg, s)); pl.arms = [1, -1].map((s) => limb(p.arm, s)); pl.rod = limb(p.rod, 1); pl.rod.visible = false;
     for (const m of [pl.body, ...pl.legs, ...pl.arms]) { m.renderOrder = 1; const o = new Mesh(m.geometry, this.ghost); o.renderOrder = 5; o.frustumCulled = false; m.add(o); }
   }
-  model(id) { if (ITEMS[id].kind === 'wear') return piece(id); return FISH[id] ?? FLOWERS[id] ?? NATURE[id] ?? FURN[id]; }
+  pet(id) { // các con cùng loài dùng chung khối hình
+    const c = CRITTERS[id], q = this.petGeo[id] ??= (() => { const all = [c.body, c.head].flat(Infinity), e = make(all.filter((p) => p.eye)); e.translate(0, -c.y, 0); const leg = make([c.leg]), mirror = leg.clone(), a = mirror.attributes, i = mirror.index.array; for (const k of ['position', 'normal']) for (let j = 0; j < a[k].array.length; j += 3) a[k].array[j] *= -1; for (let j = 0; j < i.length; j += 3) [i[j], i[j + 1]] = [i[j + 1], i[j]]; return { body: make(all.filter((p) => !p.eye)), eyes: e, legs: [leg, mirror], tail: c.tail && make(c.tail.parts), blob: make(MISC.puff) }; })();
+    const m = new Group(), put = (geo, mat, to) => { const o = new Mesh(geo, mat); o.frustumCulled = false; o.receiveShadow = true; to.add(o); return o; };
+    m.pet = id; m.body = put(q.body, this.skin, m); m.eyes = put(q.eyes, this.iris, m.body); m.eyes.position.y = c.y; m.body.renderOrder = m.eyes.renderOrder = 1;
+    const s = put(q.blob, this.mat, m); s.layers.set(1); s.castShadow = true; s.scale.set(.30, .36, .42); s.position.y = .22;
+    m.legs = c.legs.map(([x, y, z]) => { const o = put(q.legs[+(x < 0)], this.skin, m); o.position.set(x, y, z); return Object.assign(o, { y, back: z < -.1 }); }); if (q.tail) { m.tail = put(q.tail, this.skin, m.body); m.tail.position.set(...c.tail.at); } return m;
+  }
+  drawPets(list, inside, calm) {
+    for (const [k, m] of this.pets) if (!list.some((p) => p.key === k && p.id === m.pet)) { m.removeFromParent(); this.pets.delete(k); }
+    const sc = inside ? this.in : this.out, t = U.uTime.value;
+    for (const p of list) {
+      let m = this.pets.get(p.key); if (!m) this.pets.set(p.key, m = this.pet(p.id)); if (m.parent !== sc) sc.add(m);
+      if (!(m.visible = inside || this.near(p.x, p.z, .4, .7))) continue; (inside ? this.roomAO : this.ao).put(p.x, inside ? .013 : .016, p.z, .34, p.yaw, 1, 0, .40);
+      const two = m.legs.length === 2, slow = p.id === 'rua', amp = p.sleep ? 0 : clamp(p.speed / 2, 0, 1), sw = Math.sin((p.step ?? 0) * (slow ? 5 : two ? 13 : 11)) * amp, bob = calm ? 0 : slow ? 0 : Math.abs(sw), low = p.sleep ? m.legs[0].y - .035 : 0, breath = calm ? 0 : Math.sin(t * (p.sleep ? 1.5 : 2.4) + p.x) * (p.sleep ? .022 : .010), jump = p.hop > 0 && !calm ? Math.sin((1 - p.hop) * Math.PI) * .24 : 0;
+      m.position.set(p.x, (inside ? 0 : sink(p.z)) + (p.y ?? 0) + jump, p.z); m.rotation.y = p.yaw; m.body.position.y = bob * (two ? .018 : .045) - low;
+      m.body.rotation.set(two || slow || calm ? 0 : sw * .07, slow ? sw * .10 : 0, two && !calm ? sw * .16 : 0); m.body.scale.set(1 - breath * .5, 1 + breath, 1 - breath * .5);
+      m.legs.forEach((l, i) => { const side = i % 2 ? -1 : 1; l.position.y = l.y - (p.sleep && !slow ? l.y * .45 : 0); l.scale.y = p.sleep && !slow ? .55 : 1; slow ? l.rotation.set(0, sw * .5 * (l.back ? -1 : 1), 0) : l.rotation.set(jump ? .5 : two ? -side * sw * .7 : (l.back ? -1 : 1) * sw * .75, 0, 0); });
+      if (m.tail) m.tail.rotation.set(0, 0, calm || p.sleep ? 0 : p.id === 'cho' ? Math.sin(t * (p.hop > 0 ? 24 : 11)) * .45 : Math.sin(t * 2.2 + p.z) * .22);
+      const e = p.sleep ? .078 : blink(t + p.key.length * .7 + CRITTERS[p.id].y * 9); m.eyes.scale.y = e; m.eyes.position.z = (1 - e) * .011;
+    }
+  }
+  model(id) { if (id.startsWith('pet:')) { const c = CRITTERS[id.slice(4)]; return [c.body, c.head, c.legs.map(([x, y, z]) => c.leg.map((p) => ({ ...p, p: p.p.map((v, i) => (i % 3 ? v : v * Math.sign(x)) + [x, y, z][i % 3]), n: p.n.map((v, i) => (i % 3 ? v : v * Math.sign(x))), i: x < 0 ? p.i.map((_, j) => p.i[j - j % 3 + [1, 0, 2][j % 3]]) : p.i })))]; } if (ITEMS[id].kind === 'wear') return piece(id); return FISH[id] ?? FLOWERS[id] ?? NATURE[id] ?? FURN[id]; }
 
   resize() {
     const w = innerWidth, h = innerHeight; this.w = w; this.h = h; this.cam.aspect = U.uAspect.value = w / h;
@@ -537,6 +559,7 @@ export class View {
       m.visible = p.in === inside && (inside || this.near(p.x, p.z, .8, 2)); if (m.visible) this.drawPerson(m, p, dt, p.fishing ? STILL : null, false, s.calm);
     }
     if (this.heldMesh) { this.pop = s.calm?1:Math.min(1, this.pop + dt * 4); const e = 1 + 0.35 * Math.sin(this.pop * Math.PI), id = ITEMS[s.held], q = id?.kind === 'fish' ? 1 : id?.kind === 'furn' ? 0.55 : 1.3; this.heldMesh.position.set(pl.x, 2.07, pl.z + 0.06); this.heldMesh.scale.setScalar(this.pop * e * q); this.heldMesh.rotation.set(0, Math.sin(U.uTime.value * 1.6) * 0.35, 0); }
+    this.drawPets(s.pets ?? [], inside, s.calm);
     if (!inside) this.drawIsland(dt, s, aspect); else this.roomLight(pl);
     this.r.render(inside ? this.in : this.out, cam);
   }
@@ -670,18 +693,18 @@ export class View {
   }
 
   makeIcons(count = Infinity) { // ảnh nhỏ của từng món: mỗi khung hình dựng vài món vào một tấm, nên không lúc nào phải đứng chờ
-    const n = 128, cols = 8, ids = Object.keys(ITEMS), rows = Math.ceil(ids.length / cols), q = this.sheet; if (q.i >= ids.length) return;
+    const n = 128, cols = 8, ids = ICONS, rows = ROWS, q = this.sheet; if (q.i >= ids.length) return;
     if (!q.cv) { q.cv = Object.assign(document.createElement('canvas'), { width: cols * n, height: rows * n }); q.sc = new Scene(); q.cam = new OrthographicCamera(-1, 1, 1, -1, 0.1, 40); const sun = new DirectionalLight('#FFF3D6', 2.2); sun.position.set(-3, 6, 5); q.sc.add(new HemisphereLight('#FFFFFF', '#C9BFA9', 2.0), sun); }
     const r = this.r, px = n / r.getPixelRatio(), old = [U.uRoom, U.uNight, U.uGold].map((u) => u.value), bend = U.uBend.value.y; U.uRoom.value = U.uGold.value = U.uNight.value = U.uBend.value.y = 0; r.setClearColor('#FFFFFF', 0); r.setViewport(0, 0, px, px); r.setScissor(0, 0, px, px); r.setScissorTest(true);
     for (const id of ids.slice(q.i, q.i + count)) {
-      const geo = make([this.model(id)]), m = new Mesh(geo, this.mat); geo.computeBoundingSphere(); const { center: c, radius: R } = geo.boundingSphere, fish = !!FISH[id]; q.sc.add(m); if (!fish) m.rotation.y = 0.45;
-      const k = R * (fish ? 0.92 : 0.98), o = c.clone().applyAxisAngle(UP, m.rotation.y); Object.assign(q.cam, { left: -k, right: k, top: k, bottom: -k }); q.cam.updateProjectionMatrix(); q.cam.position.set(o.x, o.y + (fish ? 2 : 7), o.z + 10); q.cam.lookAt(o);
+      const geo = make([this.model(id)]), m = new Mesh(geo, this.mat); geo.computeBoundingSphere(); const { center: c, radius: R } = geo.boundingSphere, fish = !!FISH[id]; const pet = id.startsWith('pet:'); q.sc.add(m); if (!fish) m.rotation.y = pet ? .3 : 0.45;
+      const k = R * (fish ? 0.92 : 0.98), o = c.clone().applyAxisAngle(UP, m.rotation.y); Object.assign(q.cam, { left: -k, right: k, top: k, bottom: -k }); q.cam.updateProjectionMatrix(); q.cam.position.set(o.x, o.y + (fish ? 2 : pet ? 4 : 7), o.z + 10); q.cam.lookAt(o);
       r.render(q.sc, q.cam); q.sc.remove(m); geo.dispose(); q.cv.getContext('2d').drawImage(r.domElement, 0, r.domElement.height - n, n, n, q.i % cols * n, (q.i / cols | 0) * n, n, n); q.i++;
     }
     r.setScissorTest(false); r.setViewport(0, 0, this.w, this.h); [U.uRoom, U.uNight, U.uGold].forEach((u, i) => { u.value = old[i]; }); U.uBend.value.y = bend; this.hour = -1;
     if (q.i >= ids.length) q.cv.toBlob((b) => document.documentElement.style.setProperty('--do', `url(${URL.createObjectURL(b)})`));
   }
-  iconAt(id) { const ids = Object.keys(ITEMS), i = ids.indexOf(id), rows = Math.ceil(ids.length / 8); return `background-size:800% ${rows * 100}%;background-position:${i % 8 / 7 * 100}% ${(i / 8 | 0) / Math.max(1, rows - 1) * 100}%`; }
+  iconAt(id) { const i = ICONS.indexOf(id); return `background-size:800% ${ROWS * 100}%;background-position:${i % 8 / 7 * 100}% ${(i / 8 | 0) / Math.max(1, ROWS - 1) * 100}%`; }
 }
 const STILL = { state: 'wait', t: 9, pull: 0, dip: 0 };
 function act(g, p, dt, calm) { // tư thế biểu cảm, chồng lên dáng đứng

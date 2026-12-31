@@ -15,6 +15,14 @@ const list = {
   catrang: { name: 'Cá trăng', kind: 'fish', at: 'sea', h: [20, 4], w: 2, price: 2400, cm: [90, 210] },
   dep: { name: 'Chiếc dép trôi', kind: 'junk', at: 'both', h: [0, 24], w: 6, price: 5 },
 
+  // Quà thú nuôi kiếm về mỗi ngày
+  trungga: { name: 'Trứng gà', kind: 'goods', price: 110 },
+  colabon: { name: 'Cỏ bốn lá', kind: 'goods', price: 150 },
+  trungvit: { name: 'Trứng vịt', kind: 'goods', price: 180 },
+  cuonlen: { name: 'Cuộn len', kind: 'goods', price: 240 },
+  namrom: { name: 'Nấm rơm', kind: 'goods', price: 320 },
+  ngoctrai: { name: 'Ngọc trai', kind: 'goods', price: 520 },
+
   xoai: { name: 'Xoài', kind: 'fruit', price: 40 },
   cam: { name: 'Cam', kind: 'fruit', price: 55 },
   thanhlong: { name: 'Thanh long', kind: 'fruit', price: 75 },
@@ -129,3 +137,21 @@ export const EMOTES = {
   giatminh: { name: 'Giật mình', face: '!', t: 1.4, re: '?' }, ngoi: { name: 'Ngồi nghỉ', face: '', t: 0, re: '…' }, ngu: { name: 'Ngủ gật', face: 'z z z', t: 0, re: 'Suỵt' }, buon: { name: 'Buồn', face: '…', t: 2.8, re: '♥\uFE0E' }, gian: { name: 'Giận dỗi', face: 'Hừm!', t: 2.2, re: '!' },
 };
 export const PHRASES = ['Chào nha!', 'Đi theo tớ!', 'Câu cá không?', 'Lại đây nè!', 'Đẹp quá!', 'Cảm ơn nha!', 'Chờ tớ xíu', 'Tớ về nha!'];
+
+// Thú nuôi: lv = cấp đảo cần có, buy = giá đón về (con đầu tiên được tặng), eat = loại đồ ăn, make = quà mỗi ngày
+export const PETS = {
+  ga: { name: 'Gà con', call: 'Bông', lv: 2, buy: 0, eat: ['fruit', 'seed'], make: 'trungga', cry: 'Chíp chíp!' },
+  cho: { name: 'Cún vàng', call: 'Vàng', lv: 3, buy: 1200, eat: ['fish'], make: 'colabon', cry: 'Gâu!' },
+  vit: { name: 'Vịt con', call: 'Lạch Bạch', lv: 5, buy: 2200, eat: ['fish', 'seed'], make: 'trungvit', cry: 'Cạp cạp!' },
+  miu: { name: 'Mèo mun', call: 'Mun', lv: 7, buy: 3800, eat: ['fish'], make: 'cuonlen', cry: 'Meo~' },
+  heo: { name: 'Heo sữa', call: 'Ụt Ịt', lv: 9, buy: 5500, eat: ['fruit', 'khoai'], make: 'namrom', cry: 'Ụt ịt!' },
+  rua: { name: 'Rùa biển', call: 'Chậm', lv: 12, buy: 9000, eat: ['fruit', 'shell'], make: 'ngoctrai', cry: '…' },
+};
+
+// Nhiệm vụ: n = [ít nhất, nhiều nhất], pay và xp tính cho mỗi lần làm. XP là điểm được ngay khi làm việc đó, kể cả khi không có nhiệm vụ
+export const TASKS = {
+  shake: { n: [2, 4], pay: 40, xp: 5, text: 'Rung {n} cây ăn quả' }, fish: { n: [2, 4], pay: 70, xp: 7, text: 'Câu {n} con cá' }, pond: { n: [1, 3], pay: 90, xp: 8, text: 'Câu {n} con cá ở ao' }, sea: { n: [1, 3], pay: 80, xp: 8, text: 'Câu {n} con cá ở biển' },
+  big: { n: [1, 1], pay: 160, xp: 16, text: 'Câu một con cá dài từ 40 cm' }, shell: { n: [2, 4], pay: 60, xp: 6, text: 'Nhặt {n} vỏ sò ngoài bãi' }, plant: { n: [1, 3], pay: 60, xp: 6, text: 'Trồng {n} cây hoặc hoa' }, sell: { n: [4, 10], pay: 25, xp: 2, text: 'Bán {n} món cho Bà Tư Cò' },
+  chat: { n: [1, 3], pay: 50, xp: 6, text: 'Trò chuyện với {n} người' }, gift: { n: [1, 2], pay: 90, xp: 10, text: 'Tặng quà cho {n} người' }, help: { n: [1, 1], pay: 150, xp: 18, text: 'Giúp một người có dấu “!” trên đầu' }, care: { n: [1, 2], pay: 60, xp: 8, text: 'Cho {n} bé thú nuôi ăn' },
+};
+export const XP = { shake: 1, fish: 4, shell: 2, chat: 3, gift: 5, help: 10, care: 4 };
