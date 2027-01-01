@@ -650,6 +650,7 @@ export class View {
 
   // Chiếu điểm trong cảnh ra toạ độ màn hình (px), có tính độ cong mặt đất
   screen(x, y, z) { if (this.place === 'out' && this.g.hills) y += this.g.high(x, z); const b = this.place === 'in' ? 0 : U.uBend.value.y, q = z - U.uBend.value.x, v = V3.set(x, y - b * q * q, z).project(this.cam); return [(v.x + 1) / 2 * this.w, (1 - v.y) / 2 * this.h]; }
+  topOf(id) { const geo = this.furnGeo[id] ??= make([GOODS[id]]); if (!geo.boundingBox) geo.computeBoundingBox(); return geo.boundingBox.max.y; } // món đồ cao tới đâu
   ground(sx, sy) { // ngược lại: điểm chạm trên màn rơi vào đâu trên mặt đất, có đồi thì dò dần tới đúng độ cao
     let p = this.hit(sx, sy, 0); if (this.place === 'out' && this.g.hills) for (let i = 0; i < 5 && p; i++) p = this.hit(sx, sy, this.g.high(p[0], p[1])); return p;
   }

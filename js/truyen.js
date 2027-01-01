@@ -12,7 +12,7 @@ export const DOCK = { canhgo: 6, dacuoi: 5 }, FOOD = { fruit: 8, fish: 3 }; // �
 // step: k mã, n cần bao nhiêu, at đang có bao nhiêu, how lời chỉ cách làm, wait: chỉ cần đợi sang ngày
 export const STORY = [
   { name: 'Ngày đầu trên đảo', prize: 500, steps: [
-    { k: 'di', text: 'Đi dạo vài bước', at: count('di'), how: 'Đặt ngón tay lên màn rồi kéo để đi. Chạm một chỗ thì tự đi tới đó.' },
+    { k: 'di', text: 'Đi dạo vài bước', at: count('di'), how: 'Đặt ngón tay lên màn rồi kéo để đi. Đứng gần đồ vật thì chạm vào để dùng.' },
     { k: 'shake', text: 'Rung một cây ăn quả', at: stat('shake'), how: 'Đi theo mũi tên tới gốc cây, bấm nút Rung cây.' },
     { k: 'fish', text: 'Câu một con cá', at: stat('fish'), how: 'Ra mép ao hay mép biển, bấm Câu cá.' },
     { k: 'sell', text: 'Bán đồ cho Granny Heron', at: stat('sell'), how: 'Nói chuyện với bà ở tiệm mái xanh, chọn Bán đồ.' },
