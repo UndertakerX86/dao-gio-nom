@@ -427,7 +427,7 @@ const icon = (id, n = '') => `<span class="ico" style="${view.iconAt(id)}">${n ?
 let sel = null, part = 'mu', page = 'fish', note = '', petSel = 'ga';
 const DRESS = ['wear', 'try'];
 function pose() { const on = DRESS.includes(panel); view.toClose = on ? 1 : 0; if (on) pl.toYaw = 0; view.dress(g.d.look); } // mở tủ đồ thì máy quay lại gần, người chơi quay mặt ra
-function openPanel(name) { calmDown(); view.makeIcons(); panel = name; sel = null; pose(); stop(); play('open'); view.toSide = 0.46; $('panel').hidden = false; document.body.classList.add('paneled'); drawPanel(); hud(); }
+function openPanel(name) { calmDown(); panel = name; sel = null; pose(); stop(); play('open'); view.toSide = 0.46; $('panel').hidden = false; document.body.classList.add('paneled'); drawPanel(); hud(); }
 function closePanel() { if (!panel) return; if (edit) { edit = null; view.refreshRoom(); } panel = null; pose(); view.toSide = 0; $('panel').hidden = true; document.body.classList.remove('paneled'); play('close'); hud(); prize(); }
 const KINDS = ['fish', 'bug', 'relic', 'mat', 'goods', 'fruit', 'flower', 'seed', 'shell', 'khoai', 'furn', 'junk'], sorted = (f = () => true) => Object.keys(g.d.bag).filter((id) => f(ITEMS[id], id)).sort((a, b) => KINDS.indexOf(ITEMS[a].kind) - KINDS.indexOf(ITEMS[b].kind));
 const grid = (ids, badge = (id) => (g.has(id) > 1 ? g.has(id) : '')) => `<div class="grid">${ids.map((id) => `<button class="cell" data-id="${id}" aria-pressed="${id === sel}" aria-label="${ITEMS[id].name}">${icon(id, badge(id))}</button>`).join('')}</div>`;
@@ -482,7 +482,7 @@ function drawPanel() {
       foot = `<div><b>${P.name}</b><small>${h < 4 ? 'Đủ 4 tim thì quà gấp đôi' : 'Quà gấp đôi mỗi lần'}</small></div><div class="do">${g.ready(q) ? '<button class="main" data-do="gather">Nhận quà</button>' : ''}<button data-do="buddy">${g.d.buddy === petSel ? 'Cho ở nhà' : 'Dẫn theo'}</button></div>`;
     }
   } else if (panel === 'set') {
-    body = `<div class="sets"><button class="main" data-do="home">${guest ? 'Về đảo nhà' : 'Về trang chủ'}</button>${guest || !cloud.on ? '' : `<button data-do="acc">${cloud.me ? 'Tài khoản' : 'Đăng nhập'}</button>`}<button data-do="friend">Chơi cùng bạn</button><button data-do="sound">Âm thanh: ${g.d.sound ? 'Bật' : 'Tắt'}</button>${g.d.sound ? `<button data-do="music">Nhạc nền: ${g.d.music ? 'Bật' : 'Tắt'}</button>` : ''}${document.documentElement.requestFullscreen ? `<button data-do="full">${document.fullscreenElement ? 'Thoát toàn màn hình' : 'Toàn màn hình'}</button>` : ''}${canApp() ? '<button data-do="app">Cài như một app</button>' : ''}<button data-do="meter">Số đo máy: ${stats ? 'Bật' : 'Tắt'}</button><p>${cloud.me?.rt ? 'Đảo tự lưu trên máy này và lên tài khoản của bạn.' : 'Tiến trình tự lưu trong trình duyệt của máy này. Xóa dữ liệu trang web thì đảo cũng mất.'}</p>${g.ok ? '' : '<p class="bad">Trình duyệt đang chặn lưu. Tắt chế độ ẩn danh rồi mở lại để giữ tiến trình.</p>'}</div>`;
+    body = `<div class="sets"><button class="main" data-do="home">${guest ? 'Về đảo nhà' : 'Về trang chủ'}</button>${guest || !cloud.on ? '' : `<button data-do="acc">${cloud.me ? 'Tài khoản' : 'Đăng nhập'}</button>`}<button data-do="friend">Chơi cùng bạn</button><button data-do="sound">Âm thanh: ${g.d.sound ? 'Bật' : 'Tắt'}</button>${g.d.sound ? `<button data-do="music">Nhạc nền: ${g.d.music ? 'Bật' : 'Tắt'}</button>` : ''}${document.documentElement.requestFullscreen ? `<button data-do="full">${document.fullscreenElement ? 'Thoát toàn màn hình' : 'Toàn màn hình'}</button>` : ''}${canApp() ? '<button data-do="app">Cài như một app</button>' : ''}<button data-do="hinh">Hình: ${HINH[may.m]}</button><button data-do="meter">Số đo máy: ${stats ? 'Bật' : 'Tắt'}</button><p>${cloud.me?.rt ? 'Đảo tự lưu trên máy này và lên tài khoản của bạn.' : 'Tiến trình tự lưu trong trình duyệt của máy này. Xóa dữ liệu trang web thì đảo cũng mất.'}</p>${g.ok ? '' : '<p class="bad">Trình duyệt đang chặn lưu. Tắt chế độ ẩn danh rồi mở lại để giữ tiến trình.</p>'}</div>`;
   } else if (panel === 'emote') {
     body = `${net && crew.size ? `<h3>Nói với bạn</h3><div class="chips">${PHRASES.map((t, i) => `<button data-say="${i}">${t}</button>`).join('')}</div><h3>Làm điệu bộ</h3>` : ''}<div class="chips">${Object.entries(EMOTES).map(([k, e]) => `<button data-emote="${k}">${e.name}</button>`).join('')}</div>`;
   } else if (panel === 'friend') {
@@ -509,7 +509,7 @@ const DO = {
   craft: () => { if (g.craft(sel)) { play('win'); toast(`Chế xong ${low(sel)}! Vào nhà đặt nhé.`, sel); } },
   donate: () => { const id = sel, r = g.donate(id); if (!r) return; hall = ITEMS[id].kind; view.showHall(shelf()); play(r.big ? 'win' : 'coin'); hud(true); toast(r.big ? `Đủ ${r.n} hiện vật! Cụ Rùa thưởng ${r.coins.toLocaleString('vi-VN')} xu` : `Đã tặng ${low(id)}, +${r.coins} xu`, id); },
   close: closePanel, plant: () => startPlant(sel),
-  sound: () => { g.d.sound = sound.on = !g.d.sound; sound.on ? unlock() : hush(); g.save(); }, full: () => { full = !document.fullscreenElement; full ? wide() : document.exitFullscreen(); }, app: howTo, meter,
+  sound: () => { g.d.sound = sound.on = !g.d.sound; sound.on ? unlock() : hush(); g.save(); }, full: () => { full = !document.fullscreenElement; full ? wide() : document.exitFullscreen(); }, app: howTo, meter, hinh: () => { may.m = (may.m + 1) % 3; may.r = may.s = 0; setHinh(); keepPace(); },
   sell1: () => paid(g.sell(sel, 1)), sellall: () => paid(g.sell(sel, g.has(sel))),
   buy: () => bought(1), buy10: () => bought(10), gift: () => { const v = giftTo, id = sel; closePanel(); (ITEMS[id].kind === 'wear' ? wearIt : gave)(v, id).then(prize); },
   music: () => { g.d.music = sound.music = !g.d.music; g.save(); }, friend: () => { panel = 'friend'; }, home: goHome, acc: () => { location.hash = 'tk'; location.reload(); }, visit: () => { net?.close(); location.hash = 'sang'; location.reload(); }, shut: shutGate,
@@ -645,13 +645,16 @@ for (const k of ['gesturestart', 'dblclick']) document.addEventListener(k, (e) =
 
 // ----- vòng lặp
 let last = 0, label = '', hot = false;
-let stats = null; const pace = new Pace(), steps = []; let began = 0;
-function tune(ms) { const l = pace.level; if (!pace.add(ms)) return; if (l !== pace.level) view.ease(pace.level); steps.push(`${Math.round((last - began) / 1000)}s→${pace.rung}`); }
+let stats = null; const pace = new Pace(), steps = [], MAY = 'daoGioNom.may', HINH = ['Tự động', 'Nét nhất', 'Nhẹ máy']; let began = 0, may = {}; // may: mức hình hợp với chính máy này, lần sau vào khỏi phải dò lại
+try { may = JSON.parse(store.getItem(MAY)) ?? {}; } catch { /* chưa có thì dò từ đầu */ } may = { m: [1, 2].includes(may.m) ? may.m : 0, r: [1, 2, 3, 4].includes(may.r) ? may.r : 0, s: may.s > 4 && may.s < 40 ? may.s : 0 };
+function keepPace() { may.r = pace.rung; may.s = Math.round(pace.step * 10) / 10; try { store.setItem(MAY, JSON.stringify(may)); } catch { /* bị chặn lưu thì thôi */ } }
+function setHinh() { Object.assign(pace, { cap: may.m !== 1, fixed: may.m - 1 < 0 ? -1 : (may.m - 1) * 2, step: may.s, div: 1, level: 0, rung: 0, late: 0, trial: 0 }); pace.w.length = 0; if (pace.fixed >= 0) pace.level = pace.fixed; else if (may.r > 1) pace.go(Math.min(may.r - 1, pace.rungs.length - 1)); view.ease(pace.level); }
+function tune(ms) { const l = pace.level; if (!pace.add(ms)) return; if (l !== pace.level) view.ease(pace.level); if (!may.m) keepPace(); steps.push(`${Math.round((last - began) / 1000)}s→${pace.rung}`); }
 function frame(t) {
   requestAnimationFrame(frame); if (fit) { fit = false; view.resize(); } const ms = t - last; if (ms <= 0 || mode === 'play' && pace.skip(ms)) return; last = t; if (mode === 'play' && !document.hidden) { began ||= t; tune(ms); } const t0 = performance.now(); const dt = Math.min(0.05, pace.even(ms) / 1000); if (upright.matches) return;
   walk(dt); if (place === 'out' || net) roam(dt); for (const c of crew.values()) follow(c, dt); petStep(dt); fishing(dt); bugStep(dt); kiteStep(dt); if ((tick += dt) > 0.12) { tick = 0; clock(); target = findTarget(); waves(place === 'in' ? 0.1 : clamp(1.15 - g.isle.land(pl.x, pl.z) / 11, 0.15, 1)); if (mode === 'play') music(hourNow()); }
   const f = fish, text = f ? (f.state === 'show' ? 'Cất đi' : 'Kéo!') : target?.label ?? ''; if (text !== label) { label = text; $('act').textContent = text; $('act').hidden = !text; } if (hot !== (hot = f?.state === 'bite')) $('act').classList.toggle('hot', hot);
-  view.makeIcons(mode === 'title' ? 4 : 1); if (mode === 'title') view.warm();
+  if (mode === 'title') view.warm();
   view.draw(dt, { pl, folk, fish, crew: hall ? [...crew.values()].map((c) => ({ ...c, in: null })) : [...crew.values()], bugs, kite, box, pets: petsHere(), mark: goalSpot(), hour: hourNow(), calm: calm.matches, held: showing ?? fish?.id }); drawEmotes(); if (stats) stats(ms, performance.now() - t0);
 }
 function meter() { // số đo thật của máy, để biết chậm ở đâu
@@ -660,7 +663,7 @@ function meter() { // số đo thật của máy, để biết chậm ở đâu
   stats = (ms, run) => { n++; sum += ms; top = Math.max(top, ms); js += run; if (sum < 1000) return; box.textContent = `${ver} · màn ${Math.round(1000 / (pace.step || 16.7))}Hz · ${Math.round(n / sum * 1000)} khung/giây · chậm nhất ${Math.round(top)}ms · mã ${(js / n).toFixed(1)}ms\nbậc ${pace.rung} · ${canvas.width}×${canvas.height} · đổi: ${steps.join(' ') || 'chưa'}`; n = sum = top = js = 0; };
 }
 const upright = matchMedia('(orientation: portrait) and (max-width: 700px)');
-sound.on = g.d.sound; sound.music = g.d.music; view.setPlace('out'); view.toZoom = view.zoom = 1.25; hud(); clock(); if (!g.save()) toast('Trình duyệt đang chặn lưu, tiến trình sẽ mất khi đóng trang.');
+setHinh(); sound.on = g.d.sound; sound.music = g.d.music; view.setPlace('out'); view.toZoom = view.zoom = 1.25; hud(); clock(); if (!g.save()) toast('Trình duyệt đang chặn lưu, tiến trình sẽ mất khi đóng trang.');
 if (guest) { const w = net.world; crew.set(0, person(0, w)); if (Array.isArray(w.crew)) for (const c of w.crew.slice(0, 6)) if (c && Number.isInteger(c.id)) crew.set(c.id, person(c.id, c)); pl.x += num(w.id, 0, 9) % 3 * 0.7; if (!free(pl.x, pl.z)) pl.x = START[0]; view.toZoom = view.zoom = 1; start(); }
 if (guest) g.marks = []; for (let i = 0; i < 24 && bugs.length < 5; i++) spawnBug();
 requestAnimationFrame((t) => { last = t; frame(t); });

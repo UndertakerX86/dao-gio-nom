@@ -79,9 +79,10 @@ for (const bad of ['{', 'null', '[]', '7', '{"seed":5,"bag":{"__proto__":3,"xoai
 for (const a of [...Array(30)].map(() => Math.random() * N | 0)) assert.equal(findPath(() => false, a, a, () => false), null);
 { // nhịp khung hình ở màn 60, 90, 120Hz, đồng hồ làm tròn từng mili giây
   const vsync = (hz) => { let a = 0; return () => { const b = a; a += 1000 / hz; return Math.round(a) - Math.round(b); }; };
-  for (const hz of [60, 90, 120]) { const p = new Pace(), f = vsync(hz); for (let i = 0; i < 600; i++) assert.equal(p.add(f()), false); assert(Math.abs(p.step - 1000 / hz) < 0.3, `màn ${hz}Hz đo ra ${p.step}`); const s = new Set(Array.from({ length: 60 }, () => p.even(f()).toFixed(3))); assert.equal(s.size, 1); assert(Math.abs(p.even(2000 / hz) - 2 * p.step) < 0.01); }
+  for (const hz of [60, 90, 120]) { const p = Object.assign(new Pace(), { cap: false }), f = vsync(hz); for (let i = 0; i < 600; i++) assert.equal(p.add(f()), false); assert(Math.abs(p.step - 1000 / hz) < 0.3, `màn ${hz}Hz đo ra ${p.step}`); const s = new Set(Array.from({ length: 60 }, () => p.even(f()).toFixed(3))); assert.equal(s.size, 1); assert(Math.abs(p.even(2000 / hz) - 2 * p.step) < 0.01); }
+  { const p = new Pace(), f = vsync(120); for (let i = 0; i < 600; i++) p.add(p.div * f()); assert.deepEqual([p.div, p.level], [2, 0]); } // mặc định màn 120Hz vẽ 60 khung đều cho mát máy, vẫn nét nhất
   const play = (hz, load, sec = 60, force = () => 0) => { // máy giả: load(giây) là số mili giây chip hình cần cho một khung ở mức nét nhất
-    const p = new Pace(), v = 1000 / hz, log = []; let t = 0, free = 0, last = 0; const gaps = [];
+    const p = Object.assign(new Pace(), { cap: false }), v = 1000 / hz, log = []; let t = 0, free = 0, last = 0; const gaps = [];
     for (let k = 1; t < sec * 1000; k++) { t = k * Math.max(v, force(t / 1000)); if (t < free - v || p.skip(t - last)) continue; const ms = t - last; last = t; free = Math.max(free, t) + load(t / 1000) * [1, .72, .5][p.level]; gaps.push([t, ms]); if (p.add(ms)) log.push([Math.round(t / 1000), p.rung]); }
     const end = gaps.filter(([at]) => at > (sec - 15) * 1000).map(([, ms]) => ms); return { p, log, even: Math.max(...end) - Math.min(...end), ms: end.reduce((a, b) => a + b) / end.length };
   };

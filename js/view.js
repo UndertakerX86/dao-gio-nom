@@ -6,7 +6,8 @@ import { workshop, BLOCK, DECO, FOLKS, TREES, NATURE, FLOWERS, FISH, BUILD, DOCK
 import { BUGS, RELICS, MATS, CRAFT, TOOLS, PLACES } from './finds.js';
 import { ITEMS } from './data.js';
 const GOODS = { ...FISH, ...FLOWERS, ...NATURE, ...BUGS, ...RELICS, ...MATS, ...FURN, ...CRAFT };
-const ICONS = [...Object.keys(ITEMS), ...Object.keys(CRITTERS).map((id) => 'pet:' + id)], ROWS = Math.ceil(ICONS.length / 8);
+import { ICONS } from './icons.js'; // tấm ảnh nhỏ của mọi món nằm sẵn ở icons/do.webp, xếp theo đúng thứ tự này; thêm món thì nướng lại bằng View.bake()
+const ROWS = Math.ceil(ICONS.length / 8);
 import { N, HOUSES, rng } from './island.js';
 import { dress, piece, outfit } from './wear.js';
 import { ROOM, size, isTree } from './game.js';
@@ -266,12 +267,12 @@ export class View {
     this.focus = { x: 0, z: 0 }; this.side = 0; this.toSide = 0; this.bits = []; this.t = 0; this.zoom = 1; this.toZoom = 1; this.close = 0; this.toClose = 0; this.lift = 0; this.toLift = 0; this.shaken = new Map();
     this.r.shadowMap.enabled=true; this.r.shadowMap.type=PCFShadowMap;
     const sun=this.out.sun, sh=sun.shadow;
-    sun.castShadow=true; this.out.add(sun.target);
+    sun.castShadow=true; this.out.add(sun.target); sh.autoUpdate=false; this.cast0={x:1e9,z:0}; // bóng của nhà, cây, đá đứng yên nên chỉ vẽ lại khi đã đi một đoạn; người và thú dùng vệt bóng riêng (lean)
     sh.camera.layers.enable(1);sh.mapSize.set(1280,1024); sh.radius=5; sh.normalBias=.025; sh.bias=-.0004;
     Object.assign(sh.camera,{left:-12.5,right:12.5,top:10,bottom:-10,near:.5,far:44});sh.camera.updateProjectionMatrix();
     this.outdoor(); this.indoor(); this.people();
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.sheet = { i: 0 }; this.resize();
+    this.resize();
   }
   stage() { const s = new Scene(), hemi = new HemisphereLight('#FFFFFF', '#A9BAA0', 1.8), sun = new DirectionalLight('#FFF6DC', 2.3); sun.position.set(-4, 7.5, 7.5); s.add(hemi, sun); return Object.assign(s, { hemi, sun }); }
 
@@ -346,6 +347,7 @@ export class View {
       return Y*e.c-Z*e.s-r*.6<(1-e.my)*far && (Y+h)*e.c-Z*e.s+r*.6>(-1-e.my)*(far-h*e.s*e.t);
     };
     this.contact=(x,z,w,d=w)=>this.ao.put(x,.016,z,w,0,1,0,d);
+    this.lean=(x,z,k=1,y=0)=>{this.ao.put(x,.016+y,z,.46*k,0,1,0,.40*k);this.ao.put(x+.34*k,.018+y,z-.20*k,.74*k,.54,1,0,.37*k);}; // vệt bóng đổ theo hướng nắng
     const r = rng(this.g.d.seed + 5); this.tufts = [];
     for (let i = 0; i < 900 && this.tufts.length < 82; i++) { const x = r() * N, z = r() * N; if (land(x, z) > 2.9 && path(x, z) < -0.25 && pond(x, z) < -0.6 && this.g.isGrass(Math.round(x), Math.round(z))) this.tufts.push([x, z, r() * 6, 0.72 + r() * .38]); }
 
@@ -479,10 +481,6 @@ export class View {
   }
   face(parts) { // thân liền, mắt tách riêng để chớp
     const all=parts.flat(Infinity), m=this.mesh(all.filter(p=>!p.eye),this.out,{mat:this.skin,shadow:false});
-    const silhouette=new Mesh(make(MISC.puff),this.mat);
-    silhouette.layers.set(1);silhouette.castShadow=true;
-    silhouette.scale.set(.71,1.08,.62);silhouette.position.y=.58;
-    m.add(silhouette);
     const eyes=new Mesh(make(all.filter(p=>p.eye)),this.iris); eyes.renderOrder=m.renderOrder=1;
     eyes.geometry.computeBoundingSphere(); const y=eyes.geometry.boundingSphere.center.y;
     eyes.geometry.translate(0,-y,0); eyes.position.y=y;
@@ -501,10 +499,9 @@ export class View {
     for (const m of [pl.body, ...pl.legs, ...pl.arms]) { m.renderOrder = 1; const o = new Mesh(m.geometry, this.ghost); o.renderOrder = 5; o.frustumCulled = false; m.add(o); }
   }
   pet(id) { // các con cùng loài dùng chung khối hình
-    const c = CRITTERS[id], q = this.petGeo[id] ??= (() => { const all = [c.body, c.head].flat(Infinity), e = make(all.filter((p) => p.eye)); e.translate(0, -c.y, 0); const leg = make([c.leg]), mirror = leg.clone(), a = mirror.attributes, i = mirror.index.array; for (const k of ['position', 'normal']) for (let j = 0; j < a[k].array.length; j += 3) a[k].array[j] *= -1; for (let j = 0; j < i.length; j += 3) [i[j], i[j + 1]] = [i[j + 1], i[j]]; return { body: make(all.filter((p) => !p.eye)), eyes: e, legs: [leg, mirror], tail: c.tail && make(c.tail.parts), blob: make(MISC.puff) }; })();
+    const c = CRITTERS[id], q = this.petGeo[id] ??= (() => { const all = [c.body, c.head].flat(Infinity), e = make(all.filter((p) => p.eye)); e.translate(0, -c.y, 0); const leg = make([c.leg]), mirror = leg.clone(), a = mirror.attributes, i = mirror.index.array; for (const k of ['position', 'normal']) for (let j = 0; j < a[k].array.length; j += 3) a[k].array[j] *= -1; for (let j = 0; j < i.length; j += 3) [i[j], i[j + 1]] = [i[j + 1], i[j]]; return { body: make(all.filter((p) => !p.eye)), eyes: e, legs: [leg, mirror], tail: c.tail && make(c.tail.parts) }; })();
     const m = new Group(), put = (geo, mat, to) => { const o = new Mesh(geo, mat); o.frustumCulled = false; o.receiveShadow = true; to.add(o); return o; };
     m.pet = id; m.body = put(q.body, this.skin, m); m.eyes = put(q.eyes, this.iris, m.body); m.eyes.position.y = c.y; m.body.renderOrder = m.eyes.renderOrder = 1;
-    const s = put(q.blob, this.mat, m); s.layers.set(1); s.castShadow = true; s.scale.set(.30, .36, .42); s.position.y = .22;
     m.legs = c.legs.map(([x, y, z]) => { const o = put(q.legs[+(x < 0)], this.skin, m); o.position.set(x, y, z); return Object.assign(o, { y, back: z < -.1 }); }); if (q.tail) { m.tail = put(q.tail, this.skin, m.body); m.tail.position.set(...c.tail.at); } return m;
   }
   drawPets(list, inside, calm) {
@@ -512,7 +509,7 @@ export class View {
     const sc = inside ? this.in : this.out, t = U.uTime.value;
     for (const p of list) {
       let m = this.pets.get(p.key); if (!m) this.pets.set(p.key, m = this.pet(p.id)); if (m.parent !== sc) sc.add(m);
-      if (!(m.visible = inside || this.near(p.x, p.z, .4, .7))) continue; (inside ? this.roomAO : this.ao).put(p.x, inside ? .013 : .016, p.z, .34, p.yaw, 1, 0, .40);
+      if (!(m.visible = inside || this.near(p.x, p.z, .4, .7))) continue; if (inside) this.roomAO.put(p.x, .013, p.z, .34, p.yaw, 1, 0, .40); else this.lean(p.x, p.z, .55);
       const two = m.legs.length === 2, slow = p.id === 'rua', amp = p.sleep ? 0 : clamp(p.speed / 2, 0, 1), sw = Math.sin((p.step ?? 0) * (slow ? 5 : two ? 13 : 11)) * amp, bob = calm ? 0 : slow ? 0 : Math.abs(sw), low = p.sleep ? m.legs[0].y - .035 : 0, breath = calm ? 0 : Math.sin(t * (p.sleep ? 1.5 : 2.4) + p.x) * (p.sleep ? .022 : .010), jump = p.hop > 0 && !calm ? Math.sin((1 - p.hop) * Math.PI) * .24 : 0;
       m.position.set(p.x, (inside ? 0 : sink(p.z)) + (p.y ?? 0) + jump, p.z); m.rotation.y = p.yaw; m.body.position.y = bob * (two ? .018 : .045) - low;
       m.body.rotation.set(two || slow || calm ? 0 : sw * .07, slow ? sw * .10 : 0, two && !calm ? sw * .16 : 0); m.body.scale.set(1 - breath * .5, 1 + breath, 1 - breath * .5);
@@ -524,11 +521,11 @@ export class View {
   model(id) { if (id.startsWith('pet:')) { const c = CRITTERS[id.slice(4)]; return [c.body, c.head, c.legs.map(([x, y, z]) => c.leg.map((p) => ({ ...p, p: p.p.map((v, i) => (i % 3 ? v : v * Math.sign(x)) + [x, y, z][i % 3]), n: p.n.map((v, i) => (i % 3 ? v : v * Math.sign(x))), i: x < 0 ? p.i.map((_, j) => p.i[j - j % 3 + [1, 0, 2][j % 3]]) : p.i })))]; } if (ITEMS[id].kind === 'wear') return piece(id); return GOODS[id]; }
 
   warm() { // còn ở màn tên game: cho card đồ hoạ nhận sẵn mọi khối và mọi kiểu tô, để vào chơi không phải dừng lại nạp
-    if (this.warmed || this.sheet.i < ICONS.length) return; this.warmed = true; const back = [], room = U.uRoom.value;
+    const k = Object.keys(BUGS)[this.warmed = (this.warmed ?? -1) + 1]; if (k) { this.bugGeo[k] ??= make([BUGS[k]]); return; } if (this.ready) return; this.ready = true; const back = [], room = U.uRoom.value;
     for (const s of [this.in, this.out]) { s.add(this.pl); s.traverse((o) => { back.push([o, o.visible, o.count]); o.visible = true; if (o.isInstancedMesh && !o.count) o.count = 1; }); this.r.render(s, this.cam); }
     for (const [o, v, n] of back) { o.visible = v; if (n !== undefined) o.count = n; } U.uRoom.value = room; this.setPlace(this.place);
   }
-  ease(level) { const sh = this.out.sun.shadow; this.dpr = Math.min(window.devicePixelRatio || 1, [2, 1.6, 1.25][level]); sh.autoUpdate = level < 2; sh.intensity = level < 2 ? 1 : 0; this.resize(); } // máy đuối thì nhẹ đi; tắt bóng bằng intensity vì bỏ castShadow là phải dịch lại mọi shader, khựng cả giây
+  ease(level) { const sh = this.out.sun.shadow; this.dpr = Math.min(window.devicePixelRatio || 1, [2, 1.6, 1.25][level]); sh.intensity = level < 2 ? 1 : 0; this.resize(); } // máy đuối thì nhẹ đi; tắt bóng bằng intensity vì bỏ castShadow là phải dịch lại mọi shader, khựng cả giây
   resize() {
     const c = this.r.domElement, w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight; this.w = w; // đo khung thật: lúc xoay máy, iPhone báo innerHeight cũ làm hình bị kéo bè
     this.h = h; this.cam.aspect = U.uAspect.value = w / h;
@@ -584,6 +581,8 @@ export class View {
     const sun=this.out.sun, S=V5.set(-10,14-8*U.uGold.value,6), n0=S.length(), flatS=Math.hypot(S.x,S.z), R=[S.z/flatS,0,-S.x/flatS], T=[-S.x*S.y/flatS/n0,flatS/n0,-S.z*S.y/flatS/n0], snap=(q,d)=>Math.round(q/d)*d;
     const X=this.focus.x,Z=this.focus.z-1.5,u=snap(X*R[0]+Z*R[2],25/1280)-(X*R[0]+Z*R[2]),v=snap(X*T[0]+Z*T[2],20/1024)-(X*T[0]+Z*T[2]); // nhích đúng từng điểm ảnh của bóng để mép bóng không lăn tăn khi đi
     sun.target.position.set(X+u*R[0]+v*T[0],v*T[1],Z+u*R[2]+v*T[2]);sun.position.copy(sun.target.position).add(S);
+    const c0=this.cast0,sig=this.g.d.plants.length*7+U.uGold.value+(this.g.rev??0)*99;
+    if(!inside&&sun.shadow.intensity&&(Math.hypot(X-c0.x,Z-c0.z)>.7||c0.sig!==sig)){c0.x=X;c0.z=Z;c0.sig=sig;sun.shadow.needsUpdate=true;}
     this.drawPerson(this.pl, pl, dt, s.fish, !!this.heldMesh, s.calm);
     for (const p of s.crew ?? []) { // bạn cùng chơi
       let m = this.crew.get(p.id); if (!m) this.crew.set(p.id, m = new Group()); this.dress(p.look, m); const sc = inside ? this.in : this.out; if (m.parent !== sc) sc.add(m);
@@ -619,7 +618,7 @@ export class View {
 
     const {x:fx,z:fz}=this.focus, g=this.g, px=s.pl.x,pz=s.pl.z;
     const near=this.near, ao=this.contact;
-    ao(px,pz,.62,.5);
+    this.lean(px,pz,1,s.pl.y??0);
 
     const D=this.deco,t=U.uTime.value,night=U.uNight.value;
 
@@ -710,8 +709,8 @@ export class View {
       m.position.y=w.position.y=sink(z);
       ao(x,z,b.w*.81,b.h*.85);
     }
-    for (const p of s.crew ?? []) if (!p.in && near(p.x, p.z)) ao(p.x, p.z, .46);
-    for (const v of s.folk) { const m = this.folk[v.id], on = near(v.x, v.z, .8, 2) && !(this.close > .4 && Math.hypot(v.x - s.pl.x, v.z - s.pl.z) < 2.4); m.visible = on;  if (!on) continue; ao(v.x,v.z,.46); const b = !s.calm && v.speed > 0.05 ? Math.sin(v.step * 9) : 0; m.position.set(v.x, sink(v.z) + Math.abs(b) * 0.06 + (v.hop > 0 && !s.calm ? Math.sin((1 - v.hop) * Math.PI) * 0.28 : 0), v.z); m.rotation.set(0, v.yaw, b * 0.07); const phase=U.uTime.value, squash=s.calm?0:Math.sin(phase*2+v.x)*.016+(v.talk?Math.sin(phase*17)*.031:0)+Math.abs(b)*.037;
+    for (const p of s.crew ?? []) if (!p.in && near(p.x, p.z)) this.lean(p.x, p.z);
+    for (const v of s.folk) { const m = this.folk[v.id], on = near(v.x, v.z, .8, 2) && !(this.close > .4 && Math.hypot(v.x - s.pl.x, v.z - s.pl.z) < 2.4); m.visible = on;  if (!on) continue; this.lean(v.x,v.z,.95); const b = !s.calm && v.speed > 0.05 ? Math.sin(v.step * 9) : 0; m.position.set(v.x, sink(v.z) + Math.abs(b) * 0.06 + (v.hop > 0 && !s.calm ? Math.sin((1 - v.hop) * Math.PI) * 0.28 : 0), v.z); m.rotation.set(0, v.yaw, b * 0.07); const phase=U.uTime.value, squash=s.calm?0:Math.sin(phase*2+v.x)*.016+(v.talk?Math.sin(phase*17)*.031:0)+Math.abs(b)*.037;
       m.feet[0].rotation.x=b*.66;m.feet[1].rotation.x=-b*.66;
       shut(m.eyes,blink(phase+(v.id==='meo'?1.6:v.id==='co'?2.2:.9)));
       m.scale.set(1.22-squash*.5,1.22+squash,1.22-squash*.5); }
@@ -730,17 +729,17 @@ export class View {
     for (const b of this.batches) b.end();
   }
 
-  makeIcons(count = Infinity) { // ảnh nhỏ của từng món: mỗi khung hình dựng vài món vào một tấm, nên không lúc nào phải đứng chờ
-    const n = 128, cols = 8, ids = ICONS, rows = ROWS, q = this.sheet; if (q.i >= ids.length) return;
-    if (!q.cv) { q.cv = Object.assign(document.createElement('canvas'), { width: cols * n, height: rows * n }); q.sc = new Scene(); q.cam = new OrthographicCamera(-1, 1, 1, -1, 0.1, 40); const sun = new DirectionalLight('#FFF3D6', 2.2); sun.position.set(-3, 6, 5); q.sc.add(new HemisphereLight('#FFFFFF', '#C9BFA9', 2.0), sun); }
+  bake() { // chỉ dùng lúc làm game: dựng ảnh nhỏ của từng món vào một tấm
+    const n = 128, cols = 8, ids = [...Object.keys(ITEMS), ...Object.keys(CRITTERS).map((id) => 'pet:' + id)], rows = Math.ceil(ids.length / cols), q = { i: 0 };
+    { q.cv = Object.assign(document.createElement('canvas'), { width: cols * n, height: rows * n }); q.sc = new Scene(); q.cam = new OrthographicCamera(-1, 1, 1, -1, 0.1, 40); const sun = new DirectionalLight('#FFF3D6', 2.2); sun.position.set(-3, 6, 5); q.sc.add(new HemisphereLight('#FFFFFF', '#C9BFA9', 2.0), sun); }
     const r = this.r, px = n / r.getPixelRatio(), old = [U.uRoom, U.uNight, U.uGold].map((u) => u.value), bend = U.uBend.value.y; U.uRoom.value = U.uGold.value = U.uNight.value = U.uBend.value.y = 0; r.setClearColor('#FFFFFF', 0); r.setViewport(0, 0, px, px); r.setScissor(0, 0, px, px); r.setScissorTest(true);
-    for (const id of ids.slice(q.i, q.i + count)) {
+    for (const id of ids) {
       const geo = make([this.model(id)]), m = new Mesh(geo, this.mat); geo.computeBoundingSphere(); const { center: c, radius: R } = geo.boundingSphere, fish = !!FISH[id]; const pet = id.startsWith('pet:'); q.sc.add(m); if (!fish) m.rotation.y = pet ? .3 : 0.45;
       const k = R * (fish ? 0.92 : 0.98), o = c.clone().applyAxisAngle(UP, m.rotation.y); Object.assign(q.cam, { left: -k, right: k, top: k, bottom: -k }); q.cam.updateProjectionMatrix(); q.cam.position.set(o.x, o.y + (fish ? 2 : pet ? 4 : 7), o.z + 10); q.cam.lookAt(o);
       r.render(q.sc, q.cam); q.sc.remove(m); geo.dispose(); q.cv.getContext('2d').drawImage(r.domElement, 0, r.domElement.height - n, n, n, q.i % cols * n, (q.i / cols | 0) * n, n, n); q.i++;
     }
     r.setScissorTest(false); r.setViewport(0, 0, this.w, this.h); [U.uRoom, U.uNight, U.uGold].forEach((u, i) => { u.value = old[i]; }); U.uBend.value.y = bend; this.hour = -1;
-    if (q.i >= ids.length) q.cv.toBlob((b) => document.documentElement.style.setProperty('--do', `url(${URL.createObjectURL(b)})`));
+    return { ids, url: q.cv.toDataURL('image/webp', .9) };
   }
   iconAt(id) { const i = ICONS.indexOf(id); return `background-size:800% ${ROWS * 100}%;background-position:${i % 8 / 7 * 100}% ${(i / 8 | 0) / Math.max(1, ROWS - 1) * 100}%`; }
 }
