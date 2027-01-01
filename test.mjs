@@ -92,6 +92,8 @@ for (const a of [...Array(30)].map(() => Math.random() * N | 0)) assert.equal(fi
   { const r = play(120, (s) => (s > 12 && s < 18 ? 14 : 5), 90); assert(r.log.length > 1 && r.p.div === 1 && r.p.rung === 0, 'hết khựng mà không lên lại 120: ' + JSON.stringify(r.log)); }
   { const r = play(120, (s) => (s < 12 ? 5 : 10.5), 45); assert(r.p.div === 1 && r.p.level === 1, 'bớt nét là đủ 120 mà lại bỏ về 60: ' + JSON.stringify(r.log)); }
   { const r = play(120, () => 14, 600); assert(r.log.length < 14, 'máy không nổi 120 mà thử lại hoài: ' + JSON.stringify(r.log)); }
+  { const p = new Pace(); p.cap = false; for (let i = 1, t = 0; i < 400; i++) { const n = Math.round(i * 1000 / 120); p.add(n - t); t = n; } assert(Math.abs(1000 / p.step - 120) < .1 && p.rung === 0, 'đồng hồ làm tròn mà đọc ra ' + 1000 / p.step + 'Hz'); p.fixed = 0; p.step = 0; for (let i = 0; i < 80; i++) p.add(8 + (i % 3 === 0)); assert(Math.abs(1000 / p.step - 120) < .1); }
+  { const r = play(120, () => 5, 60, (s) => (s > 10 ? 12.5 : 0)); assert(r.p.div === 1 && r.ms < 13, 'máy chạy đều 80 mà lại hạ về 60: ' + JSON.stringify(r.log)); }
   { const r = play(120, (s) => 5 + (s % 9 < .7 ? 12 : 0), 90); assert.deepEqual(r.log, [], 'mở bảng khựng chưa tới một giây mà đã bỏ 120'); }
   assert.deepEqual(play(60, () => 12, 300).log, []); assert.deepEqual(play(120, () => 7, 300).log, []);
   const saver = play(60, () => 9, 120, (s) => (s > 5 ? 33.3 : 0)); assert.equal(saver.p.level, 0, 'tiết kiệm pin thì trả lại độ nét: ' + JSON.stringify(saver.log)); assert(saver.log.length <= 2);
