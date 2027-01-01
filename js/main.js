@@ -36,7 +36,7 @@ const pl = { x: START[0], z: START[1], yaw: 0, speed: 0, step: 0, path: [], then
 const doorOf = (id) => (wild ? { door: g.tent } : HOUSES.find((h) => h.id === (id === 'co' ? 'shop' : id === 'tam' ? id : '')) ?? g.homes.find((h) => h.id === id)).door;
 const folk = g.folks.map(born); function born(v) { const b = { door: doorOf(v.id) }; return { ...v, x: b.door[0], z: b.door[1] + (v.shop ? 0 : 0.4), at: b.door, yaw: 0, speed: 0, step: 0, path: [], rest: 1 + Math.random() * 3, hop: 0, talk: false, emo: '', emoT: 0, di: NEP[v.id]?.di ?? 1.25, noi: '', noiT: 0, act: '', job: '.', nook: null, home: false }; }
 function census() { // có người dọn đến, dọn đi hay dời nhà
-  const old = new Map(folk.map((v) => [v.id, v])), list = g.folks.map((v) => { const o = old.get(v.id); old.delete(v.id); if (o) o.at = doorOf(v.id); return o ?? born(v); }); for (const v of old.values()) v.b?.remove(); folk.splice(0, folk.length, ...list); for (const v of folk) { v.mate = v.visit = null; v.path = []; v.nook = null; v.act = ''; v.job = '.'; v.home = false; if (!g.open(Math.round(v.x), Math.round(v.z))) [v.x, v.z] = v.at; }
+  const old = new Map(folk.map((v) => [v.id, v])), list = g.folks.map((v) => { const o = old.get(v.id); old.delete(v.id); if (o) o.at = doorOf(v.id); return o ?? born(v); }); for (const v of old.values()) unbub(v); folk.splice(0, folk.length, ...list); for (const v of folk) { v.mate = v.visit = null; v.path = []; v.nook = null; v.act = ''; v.job = '.'; v.home = false; if (!g.open(Math.round(v.x), Math.round(v.z))) [v.x, v.z] = v.at; }
 }
 if (g.d.pos && free(...g.d.pos)) [pl.x, pl.z] = g.d.pos;
 const now = () => new Date(Date.now() + clockShift);
@@ -225,7 +225,7 @@ async function rouse(v) { // gõ cửa lúc người ta ngủ
 
 // ----- hàng xóm sang nhà mình chơi
 let khach = null, bellT = 25; // khach: người đang ngồi chơi trong nhà, là bản sao nên ngoài đảo không thấy nữa
-function usher(v) { const [x, z] = g.rm().door; khach?.b?.remove(); khach?.c?.remove(); khach = { ...v, b: null, c: null, x: x + (x > 0 ? -1 : 1), z, yaw: Math.PI, path: [], act: '', mate: null, nook: null, rest: 1.2, seen: 0, real: v }; if (!inOpen(khach.x, Math.round(khach.z))) khach.x = x; }
+function usher(v) { const [x, z] = g.rm().door; if (khach) unbub(khach); khach = { ...v, b: null, c: null, tag: null, x: x + (x > 0 ? -1 : 1), z, yaw: Math.PI, path: [], act: '', mate: null, nook: null, rest: 1.2, seen: 0, real: v }; if (!inOpen(khach.x, Math.round(khach.z))) khach.x = x; }
 async function invite(v) { await say(v, ['Được chớ! Đi liền luôn!']); await fade(() => { indoors(); usher(v); hud(); }); await say(khach, [NEP[v.id].vao]); }
 function hostStep(dt) {
   if (hall || mode !== 'play' || net || wild) return; const idle = !busy && !panel && !edit;
@@ -241,7 +241,7 @@ function look(v) { // đứng ngắm một món, gặp món mê thì mừng rỡ
 }
 async function knocked(v) { play('put'); await wait(180); play('put'); if (busy || panel || place !== 'in') return; if (await say(null, [`Cốc, cốc! ${v.name} đứng ngoài cửa, hình như muốn vô chơi.`], ['Mời vào', 'Để bữa khác nhé'])) { bellT = 1e9; return; } play('door'); usher(v); await say(khach, [NEP[v.id].vao]); }
 async function hostTalk() { const v = khach, n = g.d.room.length, i = await say(v, [n ? TALK[v.id].nha.replace('{n}', n) : 'Nhà còn trống ghê, mà trống thì tha hồ chạy!'], ['Trò chuyện', 'Tiễn bạn về', 'Cứ tự nhiên nhé']); if (!i) await chat(v.real); else if (i === 1) await seeOff(); }
-async function seeOff() { const v = khach; if (!v) return; await say(v, [NEP[v.id].ve]); const q = g.hosted(v.id); await fade(() => { v.b?.remove(); v.c?.remove(); khach = null; const o = v.real; [o.x, o.z] = [home.door[0], home.door[1] + 0.6]; o.job = '.'; o.nook = null; o.act = ''; }); if (q) { play('pick'); toast(`${v.name} tặng bạn ${q[1] > 1 ? q[1] + ' ' : ''}${low(q[0])}`, q[0]); } await closer(v.real); hud(); }
+async function seeOff() { const v = khach; if (!v) return; await say(v, [NEP[v.id].ve]); const q = g.hosted(v.id); await fade(() => { unbub(v); khach = null; const o = v.real; [o.x, o.z] = [home.door[0], home.door[1] + 0.6]; o.job = '.'; o.nook = null; o.act = ''; }); if (q) { play('pick'); toast(`${v.name} tặng bạn ${q[1] > 1 ? q[1] + ' ' : ''}${low(q[0])}`, q[0]); } await closer(v.real); hud(); }
 
 function visit(v) { // đi tới gần một người khác để tán gẫu; xa nhà quá thì lần sau đi dạo sẽ quay về
   const m = pickOne(folk.filter((o) => o !== v && !o.mate && !o.talk && !o.home && !o.visit && o.act !== 'n' && o.act !== 'c' && Math.hypot(o.x - v.x, o.z - v.z) < 15)), sx = Math.round(v.x), sy = Math.round(v.z); if (!m) return false;
@@ -249,14 +249,15 @@ function visit(v) { // đi tới gần một người khác để tán gẫu; xa
 }
 function emote(v, text, t = 1.6) { v.emo = text; v.emoT = t; }
 const bub = (v, k, cls = '') => (v[k] ??= $('emotes').appendChild(Object.assign(document.createElement('span'), { className: cls, hidden: true })));
+function unbub(v) { for (const k of ['b', 'c', 'tag']) { v[k]?.remove(); v[k] = null; } }
 function put(b, text, x, y, z) { // không đọc innerWidth ở đây: mỗi lần đọc là trình duyệt phải tính lại bố cục cả trang
   if (!text && b.off) return; const [a, q] = text ? view.screen(x, y, z) : [0, 0], on = !!text && a > 20 && a < view.w - 20 && q > 40 && q < view.h; if (b.off !== !on) b.hidden = b.off = !on;
   if (on) { if (b.said !== text) b.textContent = b.said = text; b.style.transform = `translate(${a.toFixed(1)}px, ${q.toFixed(1)}px) translate(-50%, -100%)`; }
 }
-function drawEmotes() { // bong bóng trên đầu: "!" là đang có chuyện nhờ mình; bạn cùng chơi thì có thêm tên
+function drawEmotes() { // tên và bong bóng trên đầu: "!" là đang có chuyện nhờ mình
   const off = mode !== 'play' || panel || busy || hall, inside = place === 'in';
-  for (const v of khach && inside ? [khach] : folk) if (v.home) { put(bub(v, 'c', 'say'), '', 0, 0, 0); put(bub(v, 'b'), off || inside || Math.hypot(v.x - pl.x, v.z - pl.z) > 7 ? '' : 'z z z', v.at[0] + 0.5, 2.2, v.at[1] - 0.6); } else { const far = off || (inside && v !== khach) || Math.hypot(v.x - pl.x, v.z - pl.z) > 9, top = v.id === 'tam' ? 2.05 : v.id === 'buoi' || v.id === 'gung' ? 1.9 : 1.75, says = !far && v.noiT > 0; put(bub(v, 'c', 'say'), says ? v.noi : '', v.x, top, v.z); put(bub(v, 'b'), far || says ? '' : v.emoT > 0 ? v.emo : v !== khach && g.ask(v.id) && v.told !== g.d.day ? '!' : '', v.x, top, v.z); }
-  for (const v of callers) put(bub(v, 'b'), off || inside || Math.hypot(v.x - pl.x, v.z - pl.z) > 9 ? '' : v.emoT > 0 ? v.emo : '♪', v.x, 1.8, v.z);
+  for (const v of khach && inside ? [khach] : folk) if (v.home) { put(bub(v, 'c', 'say len'), '', 0, 0, 0); put(bub(v, 'tag', 'tag'), '', 0, 0, 0); put(bub(v, 'b', 'len'), off || inside || Math.hypot(v.x - pl.x, v.z - pl.z) > 7 ? '' : 'z z z', v.at[0] + 0.5, 2.2, v.at[1] - 0.6); } else { const far = off || (inside && v !== khach) || Math.hypot(v.x - pl.x, v.z - pl.z) > 9, top = v.id === 'tam' ? 2.05 : v.id === 'buoi' || v.id === 'gung' ? 1.9 : 1.75, says = !far && v.noiT > 0; put(bub(v, 'tag', 'tag'), far ? '' : v.name, v.x, top, v.z); put(bub(v, 'c', 'say len'), says ? v.noi : '', v.x, top, v.z); put(bub(v, 'b', 'len'), far || says ? '' : v.emoT > 0 ? v.emo : v !== khach && g.ask(v.id) && v.told !== g.d.day ? '!' : '', v.x, top, v.z); }
+  for (const v of callers) { const far = off || inside || Math.hypot(v.x - pl.x, v.z - pl.z) > 9; put(bub(v, 'tag', 'tag'), far ? '' : v.name, v.x, 1.8, v.z); put(bub(v, 'b', 'len'), far ? '' : v.emoT > 0 ? v.emo : '♪', v.x, 1.8, v.z); }
   for (const p of pets.values()) put(bub(p, 'b', 'say'), off || p.in !== here() ? '' : p.emoT > 0 ? p.emo : p.sleep ? 'z z' : p.pet && g.ready(p.pet) && Math.hypot(p.x - pl.x, p.z - pl.z) < 9 ? '♥\uFE0E' : '', p.x, 0.85, p.z);
   put(bub(pl, 'b', 'say'), !off && pl.emoT > 0 ? pl.emo : '', pl.x, 1.95, pl.z);
   for (const c of crew.values()) { const near = !off && c.in === here(), talk = near && c.emoT > 0; put(bub(c, 'b', 'say'), talk ? c.emo : '', c.x, 1.95, c.z); put(bub(c, 'tag', 'tag'), near && !talk ? c.name : '', c.x, 1.95, c.z); }
@@ -436,7 +437,7 @@ async function popBottle() {
 let ganh = false; const callers = []; // ganh: đang coi hàng của Bramble chứ không phải của Miss Velvet
  let callDay = '';
 function callIn() { // mỗi ngày xem lại một lần; người mới tới đứng đợi gần bến tàu
-  const id = visitor(now(), g.d.seed), who = id === 'veo' && g.d.tr.c <= STORY.length ? '' : id, k = g.d.day + who + +g.can('ben'); if (k === callDay || guest || wild || show) return; callDay = k; callers.length = 0; const V = g.can('ben') && GHE[who]; if (!V) return;
+  const id = visitor(now(), g.d.seed), who = id === 'veo' && g.d.tr.c <= STORY.length ? '' : id, k = g.d.day + who + +g.can('ben'); if (k === callDay || guest || wild || show) return; callDay = k; callers.forEach(unbub); callers.length = 0; const V = g.can('ben') && GHE[who]; if (!V) return;
   const d = g.isle.dock; let at = null; for (let i = 0; i < 400 && !at; i++) { const a = i * 0.7, r = 1.6 + i * 0.03, x = Math.round(d.x - 2 + r * Math.cos(a)), z = Math.round(d.y0 - 1.5 + r * Math.sin(a)); if (g.open(x, z) && !g.water(x, z) && g.open(x, z + 1) && Math.abs(x - d.x) > 1) at = [x, z]; }
   if (at) { const v = V.id === 'veo' ? VEO : { speed: 0, step: 0, hop: 0, talk: false, emo: '', emoT: 0 }; Object.assign(v, V, { x: at[0], z: at[1], yaw: 0, at }); callers.push(v); view.hire(V.id); if (V.id === 'veo' && mode === 'play') toast(V.tin); }
 }
@@ -959,7 +960,7 @@ for (const k of ['gesturestart', 'dblclick']) document.addEventListener(k, (e) =
 
 // ----- vòng lặp
 let last = 0, label = '', hot = false;
-let stats = null; const pace = new Pace(), steps = [], jolts = [], MAY = 'daoGioNom.may', BAN = 36, HINH = ['Tự động', 'Nét nhất', 'Nhẹ máy']; let began = 0, may = {}; // may: mức hình hợp với chính máy này, lần sau vào khỏi phải dò lại
+let stats = null; const pace = new Pace(), steps = [], jolts = [], MAY = 'daoGioNom.may', BAN = 37, HINH = ['Tự động', 'Nét nhất', 'Nhẹ máy']; let began = 0, may = {}; // may: mức hình hợp với chính máy này, lần sau vào khỏi phải dò lại
 try { may = JSON.parse(store.getItem(MAY)) ?? {}; } catch { /* chưa có thì dò từ đầu */ } may = { m: [1, 2].includes(may.m) ? may.m : 0, f: may.f === 1 ? 1 : 0, v: BAN, ...(may.v === BAN ? { r: [1, 2, 3, 4, 5, 6].includes(may.r) ? may.r : 0, s: may.s > 4 && may.s < 40 ? may.s : 0 } : { r: 0, s: 0 }) }; // f: 1 là chỉ vẽ 60 khung; v: bản này nhẹ hơn nên mức đã nhớ từ bản cũ thì bỏ, dò lại
 function keepPace() { may.r = pace.rung; may.s = Math.round(pace.step * 10) / 10; try { store.setItem(MAY, JSON.stringify(may)); } catch { /* bị chặn lưu thì thôi */ } }
 function setHinh() { Object.assign(pace, { cap: may.f === 1, fixed: may.m - 1 < 0 ? -1 : (may.m - 1) * 2, step: may.s, div: 1, level: 0, rung: 0, late: 0, trial: 0, back: 0, calm: 0 }); pace.w.length = 0; if (pace.fixed >= 0) pace.level = pace.fixed; else if (may.r > (pace.fast ? 3 : 1)) pace.go(Math.min(may.r - 1, pace.rungs.length - 1)); view.ease(pace.level); }
