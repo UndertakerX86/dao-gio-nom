@@ -2,7 +2,7 @@
 import { ITEMS, of } from './data.js';
 import { isTree } from './yard.js';
 
-const stat = (k) => (g) => g.d.stat[k], count = (k) => (g) => g.d.tr.n[k] ?? 0, lit = new Set(['longden', 'dentrang', 'densao', 'dendom', 'dendg', 'bepcui', 'denongsao', 'bingo', 'caythong', 'dencay', 'dentre', 'denda', 'denso', 'chieusao', 'losuoi', 'lonung']);
+const stat = (k) => (g) => g.d.stat[k], count = (k) => (g) => g.d.tr.n[k] ?? 0, lit = new Set(['longden', 'dentrang', 'densao', 'dendom', 'dendg', 'bepcui', 'denongsao', 'bingo', 'caythong', 'dencay', 'dayden', 'dentre', 'denda', 'denso', 'chieusao', 'losuoi', 'lonung']);
 const sanOf = (g) => g.d.san.filter((f) => !ITEMS[f.id].lot), paved = (g) => Object.values(g.d.dat).filter((c) => c < 5).length, blooms = (g) => g.d.plants.filter((p) => !isTree(p)).length;
 const held = (g, k) => (ITEMS[k] ? g.has(k) : Object.keys(g.d.bag).reduce((s, id) => s + (ITEMS[id].kind === k ? g.has(id) : 0), 0)); // k: một món, hoặc cả loại như 'fruit'
 const bring = (need) => (g) => (g.d.tr.n['gop' + g.d.tr.c] ? 99 : Object.entries(need).reduce((s, [k, n]) => s + Math.min(n, held(g, k)), 0));

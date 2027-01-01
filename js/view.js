@@ -9,7 +9,7 @@ import { FISH, BUGS, SEA } from './convat.js';
 import { RELICS2, TRANH3, CRAFT2, MATS2, CHAI } from './suutam.js';
 import { ITEMS } from './data.js';
 const GOODS = { ...MATS2, ...RELICS2, ...TRANH3, ...CRAFT2, ...FLOWERS, ...NATURE, ...RELICS, ...MATS, ...FURN, ...CRAFT, ...GOODS2 }; for (const q of [FISH, BUGS, SEA]) Object.defineProperties(GOODS, Object.getOwnPropertyDescriptors(q));
-const LAMP = { longden: [1.18, 1.4, .39], dentrang: [.69, 1.4, .39], densao: [.95, 1.4, .39], dentre: [.35, 1.3, .2], denda: [.78, 1.5, .3], denso: [.56, 1.4, .25], chieusao: [.46, 2.2, .1], losuoi: [.5, 1.9, .5], lonung: [.35, 1.1, .45], dendom: [.6, 1.2, .2], dencay: [1.45, 1.6, .3], dendg: [2.2, 2.2, .3], bepcui: [.4, 1.7, .3], denongsao: [1.35, 1.5, .2], bingo: [.3, 1.1, .4], caythong: [1.0, 1.9, .4] }; // món phát sáng: [cao, rộng, nhích ra trước]
+const LAMP = { dayden: [1.66, 2.2, .1], longden: [1.18, 1.4, .39], dentrang: [.69, 1.4, .39], densao: [.95, 1.4, .39], dentre: [.35, 1.3, .2], denda: [.78, 1.5, .3], denso: [.56, 1.4, .25], chieusao: [.46, 2.2, .1], losuoi: [.5, 1.9, .5], lonung: [.35, 1.1, .45], dendom: [.6, 1.2, .2], dencay: [1.45, 1.6, .3], dendg: [2.2, 2.2, .3], bepcui: [.4, 1.7, .3], denongsao: [1.35, 1.5, .2], bingo: [.3, 1.1, .4], caythong: [1.0, 1.9, .4] }; // món phát sáng: [cao, rộng, nhích ra trước]
 import { ICONS } from './icons.js'; // tấm ảnh nhỏ của mọi món nằm sẵn ở icons/do.webp, xếp theo đúng thứ tự này; thêm món thì nướng lại bằng View.bake()
 const ROWS = Math.ceil(ICONS.length / 8);
 import { N, rng } from './island.js';
@@ -494,6 +494,7 @@ export class View {
       const l = LAMP[f.id]; if (l && (night > .01 || f.id === 'bepcui')) { const k = f.id === 'bepcui' ? 1 + .09 * Math.sin(t * 9 + x) : 1; this.glow.put(x, h + l[0], z + l[2], l[1] * .8 * k); if (night > .01) this.glow.put(x, h + .12, z + .2, l[1] * 1.2 * k); }
       if (f.id === 'daiphun') for (let i = 0; i < 6; i++) { const q = (t * .9 + i / 6) % 1, a = i * 1.047 + .5; this.puff.put(x + Math.cos(a) * q * .5, h + 1.25 + .5 * q - 1.35 * q * q, z + Math.sin(a) * q * .5, .05); } }
     const F = FEST[this.fest]; if (F?.deco) for (const b of this.g.isle.houses.slice(0, 2)) for (const s of [-1.45, 1.45]) { const x = b.door[0] + .5 + s * 1.2, z = b.door[1] + .15, l = LAMP[F.deco]; if (!this.near(x, z, 1, 2)) continue; (this.yard[F.deco] ??= this.batch([GOODS[F.deco]], 200)).put(x, 0, z, 1); this.ao.put(x, .016, z, .7, 0, 1, 0, .6); if (l && night > .01) this.glow.put(x, l[0], z + l[2], l[1] * .8); }
+    if (this.g.tiem) { const b = this.g.isle.houses.find((h) => h.id === 'shop'), x = b.door[0] + .5; for (const [id, dx, dz] of [['chaumai', -2.35, .35], ['chaumai', 2.35, .35], ...(this.g.tiem > 1 ? [['congvom', 0, 1.6], ['bongbay', -2.5, -.5], ['bongbay', 2.5, -.5]] : [])]) { const q = x + dx, z = b.door[1] + dz; if (!this.near(q, z, 1, 2) || (id === 'congvom' && !this.g.open(b.door[0], b.door[1] + 1))) continue; (this.yard[id] ??= this.batch([GOODS[id]], 200)).put(q, 0, z, 1); this.ao.put(q, .016, z, .6, 0, 1, 0, .5); } } // tiệm lên bậc thì trước cửa xôm hơn
     for (const h of this.party ?? []) for (const s of [-1, 1.9]) if (this.near(h[0] + s, h[1], 1, 2)) (this.yard.bongbay ??= this.batch([GOODS.bongbay], 200)).put(h[0] + s, this.g.high(h[0] + s, h[1]), h[1], 1);
     for (const e of this.build) if (e.b.lot && night > .01 && this.near(e.x, e.z, 2, 2)) this.glow.put(e.b.door[0] + .04, .72, e.b.door[1] - .4, 1.1);
     if (F?.fire && night > .5 && !this.still && t > (this.nextFire ?? 0)) { this.nextFire = t + .9 + Math.random() * 1.6; const o = V3.set(Math.random() * 1.6 - .8, .5 + Math.random() * .3, .5).unproject(this.cam).sub(this.cam.position).normalize().multiplyScalar(9).add(this.cam.position), { x, y, z } = o, c = Math.floor(Math.random() * 5); for (let i = 0; i < 34; i++) { const a = i * 2.4, k = 1 - 2 * (i + .5) / 34, q = Math.sqrt(1 - k * k), v = (i % 3 ? 1.05 : .6) + Math.random() * .12; this.bits.push({ x, y, z, vx: Math.cos(a) * q * v, vy: k * v + .25, vz: Math.sin(a) * q * v, life: 1.3, max: 1.3, size: .075, c: i % 3 ? c : 1, g: .7 }); } this.onFire?.(); }
@@ -839,7 +840,7 @@ export class View {
     for(const {b,m,w,x,z} of this.build){
       m.visible=w.visible=near(x,z,b.w/2+1.4,3.7);
       if(!m.visible)continue;
-      m.position.y=w.position.y=sink(z); if(b.id==='home')m.scale.y=w.scale.y=1+.045*g.d.nha; // nhà lên bậc thì cao thêm
+      m.position.y=w.position.y=sink(z); if(b.id==='home')m.scale.y=w.scale.y=1+.045*g.d.nha; else if(b.id==='shop')m.scale.y=w.scale.y=1+.06*g.tiem; // nhà, tiệm lên bậc thì cao thêm
       ao(x,z,b.w*.81,b.h*.85);
     }
     for (const p of s.crew ?? []) if (!p.in && near(p.x, p.z)) this.lean(p.x, p.z, 1, p.y);
