@@ -91,6 +91,14 @@ for (const a of [...Array(30)].map(() => Math.random() * N | 0)) assert.equal(fi
   const saver = play(60, () => 9, 120, (s) => (s > 5 ? 33.3 : 0)); assert.equal(saver.p.level, 0, 'tiết kiệm pin thì trả lại độ nét: ' + JSON.stringify(saver.log)); assert(saver.log.length <= 2);
   assert.deepEqual(play(60, () => 9, 60, () => 33.3).log, []);
 }
+{ // tạo tài khoản mà câu trả lời rớt giữa đường: gọi lại, và nhận ra tài khoản mình vừa tạo
+  const { Cloud } = await import('./js/cloud.js'), box = new Map(), store = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v), removeItem: (k) => box.delete(k) }, acc = {}; let drop = 0;
+  const go = async (u, { body }) => { const q = JSON.parse(body), a = acc[q.p_slug], r = q.p_moi ? (a ? { loi: 'trung' } : (acc[q.p_slug] = { mk: q.p_mk }, {})) : a?.mk === q.p_mk ? {} : { loi: 'sai' }; if (drop-- > 0) throw new TypeError('Load failed'); return { ok: true, json: async () => (r.loi ? r : { uid: q.p_slug, ten: q.p_ten, ma: 'm' }) }; };
+  const c = new Cloud({ url: 'x', key: 'k' }, store, 'dao', go); c.on = true;
+  drop = 1; await c.enter('Gia Linh', 'matkhau1', true); assert.equal(c.me.name, 'Gia Linh'); store.removeItem('daoGioNom.tk');
+  drop = 2; await assert.rejects(c.enter('Bé Mận', 'matkhau1', true), /Chưa nối được/); await c.enter('Bé Mận', 'matkhau1', true); assert.equal(c.me.uid, 'beman'); store.removeItem('daoGioNom.tk');
+  await assert.rejects(c.enter('Gia Linh', 'matkhau2', true), /người dùng rồi/); assert.equal(c.me, null);
+}
 { // bắt bọ, đào, gõ đá, chế đồ, bảo tàng
   let raw = null, t = new Date(2026, 5, 10, 10).getTime(); const store = { getItem: () => raw, setItem: (_, v) => { raw = v; } }, q = new Game(store, () => t), again = () => new Game(store, () => t);
   for (let h = 0; h < 24; h++) { t = new Date(2026, 5, 10, h).getTime(); let any = 0; for (const at of ['flower', 'tree', 'pond', 'grass', 'sand']) { const id = q.bug(at); if (id) { any++; assert(ITEMS[id].at === at); } } assert(any >= 2, `${h} giờ quá ít bọ`); }

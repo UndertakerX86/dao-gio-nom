@@ -21,7 +21,10 @@ export class Cloud {
   }
   async enter(name, password, fresh) {
     name = name.trim().replace(/\s+/g, ' ').normalize('NFC'); const bad = badName(name) || (password.length < 6 ? 'Mật khẩu cần ít nhất 6 ký tự.' : ''); if (bad) throw oops(bad);
-    const s = await this.rpc('dgn_vao', { p_ten: name.slice(0, 16), p_slug: slug(name), p_mk: password, p_moi: !!fresh }); if (s.loi) throw oops(WHY[s.loi] ?? OFF);
+    const ask = (p_moi) => this.rpc('dgn_vao', { p_ten: name.slice(0, 16), p_slug: slug(name), p_mk: password, p_moi });
+    let s = await ask(!!fresh).catch((e) => { if (!e.net) throw e; return ask(!!fresh); }); // câu trả lời rớt giữa đường thì gọi lại một lần
+    if (s.loi === 'trung') { const t = await ask(false); if (!t.loi) s = t; } // lần trước đã tạo xong mà máy không nghe được: đúng mật khẩu thì là của mình
+    if (s.loi) throw oops(WHY[s.loi] ?? OFF);
     const old = this.me; this.me = { ...(old?.uid === s.uid ? old : { ban: '', h: 0, next: null }), uid: s.uid, name: s.ten, rt: s.ma }; // cùng một người đăng nhập lại thì giữ dấu bản lưu cũ
   }
   async mineRpc(name, body, keepalive) { // gọi bằng mã của máy đang đăng nhập
