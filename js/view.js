@@ -269,7 +269,7 @@ export class View {
     sh.camera.layers.enable(1);sh.mapSize.set(1280,1024); sh.radius=5; sh.normalBias=.025; sh.bias=-.0004;
     Object.assign(sh.camera,{left:-12.5,right:12.5,top:10,bottom:-10,near:.5,far:44});sh.camera.updateProjectionMatrix();
     this.outdoor(); this.indoor(); this.people();
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     this.sheet = { i: 0 }; this.resize();
   }
   stage() { const s = new Scene(), hemi = new HemisphereLight('#FFFFFF', '#A9BAA0', 1.8), sun = new DirectionalLight('#FFF6DC', 2.3); sun.position.set(-4, 7.5, 7.5); s.add(hemi, sun); return Object.assign(s, { hemi, sun }); }
@@ -527,7 +527,8 @@ export class View {
     for (const [o, v, n] of back) { o.visible = v; if (n !== undefined) o.count = n; } U.uRoom.value = room; this.setPlace(this.place);
   }
   resize() {
-    const w = innerWidth, h = innerHeight; this.w = w; this.h = h; this.cam.aspect = U.uAspect.value = w / h;
+    const c = this.r.domElement, w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight; this.w = w; // đo khung thật: lúc xoay máy, iPhone báo innerHeight cũ làm hình bị kéo bè
+    this.h = h; this.cam.aspect = U.uAspect.value = w / h;
     this.r.setPixelRatio(Math.min(this.dpr, Math.sqrt(2.6e6 / (w * h)))); this.r.setSize(w, h, false);
   }
   burst(x, y, z, n, { up = 2, size = 0.10, life = 0.5, spread = 1 } = {}) { for (let i = 0; i < n; i++) { const a = Math.PI * 2 * (i + Math.random()) / n, s = (0.5 + Math.random()) * spread; this.bits.push({ x, y, z, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: up * (0.6 + Math.random() * 0.6), life, max: life, size: size * (0.7 + Math.random() * 0.7) }); } }

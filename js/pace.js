@@ -13,7 +13,7 @@ export class Pace {
       else { this.trial = 0; this.rest = this.wait; this.wait *= 2; if (beat > this.step * 1.4) this.step = beat; return this.go(this.from); } // hạ hai nấc không đỡ là do máy tự ép nhịp (tiết kiệm pin): trả lại độ nét
     }
     if (this.rest) { this.rest--; if (beat > this.step * 1.4) this.step = beat; return false; }
-    this.late = mean > this.step * 1.12 ? this.late + 1 : 0; if (this.late < 3 || this.level >= (mean > 21 ? 4 : 2)) return false;
+    this.late = mean > this.step * 1.12 ? this.late + 1 : 0; if (this.late < 3 || this.level >= (mean > 21 ? 4 : 3)) return false;
     this.late = 0; this.trial = mean; this.from = this.level; return this.go(this.level + 1);
   }
   go(level) { this.level = level; return this.skip = true; }

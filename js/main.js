@@ -638,16 +638,16 @@ $('start').onclick = start; $('turnMe').onclick = wide; $('toFriend').onclick = 
 const leave = () => { if (place === 'out' && mode === 'play') g.d.pos = [+pl.x.toFixed(2), +pl.z.toFixed(2)]; else if (place === 'in') g.d.pos = [home.door[0], home.door[1] + 0.2]; g.save(); hush(); };
 addEventListener('pagehide', () => { leave(); net?.close(); upload(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { leave(); upload(true); } else { if (mode === 'play') unlock(); wake(); } });
 addEventListener('storage', (e) => { if (e.key === KEY && document.hidden && !net) location.reload(); }); // chơi ở thẻ khác thì thẻ này đọc lại
-addEventListener('resize', () => view.resize()); canvas.addEventListener('contextmenu', (e) => e.preventDefault()); canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
+let fit = false; new ResizeObserver(() => { fit = true; }).observe(canvas); canvas.addEventListener('contextmenu', (e) => e.preventDefault()); canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
 for (const k of ['gesturestart', 'dblclick']) document.addEventListener(k, (e) => e.preventDefault(), { passive: false }); // iPhone: chụm hai ngón hay chạm hai lần đều không phóng to trang
 
 // ----- vòng lặp
 let last = 0, label = '', hot = false;
 const pace = new Pace();
 const DPR = view.dpr; // độ nét của máy này
-function tune(ms) { if (!pace.add(ms)) return; view.dpr = Math.min(DPR, [2, 1.6, 1.3, 1, 1][pace.level]); view.out.sun.castShadow = pace.level < 4; view.resize(); } // nấc cuối bỏ bóng đổ, vẫn còn vệt tối dưới chân
+function tune(ms) { if (!pace.add(ms)) return; view.dpr = Math.min(DPR, [2.5, 2, 1.6, 1.25, 1][pace.level]); view.out.sun.castShadow = pace.level < 4; view.resize(); } // nấc cuối bỏ bóng đổ, vẫn còn vệt tối dưới chân
 function frame(t) {
-  requestAnimationFrame(frame); const ms = t - last; last = t; if (ms <= 0) return; if (mode === 'play' && !document.hidden) tune(ms); const dt = Math.min(0.05, pace.even(ms) / 1000); if (upright.matches) return;
+  requestAnimationFrame(frame); if (fit) { fit = false; view.resize(); } const ms = t - last; last = t; if (ms <= 0) return; if (mode === 'play' && !document.hidden) tune(ms); const dt = Math.min(0.05, pace.even(ms) / 1000); if (upright.matches) return;
   walk(dt); if (place === 'out' || net) roam(dt); for (const c of crew.values()) follow(c, dt); petStep(dt); fishing(dt); bugStep(dt); kiteStep(dt); if ((tick += dt) > 0.12) { tick = 0; clock(); target = findTarget(); waves(place === 'in' ? 0.1 : clamp(1.15 - g.isle.land(pl.x, pl.z) / 11, 0.15, 1)); if (mode === 'play') music(hourNow()); }
   const f = fish, text = f ? (f.state === 'show' ? 'Cất đi' : 'Kéo!') : target?.label ?? ''; if (text !== label) { label = text; $('act').textContent = text; $('act').hidden = !text; } if (hot !== (hot = f?.state === 'bite')) $('act').classList.toggle('hot', hot);
   view.makeIcons(mode === 'title' ? 4 : 1); if (mode === 'title') view.warm();

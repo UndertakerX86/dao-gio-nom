@@ -240,12 +240,12 @@ function blossom(x,y,z,r,c='vang'){
   return [loop(5,(i,a)=>bead(c,r*.84,r*1.32,r*.52,x+r*.64*Math.sin(a),y+r*.64*Math.cos(a),z,[0,0,-a])),bead('cam',r*.61,r*.61,r*.6,x,y,z+.014)];
 }
 function hat(){
-  const tilt=-.48, stack=(c,r,t,h,u)=>K(c,r,t,h,0,1.062+Math.cos(tilt)*u,-.046+Math.sin(tilt)*u,[tilt,0,0],32);
+  const tilt=-.22, stack=(c,r,t,h,u)=>K(c,r,t,h,0,1.062+Math.cos(tilt)*u,-.046+Math.sin(tilt)*u,[tilt,0,0],32);
   return [stack('non',.506,.016,.36,.18),stack('#BD7234',.514,.511,.023,0),
     loop(4,i=>stack('#DCA658',.45-i*.106,.441-i*.106,.007,.046+i*.077)),
     loop(18,(i,a)=>{
       const b=plank('#FFE2A1',.009,.009,.578,.26*Math.sin(a),.188,.26*Math.cos(a),[.633,a,0]);
-      return tip(b,0,.48,1.062,-.046);
+      return tip(b,0,-tilt,1.062,-.046);
     }),stack('khan',.052,.021,.026,.354)];
 }
 function tip(b,pivot,angle,dy=0,dz=0){
