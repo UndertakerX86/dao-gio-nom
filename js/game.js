@@ -1,6 +1,7 @@
 // Luật chơi và tiến trình. Không đụng tới hình ảnh nên chạy thử được bằng node.
 import { ITEMS, FOLK, GOALS, GOAL_PRIZE, SLOTS, PETS, TASKS, XP, SHOW, of } from './data.js';
-import { Yard, size, isTree } from './yard.js';
+import { Yard, size, isTree, PLOTS, MOVERS } from './yard.js';
+import { FEST, RACE, festOf, isDay } from './fest.js';
 import { weather, starry, inMonths } from './season.js';
 import { makeIsland, NATIVE, N, key, rng, hash, HOUSES } from './island.js';
 
@@ -24,7 +25,7 @@ export function neat(o, has = () => true) { // ngoại hình đọc từ bản l
   for (const k in SLOTS) if (o[k] === null ? k === 'mu' || k === 'phu' : isWear(o[k]) && ITEMS[o[k]].slot === k && has(o[k])) look[k] = o[k]; return look;
 }
 const isWear = (id) => typeof id === 'string' && Object.hasOwn(ITEMS, id) && ITEMS[id].kind === 'wear', dressed = (o) => { const m = {}; o = obj(o); for (const k of ['mu', 'ao', 'phu']) if (isWear(o[k]) && ITEMS[o[k]].slot === k) m[k] = o[k]; return m; };
-const KEEP = ['coins', 'bag', 'book', 'stat', 'folk', 'closet', 'look', 'prize', 'sound', 'music', 'name', 'xp', 'lv', 'task', 'pets', 'buddy', 'mus', 'uoc', 'vol'];
+const KEEP = ['coins', 'bag', 'book', 'stat', 'folk', 'closet', 'look', 'prize', 'sound', 'music', 'name', 'xp', 'lv', 'task', 'pets', 'buddy', 'mus', 'uoc', 'vol', 'sn', 'cup'];
 const str = (v) => (typeof v === 'string' ? v.slice(0, 60) : '');
 const shows = (id) => typeof id === 'string' && Object.hasOwn(ITEMS, id) && ITEMS[id].kind in SHOW;
 export const isPlant = (id) => ['fruit', 'flower'].includes(ITEMS[id]?.kind);
@@ -50,13 +51,15 @@ export class Game extends Yard {
     d.mus = Array.isArray(o.mus) ? [...new Set(o.mus.filter(shows))] : []; d.dug = Array.isArray(o.dug) ? o.dug.slice(0, 9).map((n) => int(n)) : []; d.hit = this.isle.rocks.map((_, i) => int(o.hit?.[i], 99));
     for (const id of Object.keys(ITEMS).filter(shows)) if (Array.isArray(o.book?.[id])) d.book[id] = [int(o.book[id][0]), int(o.book[id][1])];
     for (const g of GOALS) d.stat[g.key] = int(o.stat?.[g.key]);
-    for (const f of FOLK) { const s = obj(o.folk?.[f.id]); d.folk[f.id] = { heart: int(s.heart, 99), done: str(s.done), gift: s.gift === true, pt: int(s.pt, 9999), lv: int(s.lv, RULE.levels.length - 1), chat: str(s.chat), gave: str(s.gave), saw: str(s.saw), fit: str(s.fit), mac: dressed(s.mac) }; }
+    for (const f of FOLK) { const s = obj(o.folk?.[f.id]); d.folk[f.id] = { heart: int(s.heart, 99), done: str(s.done), gift: s.gift === true, pt: int(s.pt, 9999), lv: int(s.lv, RULE.levels.length - 1), chat: str(s.chat), gave: str(s.gave), saw: str(s.saw), fit: str(s.fit), le: str(s.le), mac: dressed(s.mac) }; }
     d.closet = [...new Set([...of('wear').filter((id) => ITEMS[id].own), ...(Array.isArray(o.closet) ? o.closet.filter(isWear) : [])])];
     d.look = neat(o.look, (id) => d.closet.includes(id));
     d.xp = int(o.xp); d.lv = int(o.lv, RULE.top) || 1; const T = obj(o.task); d.task = { day: str(T.day), done: int(T.done), last: str(T.last), run: int(T.run, 9999), list: [] };
     for (const q of rows(T.list, 3)) if (typeof q.k === 'string' && Object.hasOwn(TASKS, q.k) && int(q.n) && !d.task.list.some((e) => e.k === q.k)) { const n = Math.min(int(q.n), TASKS[q.k].n[1]); d.task.list.push({ k: q.k, n, c: int(q.c, n) }); }
     d.pets = []; for (const p of rows(o.pets, 20)) if (typeof p.id === 'string' && Object.hasOwn(PETS, p.id) && !this.pet(p.id)) d.pets.push({ id: p.id, name: nick(p.name) || PETS[p.id].call, pt: int(p.pt, 9999), fed: str(p.fed), hug: str(p.hug), at: when(p.at) });
     d.uoc = [str(o.uoc?.[0]), int(o.uoc?.[1], 99)]; d.vol = int(o.vol, 3) || 2;
+    d.san = []; this.settle(obj(o.dan)); d.di = MOVERS.includes(o.di) ? o.di : ''; d.ra = MOVERS.includes(o.ra) ? o.ra : ''; d.moi = MOVERS.includes(o.moi) ? o.moi : ''; d.doi = str(o.doi); this.news = []; this.guest = o.khach === true;
+    d.sn = Array.isArray(o.sn) && o.sn.length === 2 && int(o.sn[0], 12) && int(o.sn[1], 31) ? [int(o.sn[0], 12), int(o.sn[1], 31)] : null; d.cup = { fish: int(o.cup?.fish, 9999), bug: int(o.cup?.bug, 9999) };
     d.buddy = this.pet(o.buddy) ? o.buddy : '';
     this.taken = new Map(); this.marks = null; this.landscape(o.dat, null);
     const src = fresh || !Array.isArray(o.plants) ? [...trees.map(([x, y]) => ({ id: native, x, y, t: 0, s: 0 })), ...flowers.map(([x, y], i) => ({ id: of('flower')[i % 3], x, y, t: 0, s: 0 }))] : rows(o.plants, 400);
@@ -71,9 +74,9 @@ export class Game extends Yard {
   save() { try { this.store.setItem(KEY, JSON.stringify(this.d)); this.ok = true; } catch { this.ok = false; } return this.ok; }
 
   // ----- chơi chung: khách mang túi đồ của mình sang, còn đảo, cây, nhà là của chủ
-  get world() { const { seed, plants, got, day, room, nha, dat, san, folk } = this.d; return { seed, plants, got, day, room, nha, dat, san, macs: Object.fromEntries(FOLK.map((v) => [v.id, folk[v.id].mac])) }; }
+  get world() { const { seed, plants, got, day, room, nha, dat, san, dan, folk } = this.d; return { seed, plants, got, day, room, nha, dat, san, dan, macs: Object.fromEntries(FOLK.map((v) => [v.id, folk[v.id].mac])) }; }
   visit(w) {
-    const { seed, plants, got, day, room, nha, dat, san } = obj(w), away = new Game({ getItem: () => JSON.stringify({ ...this.d, seed: int(seed, 2 ** 31) || 1, plants, got, day, room, nha, dat, san, pos: null }), setItem() {} }, this.now);
+    const { seed, plants, got, day, room, nha, dat, san, dan } = obj(w), away = new Game({ getItem: () => JSON.stringify({ ...this.d, seed: int(seed, 2 ** 31) || 1, plants, got, day, room, nha, dat, san, dan, di: '', ra: '', moi: '', khach: true, pos: null }), setItem() {} }, this.now);
     away.dressUp(obj(w).macs); away.save = () => { for (const k of KEEP) this.d[k] = away.d[k]; return (away.ok = this.save()); }; return away;
   }
   dressUp(macs) { this.macs = Object.fromEntries(FOLK.map((v) => [v.id, dressed(obj(macs)[v.id])])); }
@@ -91,7 +94,7 @@ export class Game extends Yard {
   rollDay() { // vỏ sò, hàng ở tiệm và lời nhờ đổi theo ngày thật
     const day = today(new Date(this.now())), d = this.d;
     if (day === d.day && this.shells) return false;
-    if (day !== d.day) { d.day = day; d.got = []; d.dug = []; d.hit = this.isle.rocks.map(() => 0); }
+    if (day !== d.day) { const first = !d.day; d.day = day; d.got = []; d.dug = []; d.hit = this.isle.rocks.map(() => 0); if (!first && !this.guest) this.moving(); }
     const r = rng(hash(day + d.seed)), spots = [], kinds = of('shell');
     for (let i = 0; i < 600 && spots.length < 7; i++) {
       const x = Math.floor(r() * N), y = Math.floor(r() * N);
@@ -102,7 +105,7 @@ export class Game extends Yard {
     for (let i = 0; i < 900 && marks.length < 5; i++) { const x = Math.floor(e() * N), y = Math.floor(e() * N); if (this.isGrass(x, y) && !this.code(x, y) && this.isle.path(x, y) < -0.6 && !this.taken.has(key(x, y)) && !this.d.san.some((f) => this.covers(f, x, y)) && !HOUSES.some((h) => Math.abs(h.door[0] - x) < 4 && y > h.door[1] - 8 && y < h.door[1] + 2) && !marks.some((s) => Math.hypot(s.x - x, s.y - y) < 4)) marks.push({ n: marks.length + 1, x, y, gold: !marks.length }); }
     this.marks = marks.filter((s) => !d.dug.includes(s.n)); this.lucky = Math.floor(e() * this.isle.rocks.length);
     const pickN = (f, n) => { const a = []; while (a.length < n) a.push(...f.splice(Math.floor(r() * f.length), 1)); return a.sort((x, y) => ITEMS[x].buy - ITEMS[y].buy); }, wares = of('furn').filter((id) => ITEMS[id].buy);
-    this.stock = pickN(wares.filter((id) => !ITEMS[id].out), 8); this.stockOut = ['hangrao', 'tuongda', 'hangcay', ...pickN(wares.filter((id) => ITEMS[id].out && ITEMS[id].buy > 90), 5)]; // ba loại rào lúc nào cũng có
+    this.stock = pickN(wares.filter((id) => !ITEMS[id].out), 8); this.stockOut = ['hangrao', 'tuongda', 'hangcay', 'lodat', ...pickN(wares.filter((id) => ITEMS[id].out && ITEMS[id].buy > 90 && !ITEMS[id].lot), 5)]; // rào và biển mời lúc nào cũng có
     this.asks = {}; const month = new Date(this.now()).getMonth() + 1, easy = (id) => ITEMS[id].w >= 14 && !ITEMS[id].rain && inMonths(ITEMS[id].m, month);
     for (const v of FOLK) if (v.wants) { // chỉ xin thứ người chơi kiếm được trong hôm đó
       const pool = v.wants.flatMap(of).filter((id) => (ITEMS[id].kind === 'fish' ? easy(id) : ITEMS[id].kind === 'fruit' ? id === this.isle.native : ITEMS[id].kind === 'shell' ? spots.some((s) => s.id === id) : true));
@@ -118,8 +121,8 @@ export class Game extends Yard {
   get rank() { let lv = 1, xp = this.d.xp; while (lv < RULE.top && xp >= need(lv)) xp -= need(lv++); return { lv, xp, need: need(lv) }; }
   ev(k, n = 1) { const q = this.d.task.list.find((e) => e.k === k); if (q) q.c = Math.min(q.n, Math.max(0, q.c + n)); if (n > 0) this.d.xp += (XP[k] ?? 0) * n; }
   room4(k) { // hôm nay còn làm được tối đa bao nhiêu lần, để không giao việc bất khả thi
-    const { d } = this, f = (fn) => FOLK.filter((v) => fn(d.folk[v.id])).length;
-    return { shake: () => d.plants.filter((p) => isTree(p) && this.stage(p) === 3).length, shell: () => this.shells.length, plant: () => RULE.maxPlants - d.plants.length, chat: () => f((s) => s.chat !== d.day), gift: () => f((s) => s.gave !== d.day), help: () => FOLK.filter((v) => this.ask(v.id)).length, care: () => d.pets.filter((p) => this.hungry(p)).length, dig: () => this.marks.length, rock: () => this.isle.rocks.reduce((s, _, i) => s + this.left(i), 0), craft: () => of('furn').filter((id) => this.canMake(id)).length }[k]?.() ?? 99;
+    const { d } = this, L = this.folks, f = (fn) => L.filter((v) => fn(d.folk[v.id])).length;
+    return { shake: () => d.plants.filter((p) => isTree(p) && this.stage(p) === 3).length, shell: () => this.shells.length, plant: () => RULE.maxPlants - d.plants.length, chat: () => f((s) => s.chat !== d.day), gift: () => f((s) => s.gave !== d.day), help: () => L.filter((v) => this.ask(v.id)).length, care: () => d.pets.filter((p) => this.hungry(p)).length, dig: () => this.marks.length, rock: () => this.isle.rocks.reduce((s, _, i) => s + this.left(i), 0), craft: () => of('furn').filter((id) => this.canMake(id)).length }[k]?.() ?? 99;
   }
   refill(not = '') { const L = this.d.task.list; while (L.length < 3) { const ks = Object.keys(TASKS).filter((k) => k !== not && !L.some((e) => e.k === k) && this.room4(k) >= TASKS[k].n[0]), k = ks[Math.floor(Math.random() * ks.length)], [a, b] = TASKS[k].n; L.push({ k, n: Math.min(this.room4(k), a + Math.floor(Math.random() * (b - a + 1))), c: 0 }); } }
   get today() { return this.d.task.day === this.d.day ? this.d.task.done : 0; } // số việc đã nhận thưởng hôm nay
@@ -249,6 +252,29 @@ export class Game extends Yard {
     if (!shows(id) || this.d.mus.includes(id) || !this.take(id)) return null; this.d.mus.push(id); this.d.xp += 8; const n = this.d.mus.length, coins = 50 + (RULE.museum[n] ?? 0); this.d.coins += coins; this.did('mus'); return { n, coins, big: n in RULE.museum };
   }
 
+  // ----- hàng xóm đến và đi
+  moving() { // gọi một lần mỗi ngày mới: ai đã chào tạm biệt thì nhường nhà, lô trống thì có người dọn tới
+    const d = this.d, come = () => { const free = MOVERS.filter((id) => !this.lives(id) && id !== d.ra), id = free.includes(d.moi) ? d.moi : free[Math.floor(Math.random() * free.length)]; if (id === d.moi) d.moi = ''; if (id) this.news.push(id); return id ?? ''; };
+    if (d.ra) { const k = PLOTS.find((k) => d.dan[k] === d.ra), f = this.d.san.find((f) => f.v === d.ra); if (k) d.dan[k] = come() || d.ra; else if (f) f.v = come(); d.ra = ''; d.doi = d.day; }
+    for (const f of this.lots) if (!f.v) f.v = come();
+    d.di = ''; const left = MOVERS.filter((id) => !this.lives(id)).length, far = !d.doi || (new Date(d.day) - new Date(d.doi)) / 864e5 >= 5; if (!d.doi) d.doi = d.day; else if (left && far && Math.random() < 0.25) { const L = this.homes.map((h) => h.id).filter((id) => id && !this.news.includes(id)); d.di = L[Math.floor(Math.random() * L.length)] ?? ''; d.doi = d.day; }
+    this.rev++;
+  }
+  stay(yes) { const id = this.d.di; if (!id) return; this.d.di = ''; if (yes) this.d.folk[id].pt += 10; else this.d.ra = id; this.save(); }
+  invite(id) { if (!MOVERS.includes(id) || this.lives(id)) return false; this.d.moi = id; const room = this.lots.some((f) => !f.v); this.save(); return room; } // true: có lô trống, mai dọn tới luôn
+
+  // ----- lễ, sinh nhật, hội thi
+  get fest() { return festOf(new Date(this.now()), this.d.sn); }
+  party(vid) { return isDay(FOLK.find((f) => f.id === vid).sn, new Date(this.now())); }
+  feast(vid) { // quà lễ: mỗi người một phần cho mỗi dịp
+    const k = this.fest, F = FEST[k], s = this.d.folk[vid], y = new Date(this.now()).getFullYear(), mark = k + y; if (!F?.gifts || s.le === mark) return null; s.le = mark; const i = this.folks.findIndex((v) => v.id === vid), coins = F.coins ? F.coins[0] + Math.floor(Math.random() * 7) * 50 + s.lv * 50 : 0, id = F.coins && i % 2 ? null : F.gifts[Math.max(0, i) % F.gifts.length];
+    this.d.coins += coins; if (id) this.add(id); this.save(); return { id, coins };
+  }
+  raced(kind, pts) { // hết giờ thi: tính thưởng, kỷ lục, lần đầu đạt mốc cao nhất thì có cúp
+    let coins = 0, best = pts > this.d.cup[kind], cup = null; for (const [n, c] of RACE.marks) if (pts >= n) coins = c; const top = RACE.marks[RACE.marks.length - 1][0]; if (pts >= top && this.d.cup[kind] < top) { cup = Object.values(FEST).find((f) => f.race === kind).cup; this.add(cup); }
+    if (best) this.d.cup[kind] = pts; this.d.coins += coins; this.save(); return { coins, best, cup };
+  }
+
   // ----- dân đảo
   ask(vid) { return this.asks[vid] && this.d.folk[vid].done !== this.d.day ? this.asks[vid] : null; }
   give(vid) {
@@ -264,7 +290,8 @@ export class Game extends Yard {
   chat(vid) { const s = this.d.folk[vid], first = s.chat !== this.d.day; if (first) { s.chat = this.d.day; s.pt += RULE.chat; this.ev('chat'); } this.did('chat'); return first; }
   gift(vid, id) { // mỗi người một món một ngày; trả về độ thích 0..2
     const s = this.d.folk[vid]; if (s.gave === this.d.day || !this.take(id)) return null;
-    const like = this.taste(vid, id); s.gave = this.d.day; s.pt += RULE.gift[like]; this.ev('gift'); this.save(); return like;
+    const like = this.taste(vid, id); s.gave = this.d.day; s.pt += RULE.gift[like] * (this.party(vid) ? 3 : 1); // sinh nhật thì quà quý gấp ba
+    this.ev('gift'); this.save(); return like;
   }
   fit(vid, id) { // dân đảo mặc món mình đưa, món đang mặc thì trả về tủ. Đồ sẵn có và quần thì không nhận
     const s = this.d.folk[vid], it = ITEMS[id]; if (!isWear(id) || it.own || it.slot === 'quan' || !this.d.closet.includes(id)) return false;
@@ -294,7 +321,7 @@ export class Game extends Yard {
     return !this.d.room.some((o) => { if (o === except || (o.p ?? 0) !== (f.p ?? 0) || !!ITEMS[o.id].flat !== flat) return false; const [a, b] = size(o); return f.x < o.x + a && o.x < f.x + w && f.y < o.y + b && o.y < f.y + d; });
   }
   put(id) { // đặt vào chỗ trống đầu tiên, sát tường trong trước
-    if (ITEMS[id]?.kind !== 'furn' || this.d.room.length >= 150) return null; const q = this.rm();
+    if (ITEMS[id]?.kind !== 'furn' || ITEMS[id].lot || this.d.room.length >= 150) return null; const q = this.rm();
     for (let r = 0; r < 2; r++) for (let y = 0; y < q.d; y++) for (let x = 0; x < q.w; x++) { const f = { id, x, y, r, p: this.at }; if (this.fits(f)) { if (!this.take(id)) return null; this.d.room.push(f); this.did('place'); return f; } }
     return null;
   }

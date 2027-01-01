@@ -289,6 +289,21 @@ FOLKS.tam = [torso('#8E79C6', '#F4EFE8', .42), O('#F4EFE8', sT.w, sT.h, sT.d, 0,
   K('#6F5BA8', .218, .208, .05, 0, .16, 0, null, 32), O('kem', .25, .24, .06, 0, .30, .165, null, 1, 28, 16), blossom(.07, .345, .192, .03, 'do'),
   O('vang', .40, .075, .39, 0, .475, .01, null, 1, 32, 12), two((m) => [plank('vang', .055, .20, .02, m * .10, .37, .185, [-.25, 0, m * .12]), loop(4, (i) => plank('muc', .03, .008, .022, m * (.097 + i * .005), .43 - i * .045, .176 + i * .011, [-.25, 0, m * .12]))]),
   pearl('#F4EFE8', .17, .16, .15, 0, .20, -.22), blossom(-.27, .985, .13, .045, 'hong')];
+// ----- hàng xóm dọn tới sau
+const ear = (c, c2, x, y, s, z = -.02) => two((m) => [O(c, s, s, s * .55, m * x, y, z, null, 1, 22, 16), O(c2, s * .6, s * .6, s * .3, m * x, y, z + s * .2, null, 1, 18, 12)]), nose = (y, z, w = .07, c = 'toc') => O(c, w, w * .7, .045, 0, y, z, null, 1, 18, 12), soles = (c) => two((m) => pearl(c, .15, .11, .17, m * .1, .05, .06));
+const OT = '#A9744F', OT2 = '#F1DCC0', NH = '#F3DDBE', NH2 = '#8A6A56', CA = '#F08A45', CA2 = '#FFF3E2', GA = '#8C5D40', GA2 = '#E3BE93', CH = '#C9B79F', CH2 = '#FFD9D0';
+const sO = skull(.72, .54, .60, .72), sH = skull(.70, .54, .58, .70), sF = skull(.76, .54, .58, .72), sB = skull(.76, .60, .62, .74), sL = skull(.66, .52, .56, .70);
+FOLKS.tep = [torso('cana', OT), O(OT, sO.w, sO.h, sO.d, 0, sO.y, 0, null, 1, 48, 30), ear(OT, '#8A5A3B', .29, .93, .15), O(OT2, .36, .24, .19, 0, .63, .215, null, 1, 36, 22), nose(.70, .305, .085), smile(skull(.36, .24, .19, .63, .215), .60, .05, .02), eyes(sO, .175, .775), cheeks(sO, .265, .665, OT), two((s) => loop(2, (i) => plank('toc', .13, .007, .007, s * .245, .64 - i * .045, .255, [0, s * .5, s * (.1 - i * .2)]))),
+  O(OT2, .26, .25, .06, 0, .30, .165, null, 1, 28, 16), loop(2, (i) => plank('trang', .30, .022, .03, 0, .24 + i * .1, .183 - i * .014)), soles(OT), loop(5, (i) => pearl(OT, .17 - i * .018, .13 - i * .01, .16, 0, .14 - i * .012, -.2 - i * .085))];
+FOLKS.sim = [torso('#7A9CC6', NH), O(NH, sH.w, sH.h, sH.d, 0, sH.y, 0, null, 1, 48, 30), O(NH2, .76, .56, .56, 0, .79, -.1, [-.25, 0, 0], 1, 40, 26), loop(5, (j) => loop(11, (i) => { const a = (i / 10 - .5) * 3.3, b = -.35 + j * .42, x = .36 * Math.sin(a) * Math.cos(b * .5), y = .80 + .27 * Math.cos(a), z = -.02 - j * .075; return K(i % 2 ? '#A78468' : '#6D5243', .035, .004, .15, x, y, z, [-.5 - j * .28, 0, -a * .9], 6); })), ear(NH, 'hong', .29, .86, .12, .1),
+  O(NH, .2, .14, .2, 0, .62, .25, [.15, 0, 0], 1, 28, 18), nose(.655, .345, .075), smile(skull(.2, .14, .2, .62, .25), .595, .03, .012), eyes(sH, .165, .735, .96), cheeks(sH, .25, .64, NH), O('kem', .24, .22, .06, 0, .30, .165, null, 1, 28, 16), plank('do', .05, .18, .02, .05, .33, .2, [-.1, 0, .2]), loop(9, (i, a) => pearl('do', .07, .06, .07, .15 * Math.sin(a), .475, .15 * Math.cos(a))), soles(NH2)];
+FOLKS.gung = [torso('#5B4A8A', CA), O(CA, sF.w, sF.h, sF.d, 0, sF.y, 0, null, 1, 48, 30), two((m) => [K(CA, .14, .012, .3, m * .25, .96, -.02, [0, 0, -m * .28], 24), K('toc', .08, .012, .15, m * .292, 1.10, -.02, [0, 0, -m * .28], 20), K(CA2, .08, .008, .18, m * .247, .96, .05, [.1, 0, -m * .28], 18), O(CA2, .28, .25, .16, m * .2, .61, .18, [0, 0, m * .35], 1, 28, 18)]),
+  O(CA2, .23, .16, .2, 0, .61, .24, null, 1, 30, 18), nose(.665, .335, .08), smile(skull(.23, .16, .2, .61, .24), .585, .045, .02), eyes(sF, .18, .755), cheeks(sF, .29, .64, CA2), O(CA2, .24, .24, .06, 0, .31, .165, null, 1, 28, 16), two((s) => O('do', .13, .1, .06, s * .075, .47, .17, [0, 0, s * .3], .9, 18, 10)), pearl('vang', .05, .05, .05, 0, .47, .2), soles('toc'),
+  loop(6, (i) => pearl(i > 3 ? CA2 : CA, .13 + .05 * Math.sin(i * .62), .15 + .05 * Math.sin(i * .62), .16, .14 + i * .05, .2 + i * .078, -.2 - .02 * i))];
+FOLKS.buoi = [torso('#E8C25A', GA, .48), O(GA, sB.w, sB.h, sB.d, 0, sB.y, 0, null, 1, 48, 30), ear(GA, GA2, .28, 1.0, .2), O(GA2, .34, .24, .18, 0, .64, .235, null, 1, 34, 22), nose(.71, .32, .095), smile(skull(.34, .24, .18, .64, .235), .615, .045, .02), eyes(sB, .175, .80, .92), cheeks(sB, .28, .69, GA), B('trang', .32, .3, .04, 0, .16, .2, [-.08, 0, 0], .2), plank('trang', .36, .03, .03, 0, .43, .165), B('kem', .14, .1, .03, 0, .2, .225, null, .3), soles(GA),
+  K('trang', .2, .21, .1, 0, 1.0, -.02, null, 28), loop(7, (i, a) => pearl('trang', .2, .18, .2, .12 * Math.sin(a), 1.14, -.02 + .12 * Math.cos(a))), pearl('trang', .22, .2, .22, 0, 1.18, -.02)];
+FOLKS.lua = [torso('las', CH, .36), O(CH, sL.w, sL.h, sL.d, 0, sL.y, 0, null, 1, 48, 30), ear(CH, CH2, .29, 1.0, .3), O('trang', .19, .13, .16, 0, .60, .24, null, 1, 28, 18), nose(.64, .325, .065, 'hong'), smile(skull(.19, .13, .16, .60, .24), .578, .032, .014), two((s) => plank('trang', .028, .04, .012, s * .015, .553, .31)), eyes(sL, .16, .73, 1.05), cheeks(sL, .245, .63, CH), two((s) => loop(2, (i) => plank('toc', .11, .006, .006, s * .18, .615 - i * .035, .27, [0, s * .5, s * (.12 - i * .24)]))),
+  O('kem', .2, .2, .05, 0, .3, .145, null, 1, 26, 16), O('do', .36, .07, .35, 0, .475, .01, null, 1, 30, 10), plank('do', .09, .16, .03, .08, .40, .17, [-.2, 0, .25]), soles(CH2), loop(7, (i) => pearl(CH2, .05, .05, .1, .06 * Math.sin(i * .9), .12 + i * i * .009, -.18 - i * .055)), K('las', .008, .006, .2, .06, .96, 0, [0, 0, -.3], 5), loop(5, (i) => pearl('vang', .04, .06, .04, .12 + i * .022, 1.13 - i * .01 + (i % 2) * .03, 0))];
 for(const [id,parts] of Object.entries(FOLKS)){
   const center=id==='co'?1:id==='ech'?.66:.72;
   for(const part of parts.flat(Infinity)){
@@ -421,7 +436,14 @@ Object.assign(BUILD, {
   nghe: hut('tuongs', 'rom', 'romd', [two((m) => K('sung', 0.09, 0.01, 0.42, m * 0.42, 1.72, 0.1, [0, 0, -m * 0.7], 8))]),
   ech: hut('kem', 'com', 'comd', [two((m) => [O('com', 0.36, 0.36, 0.34, m * 0.32, 1.66, 0.28), O('trang', 0.22, 0.24, 0.12, m * 0.32, 1.68, 0.41), O('muc', 0.10, 0.14, 0.06, m * 0.32, 1.68, 0.47, null, 1, 8, 6)])]),
 });
-for(const id of ['meo','nghe','ech']){
+Object.assign(BUILD, {
+  tep: hut('#CFE6EA', 'cana', '#3F7FA8', [two((m) => O('#CFE6EA', .26, .26, .14, m * .5, 1.5, .1, null, 1, 16, 12)), loop(3, (i) => O('dasang', .2, .13, .17, -.95 + i * .14, .06, .78 - i * .1, null, .8, 12, 8))]),
+  sim: hut('#EFE0C8', NH2, '#6D5243', [loop(3, (j) => loop(10, (i, a) => K('#A78468', .05, .005, .26, (1.05 - j * .22) * Math.sin(a + j * .3), 1.1 + j * .17, (1.05 - j * .22) * Math.cos(a + j * .3), [.9 * Math.cos(a + j * .3), 0, -.9 * Math.sin(a + j * .3)], 6)))]),
+  gung: hut('#FFF3E2', CA, '#D06A2C', [two((m) => [K(CA, .2, .015, .42, m * .42, 1.66, .05, [0, 0, -m * .35], 8), K('toc', .09, .012, .18, m * .5, 1.88, .05, [0, 0, -m * .35], 8)])]),
+  buoi: hut('#F0DFC0', GA, '#6E4630', [two((m) => [O(GA, .42, .42, .26, m * .46, 1.7, .05, null, 1, 16, 12), O(GA2, .24, .24, .12, m * .46, 1.7, .17, null, 1, 14, 10)])]),
+  lua: hut('#F7EBC8', '#E2B84C', '#C2952F', [two((m) => [O(CH, .5, .5, .2, m * .48, 1.74, .05, null, 1, 18, 12), O(CH2, .32, .32, .1, m * .48, 1.74, .14, null, 1, 16, 10)])]),
+});
+for(const id of ['meo','nghe','ech','tep','sim','gung','buoi','lua']){
   const hut=BUILD[id].solid;
   hut.push(loop(24,(i,a)=>K(i%2?'rom':'romd',.062,.027,.91,.865*Math.sin(a),1.23,.865*Math.cos(a),[-.88,a,0],6)),
     K('god',1.24,1.25,.068,0,.91,0,null,24),plank('god',.7,.09,.2,0,.88,.89),lantern(-.46,.72,1),
@@ -466,8 +488,8 @@ export const FURN = { // tâm ở giữa phần sàn chiếm chỗ, mặt trư�
 
 // Ảnh chân dung: đầu dân đảo thu nhỏ, ép dẹt trong khung gỗ
 for (const [id, parts] of Object.entries(FOLKS)) {
-  const mid = id === 'co' ? 1.02 : id === 'ech' ? .76 : .86, head = parts.flat(Infinity).filter((p) => { let a = 9, b = -9; for (let i = 1; i < p.p.length; i += 3) { a = Math.min(a, p.p[i]); b = Math.max(b, p.p[i]); } return (a + b) / 2 > mid - .33; });
-  FURN['anh' + id] = [B('gos', .84, .84, .09, 0, .16, 0, null, .2), plank(({ co: '#F3B8A8', meo: '#BFE3DC', nghe: '#F6DFA0', ech: '#F7C9D3', tam: '#D8CDF0' })[id], .72, .72, .02, 0, .58, .045), plank('god', .5, .09, .34, 0, .05, 0), head.map((p) => ({ ...p, eye: false, p: p.p.map((v, i) => [v * .62, (v - mid) * .62 + .56, v * .12 + .088][i % 3]) }))];
+  const mid = { co: 1.02, ech: .76, buoi: .9 }[id] ?? .86, head = parts.flat(Infinity).filter((p) => { let a = 9, b = -9; for (let i = 1; i < p.p.length; i += 3) { a = Math.min(a, p.p[i]); b = Math.max(b, p.p[i]); } return (a + b) / 2 > mid - .33; });
+  FURN['anh' + id] = [B('gos', .84, .84, .09, 0, .16, 0, null, .2), plank(({ co: '#F3B8A8', meo: '#BFE3DC', nghe: '#F6DFA0', ech: '#F7C9D3', tam: '#D8CDF0', tep: '#BFE0EE', sim: '#CFE0C4', gung: '#CDC3EA', buoi: '#F6DFA0', lua: '#D5EBB0' })[id], .72, .72, .02, 0, .58, .045), plank('god', .5, .09, .34, 0, .05, 0), head.map((p) => ({ ...p, eye: false, p: p.p.map((v, i) => [v * .62, (v - mid) * .62 + .56, v * .12 + .088][i % 3]) }))];
 }
 NATURE.khoai = [O('#A34F6C', .56, .27, .27, 0, .16, 0, [0, .3, .12], .95, 28, 18), O('#A34F6C', .20, .13, .13, .29, .19, -.08, [0, .3, .4], 1, 18, 12), O('#8D3F5B', .10, .07, .07, -.30, .11, .09, [0, .3, .3], 1, 14, 10), two((m) => plank('#7E3650', .06, .008, .008, m * .10, .26 - m * .02, .115, [0, .3, .2]))];
 

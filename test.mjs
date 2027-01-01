@@ -139,3 +139,18 @@ console.log(`OK · ${seeds} đảo đều đi được hết, ít nhất ${fewes
   const h = new Game(st, () => t); assert.deepEqual([h.d.san, h.d.dat], [g.d.san, g.d.dat]); h.load({ ...JSON.parse(st.getItem()), dat: { 5: 99, 60: 'x', 99999: 2, [-4]: 1 }, san: [{ id: 'cam', x: 1, y: 1 }, null, { id: 'gieng', x: 1e9, y: 0 }] }); assert.deepEqual([h.d.san, h.d.dat], [[], {}]);
   const v = new Game(mem(), () => t).visit(JSON.parse(JSON.stringify(g.world))); assert.deepEqual([v.d.san, v.d.dat], [g.d.san, g.d.dat], 'khách thấy đúng vườn của chủ');
 }
+{ // hàng xóm đến đi, lễ, sinh nhật, hội thi
+  const { FEST, festOf } = await import('./js/fest.js'), { MOVERS, PLOTS } = await import('./js/yard.js'); let now = new Date(2027, 6, 1, 10).getTime(); const st = mem(), g = new Game(st, () => now), ids = () => g.homes.map((h) => h.id);
+  assert.deepEqual(ids(), ['meo', 'nghe', 'ech']); assert.deepEqual(g.folks.map((v) => v.id), ['co', 'tam', 'meo', 'nghe', 'ech']); const next = () => { now += 864e5; return g.rollDay(); };
+  g.d.coins = 1e6; assert(g.buy('lodat')); let f = null; for (let y = 5; y < 45 && !f; y++) for (let x = 5; x < 45 && !f; x++) f = g.putOut('lodat', x, y, []); assert(f && f.v === ''); next(); assert(f.v && !PLOTS.includes(f.v)); assert.deepEqual(g.news, [f.v]); assert.equal(g.folks.length, 6); assert(!g.stowOut(f), 'nhà có người thì không cất được'); assert(g.keep(f.x, f.y + 2));
+  g.d.di = 'nghe'; g.stay(true); assert.equal(g.d.folk.nghe.pt, 10); g.d.di = 'nghe'; g.stay(false); const other = MOVERS.find((id) => !g.lives(id)); assert(!g.invite(other)); next(); assert(!g.lives('nghe')); assert.equal(g.d.dan.nghe, other, 'người được mời tới trước'); g.save();
+  const h = new Game(st, () => now); assert.deepEqual(h.homes.map((e) => e.id), ids()); assert.deepEqual(new Game(mem(), () => now).visit(JSON.parse(JSON.stringify(g.world))).folks.map((v) => v.id), g.folks.map((v) => v.id), 'khách thấy đúng hàng xóm');
+  let asked = 0; for (let i = 0; i < 90; i++) { next(); if (g.d.di) { asked++; assert(g.lives(g.d.di)); } } assert(asked > 3 && asked < 20, 'thỉnh thoảng mới có người muốn đi: ' + asked); assert.equal(new Set(ids()).size, 4);
+  h.load({ seed: 777, dan: { meo: 'co', nghe: 'meo', ech: 'meo' }, san: 5, sn: [13, 40], cup: 'x' }); assert.equal(new Set(Object.values(h.d.dan)).size, 3); assert(Object.values(h.d.dan).every((id) => MOVERS.includes(id))); assert(!h.d.sn || h.d.sn[0] <= 12);
+  const at = (y, m, d, sn) => festOf(new Date(y, m - 1, d, 9), sn); assert.deepEqual([at(2027, 2, 5), at(2027, 2, 9), at(2027, 2, 11), at(2027, 9, 15), at(2027, 12, 25), at(2027, 1, 1), at(2027, 7, 10), at(2027, 7, 24), at(2027, 7, 12), at(2027, 7, 12, [7, 12])], ['tet', 'tet', null, 'trungthu', 'noel', 'nammoi', 'thica', 'thibo', null, 'sn']);
+  now = new Date(2027, 1, 6, 9).getTime(); g.rollDay(); const c = g.d.coins, q = g.feast('co'); assert(q.coins >= 200 && g.d.coins === c + q.coins && ITEMS[q.id]); assert.equal(g.feast('co'), null, 'lì xì một lần thôi'); for (const k in FEST) for (const id of [...(FEST[k].gifts ?? []), FEST[k].deco ?? 'ghe', FEST[k].cup ?? 'ghe']) assert(ITEMS[id], id);
+  assert.deepEqual(g.raced('fish', 33), { coins: 2000, best: true, cup: 'cupca' }); assert.deepEqual(g.raced('fish', 40), { coins: 2000, best: true, cup: null }); assert.deepEqual(g.raced('fish', 5), { coins: 0, best: false, cup: null });
+}
+{ // ghi chú giữa dòng mà còn mã đằng sau thì mã đó không chạy: đã dính hai lần ở bản 21
+  const { readdirSync, readFileSync } = await import('node:fs'); for (const f of readdirSync('js')) readFileSync('js/' + f, 'utf8').split('\n').forEach((l, n) => assert(!/(?<!:)\/\/ [^'"`]*?(\bconst \w+ =|\blet \w+ =|for \(let|\$\('\w+'\)\.)/.test(l), `js/${f}:${n + 1} có mã nằm sau ghi chú`));
+}
