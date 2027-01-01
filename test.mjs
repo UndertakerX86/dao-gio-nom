@@ -113,3 +113,12 @@ for (const a of [...Array(30)].map(() => Math.random() * N | 0)) assert.equal(fi
   t += 864e5; q.rollDay(); assert(q.marks.length >= 3 && q.left(q.lucky) === 8); raw = JSON.stringify({ ...JSON.parse(raw), mus: ['vesau', 'vesau', 'xoai', 5, '__proto__'], dug: 'x', hit: { 0: 'a' } }); assert.deepEqual(again().d.mus, ['vesau']);
 }
 console.log(`OK · ${seeds} đảo đều đi được hết, ít nhất ${fewest} cây; luật chơi và lưu đều đúng`);
+{ // mùa, thời tiết, sao băng
+  const { weather, starry, inMonths } = await import('./js/season.js'), { ICONS } = await import('./js/icons.js'), { PETS } = await import('./js/data.js');
+  assert(inMonths([11, 4], 1) && inMonths([11, 4], 11) && !inMonths([11, 4], 6) && inMonths([5, 9], 9) && !inMonths([5, 9], 10) && inMonths(undefined, 3));
+  const sum = { nang: 0, may: 0, mua: 0 }; let sao = 0; for (let h = 0; h < 24 * 365; h++) { const d = new Date(2027, 0, 1, h); sum[weather(d, 777)]++; if (starry(d, 777)) { sao++; assert.equal(weather(d, 777), 'nang'); } } assert(sum.mua > 1100 && sum.mua < 2600 && sum.may > 1100 && sao > 500, JSON.stringify([sum, sao]));
+  let t = 0; const store = { getItem: () => null, setItem() {} }, q = new Game(store, () => t);
+  for (let m = 0; m < 12; m++) for (const h of [2, 9, 14, 21]) for (const sky of ['nang', 'mua']) { t = new Date(2027, m, 10, h).getTime(); q.force = sky; for (const at of ['pond', 'sea']) for (let i = 0; i < 40; i++) { const f = ITEMS[q.bite(at, () => i / 40)]; assert(inMonths(f.m, m + 1) && (!f.rain || sky === 'mua')); } let any = 0; for (const at of ['flower', 'tree', 'pond', 'grass', 'sand']) if (q.bug(at, () => 0.5)) any++; assert(any >= 2, `tháng ${m + 1}, ${h} giờ, ${sky}: quá ít bọ`); }
+  t = new Date(2027, 2, 10, 21).getTime(); q.rollDay(); let n = 0; while (q.wish()) n++; assert(n === RULE.wish && q.has('manhsao') === n); t += 864e5; q.rollDay(); assert(q.wish());
+  assert.deepEqual(ICONS, [...Object.keys(ITEMS), ...Object.keys(PETS).map((id) => 'pet:' + id)], 'thêm món mới thì nướng lại icons/do.webp');
+}

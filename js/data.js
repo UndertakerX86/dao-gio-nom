@@ -13,6 +13,19 @@ const list = {
   caduoi: { name: 'Cá đuối', kind: 'fish', at: 'sea', h: [8, 18], w: 7, price: 480, cm: [50, 120] },
   camu: { name: 'Cá mú', kind: 'fish', at: 'sea', h: [0, 24], w: 6, price: 640, cm: [40, 110] },
   catrang: { name: 'Cá trăng', kind: 'fish', at: 'sea', h: [20, 4], w: 2, price: 2400, cm: [90, 210] },
+  // m = tháng bắt được, rain = chỉ lúc trời mưa
+  cadiec: { name: 'Cá diếc', kind: 'fish', at: 'pond', h: [0, 24], m: [11, 4], w: 20, price: 120, cm: [10, 26] },
+  cabay: { name: 'Cá bảy màu', kind: 'fish', at: 'pond', h: [6, 18], m: [3, 9], w: 12, price: 190, cm: [3, 6] },
+  luon: { name: 'Lươn đồng', kind: 'fish', at: 'pond', h: [18, 5], m: [5, 10], w: 12, price: 420, cm: [30, 75] },
+  tomcang: { name: 'Tôm càng xanh', kind: 'fish', at: 'pond', h: [17, 7], m: [8, 1], w: 10, price: 460, cm: [12, 30] },
+  cachach: { name: 'Cá chạch', kind: 'fish', at: 'pond', h: [0, 24], rain: true, w: 24, price: 340, cm: [10, 22] },
+  catrich: { name: 'Cá trích', kind: 'fish', at: 'sea', h: [0, 24], m: [9, 3], w: 22, price: 100, cm: [12, 26] },
+  cahe: { name: 'Cá hề', kind: 'fish', at: 'sea', h: [6, 18], m: [4, 9], w: 14, price: 240, cm: [6, 11] },
+  canoc: { name: 'Cá nóc', kind: 'fish', at: 'sea', h: [7, 20], m: [4, 10], w: 10, price: 330, cm: [12, 32] },
+  cachim: { name: 'Cá chim', kind: 'fish', at: 'sea', h: [5, 20], m: [10, 4], w: 12, price: 390, cm: [20, 45] },
+  cangua: { name: 'Cá ngựa', kind: 'fish', at: 'sea', h: [0, 24], m: [5, 11], w: 5, price: 760, cm: [6, 17] },
+  cangu: { name: 'Cá ngừ', kind: 'fish', at: 'sea', h: [4, 20], m: [11, 5], w: 5, price: 980, cm: [80, 210] },
+  cakiem: { name: 'Cá kiếm', kind: 'fish', at: 'sea', h: [0, 24], rain: true, w: 4, price: 2000, cm: [150, 320] },
   dep: { name: 'Chiếc dép trôi', kind: 'junk', at: 'both', h: [0, 24], w: 6, price: 5 },
 
   // Bọ: at = chỗ hay đậu, fly = bay lượn chứ không bò
@@ -28,6 +41,17 @@ const list = {
   demen: { name: 'Dế mèn', kind: 'bug', at: 'grass', h: [17, 8], w: 26, price: 120, cm: [2, 5] },
   bohung: { name: 'Bọ hung sừng', kind: 'bug', at: 'grass', h: [18, 7], w: 6, price: 900, cm: [4, 9] },
   conggio: { name: 'Còng gió', kind: 'bug', at: 'sand', h: [0, 24], w: 26, price: 110, cm: [2, 6] },
+
+  buomtrang: { name: 'Bướm trắng', kind: 'bug', at: 'flower', fly: true, h: [6, 18], m: [1, 5], w: 24, price: 90, cm: [4, 7] },
+  ongmat: { name: 'Ong mật', kind: 'bug', at: 'flower', fly: true, h: [7, 17], m: [2, 7], w: 16, price: 200, cm: [1, 2] },
+  buomphuong: { name: 'Bướm phượng', kind: 'bug', at: 'flower', fly: true, h: [8, 17], m: [5, 9], w: 5, price: 980, cm: [9, 15] },
+  boque: { name: 'Bọ que', kind: 'bug', at: 'tree', h: [5, 19], m: [7, 12], w: 12, price: 380, cm: [9, 22] },
+  gongvo: { name: 'Gọng vó', kind: 'bug', at: 'pond', h: [7, 19], m: [3, 10], w: 20, price: 140, cm: [2, 4] },
+  chauchau: { name: 'Châu chấu', kind: 'bug', at: 'grass', h: [7, 19], m: [7, 12], w: 28, price: 130, cm: [3, 7] },
+  detrui: { name: 'Dế trũi', kind: 'bug', at: 'grass', h: [19, 6], m: [10, 3], w: 14, price: 360, cm: [3, 5] },
+  cuonchieu: { name: 'Cuốn chiếu', kind: 'bug', at: 'grass', h: [0, 24], m: [4, 10], w: 10, price: 260, cm: [5, 13] },
+  ocsen: { name: 'Ốc sên', kind: 'bug', at: 'grass', h: [0, 24], rain: true, w: 60, price: 250, cm: [3, 9] },
+  ghecon: { name: 'Ghẹ con', kind: 'bug', at: 'sand', h: [0, 24], m: [10, 4], w: 16, price: 300, cm: [4, 9] },
 
   // Đồ cổ dưới đất: note là lời ghi trong bảo tàng
   tienxu: { name: 'Đồng tiền lỗ vuông', kind: 'relic', rare: 26, price: 180, note: 'Ngày xưa người ta xâu cả chuỗi đeo ngang lưng đi chợ.' },
@@ -47,6 +71,8 @@ const list = {
   canhgo: { name: 'Cành gỗ', kind: 'mat', price: 15 },
   dacuoi: { name: 'Đá cuội', kind: 'mat', price: 20 },
   thachanh: { name: 'Thạch anh', kind: 'mat', price: 650 },
+
+  manhsao: { name: 'Mảnh sao', kind: 'mat', price: 300 },
 
   // Quà thú nuôi kiếm về mỗi ngày
   trungga: { name: 'Trứng gà', kind: 'goods', price: 110 },
@@ -93,6 +119,7 @@ const list = {
   dendom: { name: 'Đèn đom đóm', kind: 'furn', s: [1, 1], price: 700, make: { canhgo: 2, domdom: 2 } },
   bandacuoi: { name: 'Bàn mặt đá', kind: 'furn', s: [2, 1], price: 480, make: { canhgo: 4, dacuoi: 6 } },
   tuongrua: { name: 'Tượng rùa đá', kind: 'furn', s: [1, 1], price: 1500, make: { dacuoi: 10, thachanh: 1 } },
+  densao: { name: 'Đèn ngôi sao', kind: 'furn', s: [1, 1], price: 1400, make: { manhsao: 3, canhgo: 2 } },
   goimeo: { name: 'Nệm Mướp', kind: 'furn', s: [1, 1], price: 400 },
   binhgom: { name: 'Bình gốm Nghé', kind: 'furn', s: [1, 1], price: 400 },
   dentrang: { name: 'Đèn trăng', kind: 'furn', s: [1, 1], price: 400 },

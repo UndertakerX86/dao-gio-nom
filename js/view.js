@@ -18,7 +18,7 @@ export const turnTo = (a, b, k) => { let d = b - a; d = Math.atan2(Math.sin(d), 
 export const mid = (b) => [b.x + (b.w - 1) / 2, b.y + (b.h - 1) / 2];
 
 // Các biến dùng chung cho mọi chất liệu: uBend = (z đang nhìn, độ cong)
-const U = {uHorizon:{value:.45}, uRoom:{value:0}, uAspect:{value:2}, uMist:{value:new Color()}, uGold:{value:0}, uBend: { value: new Vector3(0, 0.018, 0) }, uNoise: { value: null }, uTime: { value: 0 }, uFit: { value: 0 }, uNight: { value: 0 }, uLamp: { value: HOUSES.map((b) => { const [x, y] = mid(b); return new Vector3(x, y + b.h / 2 + 0.7, 1.9); }) } };
+const U = {uWet:{value:0}, uGloom:{value:0}, uLeaf:{value:new Vector3(1,1,1)}, uStar:{value:new Vector3(0,0,0)}, uHorizon:{value:.45}, uRoom:{value:0}, uAspect:{value:2}, uMist:{value:new Color()}, uGold:{value:0}, uBend: { value: new Vector3(0, 0.018, 0) }, uNoise: { value: null }, uTime: { value: 0 }, uFit: { value: 0 }, uNight: { value: 0 }, uLamp: { value: HOUSES.map((b) => { const [x, y] = mid(b); return new Vector3(x, y + b.h / 2 + 0.7, 1.9); }) } };
 const BEND = `vec4 mvPosition = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
 mvPosition = instanceMatrix * mvPosition;
@@ -28,7 +28,7 @@ float bz = wPos.z - uBend.x; wPos.y -= uBend.y * bz * bz;
 mvPosition = viewMatrix * wPos; gl_Position = projectionMatrix * mvPosition;`;
 
 const PAINT = `
-uniform vec3 uMist,uBend;
+uniform vec3 uMist,uBend,uLeaf;
 uniform float uNight,uGold,uRoom,uFit;
 varying vec3 vW;
 varying vec4 vLocal;
@@ -86,17 +86,21 @@ function skyMaterial(){
       #include <project_vertex>
       skyUV=gl_Position.xy/gl_Position.w;
     `);
-    s.fragmentShader='varying vec2 skyUV; uniform float uTime,uNight,uGold,uAspect,uHorizon;uniform vec3 uMist,uBend;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+    s.fragmentShader='varying vec2 skyUV; uniform float uTime,uNight,uGold,uAspect,uHorizon,uGloom;uniform vec3 uMist,uBend,uStar;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
       vec2 p=vec2(skyUV.x*uAspect,skyUV.y);
       outgoingLight=mix(outgoingLight,uMist,1.-smoothstep(.37,.98,p.y));
       vec2 u=p*18., cell=floor(u);
       float star=fract(sin(dot(cell,vec2(113.52,75.02)))*4325.);
       float d=length(fract(u)-.15-.7*vec2(fract(star*37.),fract(star*23.)));
-      outgoingLight+=smoothstep(.47,1.,uNight)*step(.74,star)*(.78+.22*sin(uTime*1.7+star*47.))*(1.-smoothstep(.015,.113,d));
+      outgoingLight+=(1.-uGloom)*smoothstep(.47,1.,uNight)*step(.74,star)*(.78+.22*sin(uTime*1.7+star*47.))*(1.-smoothstep(.015,.113,d));
       float moon=length(p-vec2(.72,.826));
       outgoingLight+=mix(vec3(1.,.57,.18),vec3(.47,.67,1.),uNight)*
-          (uNight+uGold)*(.38*exp(-moon*6.)+1.65*(1.-smoothstep(.073,.079,moon)));
+          (1.-uGloom)*(uNight+uGold)*(.38*exp(-moon*6.)+1.65*(1.-smoothstep(.073,.079,moon)));
 
+      if(uStar.z>0.){ // sao băng: đầu sáng, đuôi dài mờ dần
+        vec2 way=normalize(vec2(-.93,-.36)), q=p-vec2(uStar.x,.97)-way*uStar.y*1.5; float back=-dot(q,way), off=abs(q.x*way.y-q.y*way.x);
+        outgoingLight+=uStar.z*vec3(1.,.96,.78)*(exp(-dot(q,q)*3200.)*1.6+step(0.,back)*exp(-back*4.2)*(1.-smoothstep(.0,.011,off)));
+      }
       // Distant limestone formations. Track the tangent of the curved sea as zoom changes.
       float x=p.x+.028*uBend.z;
       float silhouette=.016*sin(x*31.)+.007*cos(x*57.);
@@ -116,7 +120,7 @@ function skyMaterial(){
       float c2=length((cl-vec2(.018,.019))*vec2(.86,1.))-.098;
       float c3=length((cl-vec2(.182,.014))*vec2(.75,1.))-.073;
       float cloud=1.-smoothstep(-.011,.008,min(min(base,c1),min(c2,c3)));
-      vec3 cloudColor=mix(uMist,mix(vec3(1.,.99,.94),vec3(1.,.72,.48),uGold),smoothstep(-.08,.056,cl.y));
+      vec3 cloudColor=mix(uMist,mix(vec3(1.,.99,.94),vec3(1.,.72,.48),uGold),smoothstep(-.08,.056,cl.y))*(1.-.22*uGloom);
       outgoingLight=mix(outgoingLight,cloudColor,cloud*(1.-uNight)*.96);
       #include <opaque_fragment>
     `);
@@ -156,7 +160,7 @@ function soft(m, { sway = false, ground = null, skin=false, fit=skin } = {}) {
       float sw = max(0.0, transformed.y - 0.25); transformed.x += sin(uTime * 1.5 + instanceMatrix[3].x * 1.7 + instanceMatrix[3].z) * 0.028 * sw; transformed.z += cos(uTime * 1.2 + instanceMatrix[3].x) * 0.016 * sw;`);
     if (!ground && m.isMeshLambertMaterial) {
       s.vertexShader='attribute float finishType; varying vec4 vLocal;\n'+s.vertexShader.replace('#include <begin_vertex>', 'vLocal=vec4(position,finishType);\n#include <begin_vertex>');
-      s.fragmentShader=PAINT+s.fragmentShader.replace('#include <opaque_fragment>', GRADE + (skin?'outgoingLight+=albedo*vec3(.131,.115,.112)+(.003+.048*edge)*(1.-uNight)+albedo*vec3(.12,.06,.04)*uNight;':'') + (sway ? 'outgoingLight+=vec3(.117,.055,.011)*albedo*(1.-uNight);' : '') + (fit?FIT:'') + '\n#include <opaque_fragment>');
+      s.fragmentShader=PAINT+s.fragmentShader.replace('#include <opaque_fragment>', GRADE + (skin?'outgoingLight+=albedo*vec3(.131,.115,.112)+(.003+.048*edge)*(1.-uNight)+albedo*vec3(.12,.06,.04)*uNight;':'') + (sway ? 'outgoingLight+=vec3(.117,.055,.011)*albedo*(1.-uNight); outgoingLight*=mix(vec3(1.),uLeaf,smoothstep(0.,.09,diffuseColor.g-max(diffuseColor.r,diffuseColor.b)));' : '') + (fit?FIT:'') + '\n#include <opaque_fragment>');
     }
     if (ground) {
       s.fragmentShader = GROUND_HEAD + s.fragmentShader.replace('#include <color_fragment>', GROUND).replace('#include <opaque_fragment>', GROUND_LIGHT);
@@ -173,8 +177,8 @@ float hsh(vec2 p) { vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+
 float pebble(vec2 p) { vec2 c = floor(p); float r = hsh(c); vec2 o = vec2(hsh(c + 3.1), hsh(c + 7.7)) * 0.5 + 0.25; return step(0.45, r) * (1.-smoothstep(0.12, 0.17, length((fract(p) - o) * vec2(1.0, 1.5)))); }
 float cov(float d, float w) { return smoothstep(-w, w, d); }
 
-uniform vec3 uMist,uBend;
-uniform float uGold;
+uniform vec3 uMist,uBend,uLeaf;
+uniform float uGold,uWet;
 float noise2(vec2 p){
  vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
  return texture2D(uNoise,(i+f+.5)/128.).r; // nhiễu nướng sẵn: một lần đọc ảnh thay cho bốn lần tính
@@ -193,6 +197,7 @@ const GROUND = `
   f.y+=f.x*sign(id-.5)*.72;
   float mark=(1.-smoothstep(.32,.39,length(f*vec2(1.16,2.2))))*smoothstep(.21,.4,id);
   vec3 grass=mix(hex(0x85C579),hex(0x9BD479),.58*wash+.42*brush);
+  grass*=uLeaf;
   grass*=1.+(.28*id-.096)*mark+.045*(grain-.5);
   grass+=vec3(.038,.023,.0)*smoothstep(-.27,.05,track);
   vec3 sand=mix(hex(0xFBCD93),hex(0xFFE9B9),.6*wash+.4*brush);
@@ -225,6 +230,12 @@ const GROUND = `
   aqua+=vec3(.105,.123,.11)*smoothstep(.65,1.,crest)*(1.-smoothstep(.22,2.25,water))*brush;
   c=mix(c,aqua,wet);
   }
+  if(uWet>.01){ // mưa: đất sẫm lại, giọt rơi loang vòng trên mặt nước và vũng trên đường
+    c*=1.-.17*uWet*(1.-wet);
+    vec2 rp=w*1.9; float rh=hsh(floor(rp)), ph=fract(uTime*1.15+rh*7.);
+    float ring=abs(length(fract(rp)-.5-(vec2(fract(rh*31.),fract(rh*57.))-.5)*.45)-ph*.27);
+    c+=uWet*(1.-ph)*(1.-smoothstep(.012,.05,ring))*(.30*wet+.09*cov(track,.05)*(1.-wet));
+  }
   diffuseColor.rgb=c;
 `;
 const GROUND_LIGHT=`
@@ -243,6 +254,16 @@ const GROUND_LIGHT=`
   #include <opaque_fragment>
 `;
 
+const LEAF = { xuan: [1.03, 1.06, .90], ha: [1, 1, 1], thu: [1.42, .97, .62], dong: [.97, .94, 1.12] }; // cỏ cây ngả màu theo mùa
+function rainMesh(n = 420) { // cả cơn mưa là một lần vẽ: hạt mưa tự rơi và tự quay vòng quanh chỗ máy quay đang nhìn
+  const r = rng(9), p = [], s = [], i = [], g = new BufferGeometry(); for (let k = 0; k < n; k++) { const a = [r(), r(), r()]; for (const c of [[-.5, 0, 0], [.5, 0, 0], [.5, 1, 0], [-.5, 1, 0]]) { p.push(...c); s.push(...a); } const b = k * 4; i.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+  g.setAttribute('position', new Float32BufferAttribute(p, 3)); g.setAttribute('seed', new Float32BufferAttribute(s, 3)); g.setIndex(i);
+  const mat = new MeshBasicMaterial({ transparent: true, depthWrite: false }); mat.customProgramCacheKey = () => 'mua'; mat.onBeforeCompile = (s) => { Object.assign(s.uniforms, U); s.vertexShader = `attribute vec3 seed; uniform vec3 uBend; uniform float uTime,uWet; varying float vA;
+    void main(){ vec3 q; q.x=uBend.z+mod(seed.x*26.-uBend.z,26.)-13.; q.z=uBend.x+mod(seed.z*20.-uBend.x,20.)-12.; q.y=mod(seed.y*9.-uTime*(12.+4.*seed.x),9.);
+    q.x+=position.x*.022+position.y*.07; q.y+=position.y*.62; float d=q.z-uBend.x; q.y-=uBend.y*d*d; vA=step(seed.z*.97,uWet)*(.16+.30*position.y); gl_Position=projectionMatrix*viewMatrix*vec4(q,1.); }`;
+    s.fragmentShader = 'varying float vA; void main(){ if(vA<.01)discard; gl_FragColor=vec4(.84,.93,1.,vA); }'; };
+  const m = new Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 6; return m;
+}
 const FAR = 14.5; let farZ = -99; // quá mốc này đồ vật chìm dần xuống sau đường chân trời, nên đi tới đâu là nhô lên từ từ tới đó
 const sink = (z) => { const d = farZ - z; return d > 0 ? -.09 * d * d : 0; };
 // Màu trời và nắng theo giờ thật: [giờ, trời trên, chân trời, nắng, sức nắng, nền trên, nền dưới, sức nền, đêm]
@@ -310,6 +331,7 @@ export class View {
     const seed = rng(5), noise = new DataTexture(Uint8Array.from({ length: 128 * 128 * 4 }, () => seed() * 256), 128, 128); noise.wrapS = noise.wrapT = 1000; noise.minFilter = noise.magFilter = LinearFilter; noise.needsUpdate = true; U.uNoise.value = noise;
     const ground = new Mesh(geo, soft(new MeshLambertMaterial({ color: '#FFFFFF' }), { ground: { uMap: { value: map } } })); ground.receiveShadow=true; ground.frustumCulled = false; this.out.add(ground);
 
+    this.out.add(this.rain = rainMesh()); this.wet = this.gloom = this.toWet = this.toGloom = 0; this.meteor = null;
     this.sky = new Mesh(quad(), skyMaterial()); this.sky.renderOrder = -10; this.sky.frustumCulled = false; this.cam.add(this.sky); this.out.add(this.cam);
     this.ao=this.batch([patch],700,{mat:contactMaterial(),shadow:false});
     this.glowMaterial=glowMaterial();
@@ -415,11 +437,11 @@ export class View {
     const ao=this.roomAO,light=this.roomGlow;
     light.put(.02,2.18,.31,1.1);light.put(6.98,2.18,.31,1.1);
     ao.put(pl.x,.013,pl.z,.61);
-    if (this.hall.visible) { for (const [x, z] of HALL) ao.put(x, .013, z, .62); ao.put(...GUIDE.slice(0, 1), .013, GUIDE[1], .5); } else for(const [f,m] of this.furn){
+    if (this.hall.visible) { for (const [x, z] of HALL.slice(0, this.shown)) ao.put(x, .013, z, .62); ao.put(...GUIDE.slice(0, 1), .013, GUIDE[1], .5); } else for(const [f,m] of this.furn){
       const {x,z}=m.position;
       if(!ITEMS[f.id].flat)ao.put(x,.013,z,m.userData.w*.89,0,1,0,m.userData.d*.86);
-      if(f.id==='longden'||f.id==='dentrang'){
-        light.put(x,f.id==='longden'?1.18:.69,z+.39,1.4);
+      if(f.id==='longden'||f.id==='dentrang'||f.id==='densao'){
+        light.put(x,f.id==='longden'?1.18:f.id==='densao'?.95:.69,z+.39,1.4);
         light.put(x,.08,z+.05,1.8);
       }
     }
@@ -427,7 +449,7 @@ export class View {
   }
 
   showHall(list) { // phòng trưng bày: list là [mã món, đã có chưa]; null là về lại căn nhà của mình
-    this.hall.clear(); this.hall.visible = !!list; for (const m of this.furn.values()) m.visible = m.userData.shadow.visible = !list; if (!list) return; this.cursor.visible = false;
+    this.hall.clear(); this.hall.visible = !!list; for (const m of this.furn.values()) m.visible = m.userData.shadow.visible = !list; if (!list) return; this.shown = list.length; this.cursor.visible = false;
     const put = (geo, mat, x, y, z, k = 1, yaw = 0) => { const m = new Mesh(geo, mat); m.position.set(x, y, z); m.scale.setScalar(k); m.rotation.y = yaw; this.hall.add(m); return m; };
     list.forEach(([id, has], i) => { const [x, z] = HALL[i], geo = this.furnGeo[id] ??= make([GOODS[id]]); if (!geo.boundingSphere) geo.computeBoundingSphere(); const { center: c, radius: r } = geo.boundingSphere, k = .36 / r, q = put(geo, has ? this.mat : this.dark, x, .76, z, k); q.geometry = geo; q.position.y -= c.y * k; if (ITEMS[id].kind === 'bug') q.rotation.y = .6; put(this.stand, this.mat, x, 0, z); });
     const t = this.pet('rua'); t.position.set(GUIDE[0], 0, GUIDE[1]); t.scale.setScalar(1.75); this.hall.add(t); const a = put(this.arrow.geometry, this.mat, NEXT[0], .55, NEXT[1], 1); a.rotation.set(0, 0, Math.PI / 2);
@@ -525,12 +547,14 @@ export class View {
     for (const s of [this.in, this.out]) { s.add(this.pl); s.traverse((o) => { back.push([o, o.visible, o.count]); o.visible = true; if (o.isInstancedMesh && !o.count) o.count = 1; }); this.r.render(s, this.cam); }
     for (const [o, v, n] of back) { o.visible = v; if (n !== undefined) o.count = n; } U.uRoom.value = room; this.setPlace(this.place);
   }
-  ease(level) { const sh = this.out.sun.shadow; this.dpr = Math.min(window.devicePixelRatio || 1, [2, 1.6, 1.25][level]); sh.intensity = level < 2 ? 1 : 0; this.resize(); } // máy đuối thì nhẹ đi; tắt bóng bằng intensity vì bỏ castShadow là phải dịch lại mọi shader, khựng cả giây
+  ease(level) { const sh = this.out.sun.shadow; this.dpr = Math.min(window.devicePixelRatio || 1, [2, 1.6, 1.25][level]); this.noShade = level > 1; sh.intensity = (this.noShade ? 0 : 1) * (1 - .72 * this.gloom); this.resize(); } // máy đuối thì nhẹ đi; tắt bóng bằng intensity vì bỏ castShadow là phải dịch lại mọi shader, khựng cả giây
   resize() {
     const c = this.r.domElement, w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight; this.w = w; // đo khung thật: lúc xoay máy, iPhone báo innerHeight cũ làm hình bị kéo bè
     this.h = h; this.cam.aspect = U.uAspect.value = w / h;
     this.r.setPixelRatio(Math.min(this.dpr, Math.sqrt(2.6e6 / (w * h)))); this.r.setSize(w, h, false);
   }
+  fall() { this.meteor = { t: 0, x: -.2 + Math.random() * 1.5 }; }
+  season(k) { U.uLeaf.value.set(...LEAF[k]); }
   burst(x, y, z, n, { up = 2, size = 0.10, life = 0.5, spread = 1 } = {}) { for (let i = 0; i < n; i++) { const a = Math.PI * 2 * (i + Math.random()) / n, s = (0.5 + Math.random()) * spread; this.bits.push({ x, y, z, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: up * (0.6 + Math.random() * 0.6), life, max: life, size: size * (0.7 + Math.random() * 0.7) }); } }
   shake(p) { this.shaken.set(p, 0.7); }
 
@@ -548,19 +572,21 @@ export class View {
 
   light(hour) {
     let i = 0; while (SKY[i + 1][0] < hour) i++; const a = SKY[i], b = SKY[i + 1], k = (hour - a[0]) / (b[0] - a[0]), c = (n) => CA.set(a[n]).lerp(CB.set(b[n]), k), night = lerp(a[8], b[8], k);
-    const top = c(1).clone(), low = c(2).clone(), s = this.sky.geometry.attributes.color; for (let j = 0; j < 4; j++) (j < 2 ? top : low).toArray(s.array, j * 3); s.needsUpdate = true; this.r.setClearColor(this.place === 'in' ? '#2A2233' : low, 1);
+    const gray = this.gloom; U.uGloom.value = gray; const top = c(1).clone().lerp(CB.set('#8299AB').lerp(CD.set('#141A33'), night), gray * .85), low = c(2).clone().lerp(CB.set('#B9C8CF').lerp(CD.set('#262F52'), night), gray * .85), s = this.sky.geometry.attributes.color; for (let j = 0; j < 4; j++) (j < 2 ? top : low).toArray(s.array, j * 3); s.needsUpdate = true; this.r.setClearColor(this.place === 'in' ? '#2A2233' : low, 1);
     for (const st of [this.out, this.in]) { const q = st === this.in ? 0.45 : 1; st.sun.color.copy(c(3)).lerp(CB.set('#FFE2B0'), 1 - q); st.sun.intensity = lerp(1.9, lerp(a[4], b[4], k), q); st.hemi.color.copy(c(5)).lerp(CB.set('#FFF1DA'), 1 - q); st.hemi.groundColor.copy(c(6)).lerp(CB.set('#B79C80'), 1 - q); st.hemi.intensity = lerp(1.8, lerp(a[7], b[7], k), q); }
-    U.uNight.value = night; U.uGold.value=Math.max(0,1-Math.abs(hour-17.6)/1.45); U.uMist.value.copy(low).lerp(CB.set('#FFBF99'),U.uGold.value*.74);
+    U.uNight.value = night; U.uGold.value=Math.max(0,1-Math.abs(hour-17.6)/1.45)*(1-.8*gray); U.uMist.value.copy(low).lerp(CB.set('#FFBF99'),U.uGold.value*.74);
     this.out.sun.color.lerp(CB.set('#FFCB97'),U.uGold.value*.76);
     this.out.hemi.color.lerp(CB.set('#FFD6EC'),U.uGold.value*.48);
     this.out.hemi.color.lerp(CB.set('#bcd7ff'),.32*(1-night)); this.out.hemi.groundColor.lerp(CB.set('#efaca0'),.36*(1-night));
-    this.out.sun.intensity*=.75; this.out.hemi.intensity*=1.32+night*.14;
+    this.out.sun.intensity*=.75*(1-.62*gray); this.out.hemi.intensity*=(1.32+night*.14)*(1-.10*gray); this.out.sun.shadow.intensity=(this.noShade?0:1)*(1-.72*gray);
     this.out.hemi.groundColor.lerp(CB.set('#ffe6dc'),.46*(1-night)); this.shade.opacity = lerp(0.21, 0.28, night); this.ghost.opacity = lerp(.5, .3, night); this.pane.color.set('#7FC4D8').lerp(CB.set('#FFD98A'), clamp(night * 1.6, 0, 1)); for (const m of this.window) m.color.copy(top).lerp(low, 0.7).lerp(CB.set('#FFFBDB'),(1-night)*.69);
   }
 
   draw(dt, s) { // s: { pl, folk, fish, mark, hour, calm, held }
     const { pl } = s, inside = this.place === 'in', cam = this.cam; this.t += dt; U.uTime.value = s.calm ? 0 : this.t % 2000;
-    if (this.hour !== (this.hour = Math.round(s.hour * 60) / 60) || this.jump) this.light(this.hour);
+    const k0 = this.jump ? 1 : ease(dt, 2.5), g0 = this.gloom; this.wet = lerp(this.wet, this.toWet, k0); this.gloom = lerp(this.gloom, this.toGloom, k0); if (Math.abs(this.gloom - this.toGloom) < .01) this.gloom = this.toGloom; if (this.wet < .01 && !this.toWet) this.wet = 0;
+    U.uWet.value = this.wet; this.rain.visible = !inside && !s.calm && this.wet > .01; if (this.meteor) { const q = this.meteor; q.t += dt; U.uStar.value.set(q.x, q.t, Math.max(0, 1 - q.t / 1.1)); if (q.t > 1.1) this.meteor = null; }
+    if (this.hour !== (this.hour = Math.round(s.hour * 60) / 60) || this.jump || g0 !== this.gloom) this.light(this.hour);
     // máy quay
     const k = this.jump ? 1 : ease(dt, 0.16); this.side = this.jump && !this.toSide ? 0 : lerp(this.side, this.toSide, ease(dt, 0.12)); this.zoom = lerp(this.zoom, this.toZoom, ease(dt, 0.2)); const n = this.close = this.jump ? this.toClose : lerp(this.close, this.toClose, ease(dt, 0.14));
     const aspect = this.w / this.h, free = aspect * (1 - this.side), tan = Math.tan(11 * Math.PI / 180);
@@ -725,7 +751,7 @@ export class View {
     if(s.calm)this.bits.length=0;
     for (const b of this.bits) { b.life -= dt; b.vy -= 7 * dt; b.x += b.vx * dt; b.y = Math.max(0.02, b.y + b.vy * dt); b.z += b.vz * dt; if (b.life > 0) this.puff.put(b.x, b.y, b.z, b.size * Math.min(1, b.life / b.max * 2)); }
     let alive=0;for(const b of this.bits)if(b.life>0)this.bits[alive++]=b;this.bits.length=alive;
-    const h = Math.tan(11 * Math.PI / 180) * 100 * 1.05; this.sky.scale.set(h * aspect * 2.2, h, 1); this.sky.position.set(0, 0, -100);
+    const h = Math.tan(11 * Math.PI / 180) * 100 * 1.05; this.sky.scale.set(h * aspect * 2.2, h, 1); this.sky.position.set(0, -this.lift * 2 * h / 1.05, -100);
     for (const b of this.batches) b.end();
   }
 
@@ -763,6 +789,6 @@ const shut=(eyes,k)=>{eyes.scale.y=k;eyes.position.z=(1-k)*.022}; // nhích ra �
 const blink=t=>clamp(Math.abs((t%3.9)-3.58)*10,.078,1);
 const SIZE={banana:[1.3,2.2],bamboo:[.8,2.8],bush:[1,1],fern:[.6,.6],laundry:[1,1.5],fence:[.9,.8],stone:[.6,.2],shellbed:[.7,.2],lotus:[.6,.4],reeds:[.7,1.2]}; // [bán kính, cao] để biết khi nào ra khỏi khung hình
 const FRUIT=[[-.715,1.226,.851],[.755,1.18,.812],[.02,1.416,1.112]];
-const V3 = new Vector3(), V4 = new Vector3(), V5 = new Vector3(), UP = new Vector3(0, 1, 0), CA = new Color(), CB = new Color();
+const V3 = new Vector3(), V4 = new Vector3(), V5 = new Vector3(), UP = new Vector3(0, 1, 0), CA = new Color(), CB = new Color(), CD = new Color();
 function quad() { const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute([-1, 1, 0, 1, 1, 0, -1, -1, 0, 1, -1, 0], 3)); g.setAttribute('color', new Float32BufferAttribute(new Float32Array(12), 3)); g.setIndex([0, 2, 1, 1, 2, 3]); return g; }
 function flat(m) { return m.set(1, 0.46, 0, 0, 0, 0.0004, 0, 0.022, 0, -0.34, 1, 0, 0, 0, 0, 1); } // ép bóng theo hướng nắng xuống sát đất

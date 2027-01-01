@@ -1,9 +1,10 @@
 // Luật chơi và tiến trình. Không đụng tới hình ảnh nên chạy thử được bằng node.
 import { ITEMS, FOLK, GOALS, GOAL_PRIZE, SLOTS, PETS, TASKS, XP, SHOW, of } from './data.js';
+import { weather, starry, inMonths } from './season.js';
 import { makeIsland, NATIVE, N, key, rng, hash, HOUSES } from './island.js';
 
 const KEY = 'daoGioNom.v1', MIN = 60e3;
-export const RULE = { sprout: 15 * MIN, grown: 60 * MIN, refruit: 120 * MIN, bloom: 10 * MIN, perTree: 3, start: 300, heartGift: 3, giveBack: 2, maxPlants: 140, levels: [0, 20, 60, 130, 220], chat: 4, help: 12, gift: [3, 6, 10], daily: 3, top: 50, make: 120 * MIN, hearts: [0, 10, 30, 70, 140], museum: { 3: 400, 8: 1000, 15: 2000, 25: 4000, 36: 10000 }, rock: 3, gold: [20, 40, 60, 80, 100, 150, 200, 300] };
+export const RULE = { sprout: 15 * MIN, grown: 60 * MIN, refruit: 120 * MIN, bloom: 10 * MIN, perTree: 3, start: 300, heartGift: 3, giveBack: 2, maxPlants: 140, levels: [0, 20, 60, 130, 220], chat: 4, help: 12, gift: [3, 6, 10], daily: 3, top: 50, make: 120 * MIN, hearts: [0, 10, 30, 70, 140], museum: { 3: 400, 8: 1000, 15: 2000, 25: 4000, 36: 10000, 50: 15000, 58: 20000 }, wish: 5, rock: 3, gold: [20, 40, 60, 80, 100, 150, 200, 300] };
 export const need = (lv) => 30 + 20 * lv; // điểm để từ cấp lv lên cấp kế
 export const LOOKS = { da: 5, toc: 5, mau: 8, mat: 4 }; // số lựa chọn: màu da, kiểu tóc, màu tóc, màu mắt
 const FIRST = { da: 1, toc: 0, mau: 0, mat: 0, mu: 'nonla', ao: 'aoba', quan: 'quankem', phu: 'khando' };
@@ -20,7 +21,7 @@ export function neat(o, has = () => true) { // ngoại hình đọc từ bản l
   for (const k in SLOTS) if (o[k] === null ? k === 'mu' || k === 'phu' : isWear(o[k]) && ITEMS[o[k]].slot === k && has(o[k])) look[k] = o[k]; return look;
 }
 const isWear = (id) => typeof id === 'string' && Object.hasOwn(ITEMS, id) && ITEMS[id].kind === 'wear', dressed = (o) => { const m = {}; o = obj(o); for (const k of ['mu', 'ao', 'phu']) if (isWear(o[k]) && ITEMS[o[k]].slot === k) m[k] = o[k]; return m; };
-const KEEP = ['coins', 'bag', 'book', 'stat', 'folk', 'closet', 'look', 'prize', 'sound', 'music', 'name', 'xp', 'lv', 'task', 'pets', 'buddy', 'mus'];
+const KEEP = ['coins', 'bag', 'book', 'stat', 'folk', 'closet', 'look', 'prize', 'sound', 'music', 'name', 'xp', 'lv', 'task', 'pets', 'buddy', 'mus', 'uoc', 'vol'];
 const str = (v) => (typeof v === 'string' ? v.slice(0, 60) : '');
 const shows = (id) => typeof id === 'string' && Object.hasOwn(ITEMS, id) && ITEMS[id].kind in SHOW;
 export const isPlant = (id) => ['fruit', 'flower'].includes(ITEMS[id]?.kind);
@@ -54,6 +55,7 @@ export class Game {
     d.xp = int(o.xp); d.lv = int(o.lv, RULE.top) || 1; const T = obj(o.task); d.task = { day: str(T.day), done: int(T.done), last: str(T.last), run: int(T.run, 9999), list: [] };
     for (const q of rows(T.list, 3)) if (typeof q.k === 'string' && Object.hasOwn(TASKS, q.k) && int(q.n) && !d.task.list.some((e) => e.k === q.k)) { const n = Math.min(int(q.n), TASKS[q.k].n[1]); d.task.list.push({ k: q.k, n, c: int(q.c, n) }); }
     d.pets = []; for (const p of rows(o.pets, 20)) if (typeof p.id === 'string' && Object.hasOwn(PETS, p.id) && !this.pet(p.id)) d.pets.push({ id: p.id, name: nick(p.name) || PETS[p.id].call, pt: int(p.pt, 9999), fed: str(p.fed), hug: str(p.hug), at: when(p.at) });
+    d.uoc = [str(o.uoc?.[0]), int(o.uoc?.[1], 99)]; d.vol = int(o.vol, 3) || 2;
     d.buddy = this.pet(o.buddy) ? o.buddy : '';
     this.taken = new Map();
     const src = fresh || !Array.isArray(o.plants) ? [...trees.map(([x, y]) => ({ id: native, x, y, t: 0, s: 0 })), ...flowers.map(([x, y], i) => ({ id: of('flower')[i % 3], x, y, t: 0, s: 0 }))] : rows(o.plants, 400);
@@ -100,14 +102,14 @@ export class Game {
     const f = of('furn').filter((id) => ITEMS[id].buy); this.stock = [];
     while (this.stock.length < 6) this.stock.push(...f.splice(Math.floor(r() * f.length), 1));
     this.stock.sort((a, b) => ITEMS[a].buy - ITEMS[b].buy);
-    this.asks = {};
+    this.asks = {}; const month = new Date(this.now()).getMonth() + 1, easy = (id) => ITEMS[id].w >= 14 && !ITEMS[id].rain && inMonths(ITEMS[id].m, month);
     for (const v of FOLK) if (v.wants) { // chỉ xin thứ người chơi kiếm được trong hôm đó
-      const pool = v.wants.flatMap(of).filter((id) => (ITEMS[id].kind === 'fish' ? ITEMS[id].w >= 14 : ITEMS[id].kind === 'fruit' ? id === this.isle.native : ITEMS[id].kind === 'shell' ? spots.some((s) => s.id === id) : true));
+      const pool = v.wants.flatMap(of).filter((id) => (ITEMS[id].kind === 'fish' ? easy(id) : ITEMS[id].kind === 'fruit' ? id === this.isle.native : ITEMS[id].kind === 'shell' ? spots.some((s) => s.id === id) : true));
       this.asks[v.id] = pool[Math.floor(r() * pool.length)];
     }
     const q = rng(hash('cho' + day + d.seed)), w = of('wear').filter((id) => ITEMS[id].buy); this.wears = [];
     while (this.wears.length < 8) this.wears.push(...w.splice(Math.floor(q() * w.length), 1));
-    const hot = [this.isle.native, ...of('flower'), ...kinds, ...of('fish').filter((id) => ITEMS[id].w >= 14)]; this.hot = hot[Math.floor(q() * hot.length)]; this.refill();
+    const hot = [this.isle.native, ...of('flower'), ...kinds, ...of('fish').filter(easy)]; this.hot = hot[Math.floor(q() * hot.length)]; this.refill();
     return true;
   }
 
@@ -203,9 +205,15 @@ export class Game {
   }
   pickShell(s) { const i = this.shells.indexOf(s); if (i < 0) return false; this.shells.splice(i, 1); this.d.got.push(s.n); this.add(s.id); this.ev('shell'); this.save(); return true; }
 
+  // ----- trời mưa nắng, mùa nào loài nấy, ước với sao băng
+  get weather() { return this.force ?? weather(new Date(this.now()), this.d.seed); }
+  get starry() { return this.force === 'sao' || (!this.force && starry(new Date(this.now()), this.d.seed)); }
+  live(id) { const f = ITEMS[id], t = new Date(this.now()); return inHours(f.h, t.getHours()) && inMonths(f.m, t.getMonth() + 1) && (!f.rain || this.weather === 'mua'); }
+  wish() { const u = this.d.uoc; if (u[0] !== this.d.day) { u[0] = this.d.day; u[1] = 0; } if (u[1] >= RULE.wish) return false; u[1]++; this.add('manhsao'); this.save(); return true; }
+
   // ----- câu cá
   bite(at, rnd = Math.random) {
-    const h = new Date(this.now()).getHours(), pool = Object.entries(ITEMS).filter(([, f]) => f.w && (f.at === at || f.at === 'both') && inHours(f.h, h));
+    const pool = Object.entries(ITEMS).filter(([id, f]) => f.w && (f.at === at || f.at === 'both') && this.live(id));
     let r = rnd() * pool.reduce((s, [, f]) => s + f.w, 0);
     return (pool.find(([, f]) => (r -= f.w) < 0) ?? pool[0])[0];
   }
@@ -217,7 +225,7 @@ export class Game {
 
   // ----- bắt bọ, đào đất, gõ đá, chế đồ, quà trên diều
   log(id, c = 1) { const b = this.d.book[id] ?? [0, 0], first = !b[0], best = c > b[1]; this.d.book[id] = [b[0] + 1, Math.max(b[1], c)]; if (first) this.d.xp += 10; return { id, cm: ITEMS[id].cm ? c : 0, first, best }; }
-  bug(at, rnd = Math.random) { const h = new Date(this.now()).getHours(), pool = of('bug').filter((id) => ITEMS[id].at === at && inHours(ITEMS[id].h, h)); let r = rnd() * pool.reduce((s, id) => s + ITEMS[id].w, 0); return pool.find((id) => (r -= ITEMS[id].w) < 0) ?? null; }
+  bug(at, rnd = Math.random) { const wet = this.weather === 'mua', w = (id) => ITEMS[id].w * (wet && ITEMS[id].fly ? 0.2 : 1), pool = of('bug').filter((id) => ITEMS[id].at === at && this.live(id)); let r = rnd() * pool.reduce((s, id) => s + w(id), 0); return pool.find((id) => (r -= w(id)) < 0) ?? null; } // trời mưa thì bướm trốn bớt
   net(id, rnd = Math.random) { const { cm } = ITEMS[id], r = this.log(id, Math.max(1, Math.round(cm[0] + (cm[1] - cm[0]) * (rnd() + rnd()) / 2))); this.add(id); this.ev('bug'); this.did('net'); return r; }
   dig(s, rnd = Math.random) {
     const i = this.marks.indexOf(s); if (i < 0) return null; this.marks.splice(i, 1); this.d.dug.push(s.n); this.ev('dig');

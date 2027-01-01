@@ -1,14 +1,16 @@
 // Âm thanh tự tổng hợp, không có tệp âm nào.
 let ctx = null, master = null, noiseBuf = null;
 import { songAt, playBar } from './music.js';
-export const sound = { on: true, music: true };
+export const sound = { on: true, music: true, vol: 2 };
+const loud = () => 0.55 * [0, 0.4, 1, 1.7][sound.vol];
+export function volume(v) { sound.vol = v; if (master) master.gain.value = loud(); }
 
 export function unlock() { // phải gọi trong thao tác của người chơi
   if (!sound.on) return;
   try {
     if (!ctx) {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
-      master = ctx.createGain(); master.gain.value = 0.55; master.connect(ctx.destination);
+      master = ctx.createGain(); master.gain.value = loud(); master.connect(ctx.destination);
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
@@ -48,6 +50,7 @@ const FX = {
   bite: () => { noise('lowpass', 2600, 500, 0.30, 0.14); tone('sine', 300, 120, 0.18, 0.14); tone('square', 880, 880, 0.09, 0.04, 0.02); },
   miss: () => { tone('triangle', 392, 370, 0.16, 0.08); tone('triangle', 311, 262, 0.30, 0.08, 0.16); },
   win: () => [523, 659, 784, 1047].forEach((f, i) => { tone('triangle', f, f, 0.26, 0.09, i * 0.10); tone('sine', f * 2, f * 2, 0.20, 0.025, i * 0.10); }),
+  star: () => [1760, 2217, 2637, 3520].forEach((f, i) => tone('sine', f, f * 0.98, 0.5, 0.035, i * 0.07)),
   door: () => { noise('lowpass', 500, 300, 0.12, 0.10); [880, 1175].forEach((f, i) => tone('sine', f, f, 0.35, 0.05, 0.08 + i * 0.09)); },
   clap: () => { for (let i = 0; i < 6; i++) noise('bandpass', 1500, 900, 0.05, 0.10, i * 0.18); },
   put: () => { tone('sine', 190, 120, 0.09, 0.14); noise('lowpass', 900, 500, 0.05, 0.05); },
@@ -69,6 +72,14 @@ export function music(hour) {
   if (!sound.on || !sound.music) { song = null; return; }
   const now = songAt(hour); if (!song || (song !== now && bar % 4 === 0)) { song = now; bar = 0; } if (next < ctx.currentTime) next = ctx.currentTime + 0.25;
   while (next < ctx.currentTime + 0.5) next += playBar(ctx, band, song, bar++, next);
+}
+
+// Tiếng mưa: trong nhà thì nghe đục và nhỏ
+let drip = null, pipe = null;
+export function rain(level, inside) {
+  if (!sound.on || !ctx || ctx.state !== 'running' || (!drip && !level)) return;
+  if (!drip) { const s = ctx.createBufferSource(); pipe = ctx.createBiquadFilter(); pipe.type = 'lowpass'; pipe.frequency.value = 5200; drip = ctx.createGain(); drip.gain.value = 0; s.buffer = noiseBuf; s.loop = true; s.playbackRate.value = 0.83; s.connect(pipe); pipe.connect(drip); drip.connect(master); s.start(); }
+  glide(drip.gain, level * (inside ? 0.035 : 0.055), 0.8); glide(pipe.frequency, inside ? 900 : 5200, 0.2);
 }
 
 // Tiếng sóng rì rào, to dần khi tới gần biển
