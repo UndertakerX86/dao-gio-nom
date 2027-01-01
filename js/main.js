@@ -453,7 +453,7 @@ const MEET = {
   async lung(v) {
     if (g.dealt.length) return say(v, [pickOne(v.het)]); const [id, n] = g.xin, du = g.has(id) >= n, hoc = g.d.ct.length < of('furn').filter((k) => ITEMS[k].hoc).length;
     const i = await say(v, [pickOne(v.hi), `Đưa ta ${n} ${low(id)}, ta ${hoc ? 'chỉ cho một cách chế đồ mới' : 'trả 1.500 xu'}. Bạn đang có ${g.has(id)}.`], du ? [`Đưa ${n} ${low(id)}`, 'Để tính đã'] : ['Để con đi kiếm']); if (!du || i !== 0) return;
-    const q = g.swap(); if (!q) return; v.hop = 1; emote(v, '♥\uFE0E', 2); if (q.ct) learned(q.ct); else { play('coin'); toast(`+${vnd(q.coins)} xu`); } hud(true);
+    const q = g.barter(); if (!q) return; v.hop = 1; emote(v, '♥\uFE0E', 2); if (q.ct) learned(q.ct); else { play('coin'); toast(`+${vnd(q.coins)} xu`); } hud(true);
   },
   async sen(v) {
     const L = g.lai.filter((id) => !g.dealt.includes(id)); if (!L.length) return say(v, [pickOne(v.het)]);
@@ -960,7 +960,7 @@ for (const k of ['gesturestart', 'dblclick']) document.addEventListener(k, (e) =
 
 // ----- vòng lặp
 let last = 0, label = '', hot = false;
-let stats = null; const pace = new Pace(), steps = [], jolts = [], MAY = 'daoGioNom.may', BAN = 37, HINH = ['Tự động', 'Nét nhất', 'Nhẹ máy']; let began = 0, may = {}; // may: mức hình hợp với chính máy này, lần sau vào khỏi phải dò lại
+let stats = null; const pace = new Pace(), steps = [], jolts = [], MAY = 'daoGioNom.may', BAN = 38, HINH = ['Tự động', 'Nét nhất', 'Nhẹ máy']; let began = 0, may = {}; // may: mức hình hợp với chính máy này, lần sau vào khỏi phải dò lại
 try { may = JSON.parse(store.getItem(MAY)) ?? {}; } catch { /* chưa có thì dò từ đầu */ } may = { m: [1, 2].includes(may.m) ? may.m : 0, f: may.f === 1 ? 1 : 0, v: BAN, ...(may.v === BAN ? { r: [1, 2, 3, 4, 5, 6].includes(may.r) ? may.r : 0, s: may.s > 4 && may.s < 40 ? may.s : 0 } : { r: 0, s: 0 }) }; // f: 1 là chỉ vẽ 60 khung; v: bản này nhẹ hơn nên mức đã nhớ từ bản cũ thì bỏ, dò lại
 function keepPace() { may.r = pace.rung; may.s = Math.round(pace.step * 10) / 10; try { store.setItem(MAY, JSON.stringify(may)); } catch { /* bị chặn lưu thì thôi */ } }
 function setHinh() { Object.assign(pace, { cap: may.f === 1, fixed: may.m - 1 < 0 ? -1 : (may.m - 1) * 2, step: may.s, div: 1, level: 0, rung: 0, late: 0, trial: 0, back: 0, calm: 0 }); pace.w.length = 0; if (pace.fixed >= 0) pace.level = pace.fixed; else if (may.r > (pace.fast ? 3 : 1)) pace.go(Math.min(may.r - 1, pace.rungs.length - 1)); view.ease(pace.level); }

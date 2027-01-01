@@ -2,13 +2,13 @@ import {
   PCFShadowMap, WebGLRenderer, PerspectiveCamera, OrthographicCamera, Scene, Group, Mesh, InstancedMesh, MeshLambertMaterial, MeshBasicMaterial, BufferGeometry, Float32BufferAttribute,
   DataTexture, LinearFilter, DirectionalLight, HemisphereLight, Color, Vector3, DynamicDrawUsage, NoToneMapping,
 } from '../vendor/three.min.js';
-import { O, workshop, BLOCK, DECO, FOLKS, GUESTS, TREES, NATURE, FLOWERS, BUILD, DOCK, MISC, FURN, CRITTERS, make } from './models.js';
+import { O, workshop, BLOCK, DECO, TREES, NATURE, FLOWERS, BUILD, DOCK, MISC, FURN, FRAMES, make } from './models.js';
 import { RELICS, MATS, CRAFT, TOOLS, PROPS, PLACES } from './finds.js';
 import { GOODS2 } from './goods.js';
-import { FISH, BUGS, SEA } from './convat.js';
+import { FISH, BUGS, SEA, FOLKS, GUESTS, CRITTERS } from './convat.js';
 import { RELICS2, TRANH3, CRAFT2, MATS2, CHAI } from './suutam.js';
 import { ITEMS } from './data.js';
-const GOODS = { ...MATS2, ...RELICS2, ...TRANH3, ...CRAFT2, ...FLOWERS, ...NATURE, ...RELICS, ...MATS, ...FURN, ...CRAFT, ...GOODS2 }; for (const q of [FISH, BUGS, SEA]) Object.defineProperties(GOODS, Object.getOwnPropertyDescriptors(q));
+const GOODS = { ...MATS2, ...RELICS2, ...TRANH3, ...CRAFT2, ...FLOWERS, ...NATURE, ...RELICS, ...MATS, ...FURN, ...CRAFT, ...GOODS2 }; for (const q of [FISH, BUGS, SEA, FRAMES]) Object.defineProperties(GOODS, Object.getOwnPropertyDescriptors(q));
 const LAMP = { dayden: [1.66, 2.2, .1], longden: [1.18, 1.4, .39], dentrang: [.69, 1.4, .39], densao: [.95, 1.4, .39], dentre: [.35, 1.3, .2], denda: [.78, 1.5, .3], denso: [.56, 1.4, .25], chieusao: [.46, 2.2, .1], losuoi: [.5, 1.9, .5], lonung: [.35, 1.1, .45], dendom: [.6, 1.2, .2], dencay: [1.45, 1.6, .3], dendg: [2.2, 2.2, .3], bepcui: [.4, 1.7, .3], denongsao: [1.35, 1.5, .2], bingo: [.3, 1.1, .4], caythong: [1.0, 1.9, .4] }; // món phát sáng: [cao, rộng, nhích ra trước]
 import { ICONS } from './icons.js'; // tấm ảnh nhỏ của mọi món nằm sẵn ở icons/do.webp, xếp theo đúng thứ tự này; thêm món thì nướng lại bằng View.bake()
 const ROWS = Math.ceil(ICONS.length / 8);
@@ -564,14 +564,7 @@ export class View {
     this.ghost=soft(new MeshBasicMaterial({color:'#FFF6D8',transparent:true,opacity:.5,depthWrite:false,depthFunc:6,stencilWrite:true,stencilRef:2,stencilFunc:517,stencilZPass:7681})); // khuất sau cây, sau nhà thì hiện bóng mờ
     this.pl = new Group(); this.dress(this.g.d.look); const pl = this.pl; this.crew = new Map();
     this.out.add(pl); this.folk={};
-    this.hire = (id) => { const parts = FOLKS[id] ?? GUESTS[id];
-      const pivot=id==='co'?.255:.138;
-      const feet=[[],[]],body=[];
-      for(const part of parts.flat(Infinity)){
-        let top=-Infinity;
-        for(let j=1;j<part.p.length;j+=3)top=Math.max(top,part.p[j]);
-        if(top<pivot+.01)feet[+(part.p[0]>0)].push(part);else body.push(part);
-      }
+    this.hire = (id) => { const { body, feet } = FOLKS[id] ?? GUESTS[id], pivot=id==='co'?.255:.138;
       const actor=this.folk[id]=this.face(body); actor.raw=body.filter(p=>!p.eye); this.suit(id);
       actor.feet=feet.map(parts=>{
         const foot=this.mesh(parts,actor,{mat:this.skin,shadow:false});
@@ -596,7 +589,7 @@ export class View {
   }
   suit(id) { // dân đảo mặc đồ được tặng
     const a = this.folk[id]; if (!a) return; const mac = this.g.mac(id), key = JSON.stringify(mac); if (key === (a.worn ?? '{}')) return; a.worn = key;
-    a.geometry.dispose(); a.geometry = make([a.raw.filter((p) => !(mac.ao && p.vest)), outfit(id, mac)]);
+    a.geometry.dispose(); a.geometry = make([a.raw.filter((p) => !(mac.ao && p.vest || mac.mu && p.mu)), outfit(id, mac)]);
   }
   leave(id) { const m = this.crew.get(id); if (!m) return; m.removeFromParent(); m.traverse((o) => o.geometry?.dispose()); this.crew.delete(id); }
   dress(look, pl = this.pl) { // thay đồ cho một người
@@ -607,10 +600,10 @@ export class View {
     for (const m of [pl.body, ...pl.legs, ...pl.arms]) { m.renderOrder = 1; const o = new Mesh(m.geometry, this.ghost); o.renderOrder = 5; o.frustumCulled = false; m.add(o); }
   }
   pet(id) { // các con cùng loài dùng chung khối hình
-    const c = CRITTERS[id], q = this.petGeo[id] ??= (() => { const all = [c.body, c.head].flat(Infinity), e = make(all.filter((p) => p.eye)); e.translate(0, -c.y, 0); const leg = make([c.leg]), mirror = leg.clone(), a = mirror.attributes, i = mirror.index.array; for (const k of ['position', 'normal']) for (let j = 0; j < a[k].array.length; j += 3) a[k].array[j] *= -1; for (let j = 0; j < i.length; j += 3) [i[j], i[j + 1]] = [i[j + 1], i[j]]; return { body: make(all.filter((p) => !p.eye)), eyes: e, legs: [leg, mirror], tail: c.tail && make(c.tail.parts) }; })();
+    const c = CRITTERS[id], q = this.petGeo[id] ??= (() => { const all = c.body, e = make(all.filter((p) => p.eye)); e.translate(0, -c.y, 0); const leg = make(c.leg), mirror = leg.clone(), a = mirror.attributes, i = mirror.index.array; for (const k of ['position', 'normal']) for (let j = 0; j < a[k].array.length; j += 3) a[k].array[j] *= -1; for (let j = 0; j < i.length; j += 3) [i[j], i[j + 1]] = [i[j + 1], i[j]]; return { body: make(all.filter((p) => !p.eye)), eyes: e, legs: [leg, mirror], tail: c.duoi && make(c.tail) }; })();
     const m = new Group(), put = (geo, mat, to) => { const o = new Mesh(geo, mat); o.frustumCulled = false; o.receiveShadow = true; to.add(o); return o; };
     m.pet = id; m.body = put(q.body, this.skin, m); m.eyes = put(q.eyes, this.iris, m.body); m.eyes.position.y = c.y; m.body.renderOrder = m.eyes.renderOrder = 1;
-    m.legs = c.legs.map(([x, y, z]) => { const o = put(q.legs[+(x < 0)], this.skin, m); o.position.set(x, y, z); return Object.assign(o, { y, back: z < -.1 }); }); if (q.tail) { m.tail = put(q.tail, this.skin, m.body); m.tail.position.set(...c.tail.at); } return m;
+    m.legs = c.legs.map(([x, y, z]) => { const o = put(q.legs[+(x < 0)], this.skin, m); o.position.set(x, y, z); return Object.assign(o, { y, back: z < -.1 }); }); if (q.tail) { m.tail = put(q.tail, this.skin, m.body); m.tail.position.set(...c.duoi); } return m;
   }
   drawPets(list, inside, calm) {
     for (const [k, m] of this.pets) if (!list.some((p) => p.key === k && p.id === m.pet)) { m.removeFromParent(); this.pets.delete(k); }
@@ -636,7 +629,7 @@ export class View {
       shut(m.eyes,k==='n'&&!v.talk?.08:blink(phase+(v.id==='meo'?1.6:v.id==='co'?2.2:.9)));
       m.scale.set(1.22-squash*.5,1.22+squash,1.22-squash*.5); }
   }
-  model(id) { if (id.startsWith('pet:')) { const c = CRITTERS[id.slice(4)]; return [c.body, c.head, c.legs.map(([x, y, z]) => c.leg.map((p) => ({ ...p, p: p.p.map((v, i) => (i % 3 ? v : v * Math.sign(x)) + [x, y, z][i % 3]), n: p.n.map((v, i) => (i % 3 ? v : v * Math.sign(x))), i: x < 0 ? p.i.map((_, j) => p.i[j - j % 3 + [1, 0, 2][j % 3]]) : p.i })))]; } if (ITEMS[id].kind === 'wear') return piece(id); return GOODS[id]; }
+  model(id) { if (id.startsWith('pet:')) { const c = CRITTERS[id.slice(4)]; const leg = c.leg, at = (d) => (p) => ({ ...p, p: p.p.map((v, i) => v + d[i % 3]) }); return [c.body, c.duoi ? c.tail.map(at(c.duoi)) : [], c.legs.map(([x, y, z]) => leg.map((p) => ({ ...p, p: p.p.map((v, i) => (i % 3 ? v : v * Math.sign(x)) + [x, y, z][i % 3]), n: p.n.map((v, i) => (i % 3 ? v : v * Math.sign(x))), i: x < 0 ? p.i.map((_, j) => p.i[j - j % 3 + [1, 0, 2][j % 3]]) : p.i })))]; } if (ITEMS[id].kind === 'wear') return piece(id); return GOODS[id]; }
 
   warm() { // còn ở màn tên game: cho card đồ hoạ nhận sẵn mọi khối và mọi kiểu tô, để vào chơi không phải dừng lại nạp
     const k = Object.keys(BUGS)[this.warmed = (this.warmed ?? -1) + 1]; if (k) { this.bugGeo[k] ??= make([BUGS[k]]); return; } if (this.ready) return; this.ready = true; const back = [], room = U.uRoom.value;

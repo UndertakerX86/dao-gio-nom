@@ -216,7 +216,7 @@ export class Game extends Yard {
   spend(c) { const lv = this.tiem; this.d.ti += c; if (this.tiem > lv) { this.shelves(); this.grew = TIEM[this.tiem]; } } // grew: vừa lên bậc, chờ báo
   get dealt() { return this.d.gh[0] === this.d.day ? this.d.gh.slice(1) : []; }
   deal(k) { this.d.gh = [this.d.day, ...this.dealt, k]; this.save(); }
-  swap() { // đưa đồ cho Hobnail, học một cách làm; biết hết rồi thì lấy xu
+  barter() { // đưa đồ cho Hobnail, học một cách làm; biết hết rồi thì lấy xu
     if (this.dealt.length || !this.take(...this.xin)) return null; const ct = this.learn(), coins = ct ? 0 : 1500; this.d.coins += coins; this.deal('lung'); return { ct, coins };
   }
   pot(id) { const c = ITEMS[id].price * 4; if (!this.lai.includes(id) || this.dealt.includes(id) || this.d.coins < c) return false; this.d.coins -= c; this.add(id); this.deal(id); return true; } // mua chậu hoa lai

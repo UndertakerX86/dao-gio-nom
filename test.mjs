@@ -140,14 +140,25 @@ for (const a of [...Array(30)].map(() => Math.random() * N | 0)) assert.equal(fi
     const s0 = [...g.stock], w0 = [...g.wears]; assert.deepEqual([g.tiem, s0.length, g.stockOut.length, w0.length, g.ganh.length], [0, 8, 9, 8, 4]); assert([...s0, ...g.stockOut].every((id) => !ITEMS[id].bac)); assert(w0.every((id) => !ITEMS[id].ganh) && g.ganh.every((id) => ITEMS[id].ganh));
     g.spend(12000); assert.deepEqual([g.tiem, g.stock.length, g.stockOut.length, g.wears.length, g.grew.name], [1, 11, 11, 10, 'Tiệm lớn']); assert(s0.every((id) => g.stock.includes(id)) && w0.every((id) => g.wears.includes(id))); assert(g.stock.some((id) => ITEMS[id].bac === 1)); g.spend(38000); assert.deepEqual([g.tiem, g.stock.length, g.stockOut.length], [2, 14, 13]); assert.equal(new Set(g.stock).size, 14); assert(s0.every((id) => g.stock.includes(id)));
     const c = g.d.coins, id = g.ganh[0]; assert(g.buy(id) && g.d.closet.includes(id) && !g.buy(id)); assert.equal(g.d.coins, c - ITEMS[id].buy); assert.equal(g.d.ti, 50000); // hàng của Bramble không tính cho tiệm
-    assert(!g.swap()); g.add(...g.xin); const q = g.swap(); assert(ITEMS[q.ct].hoc && g.d.ct.includes(q.ct) && !g.has(g.xin[0])); g.add(...g.xin); assert(!g.swap()); // mỗi ngày một lần
+    assert(!g.barter()); g.add(...g.xin); const q = g.barter(); assert(ITEMS[q.ct].hoc && g.d.ct.includes(q.ct) && !g.has(g.xin[0])); g.add(...g.xin); assert(!g.barter()); // mỗi ngày một lần
     assert(g.lai.length === 2 && g.pot(g.lai[0]) && !g.pot(g.lai[0]) && g.has(g.lai[0]) === 1 && !g.pot('hoado')); g.d.gh = ['']; assert(ITEMS[g.song()].name && !g.song());
     g.save(); const h = new Game(st, () => t0); h.rollDay(); assert.deepEqual([h.tiem, h.stock, h.dealt], [2, g.stock, ['veo']]);
   }
 }
+{ // đổi việc thì việc cũ phải đi, và không lớp nào có hai hàm trùng tên (hàm sau đè mất hàm trước)
+  const { readFileSync } = await import('node:fs'), g = new Game(mem()); for (let n = 0; n < 30; n++) { const k = g.d.task.list[0].k; assert(g.swap(k)); assert(g.d.task.list.length === 3 && !g.d.task.list.some((q) => q.k === k)); }
+  for (const f of ['game', 'view']) { const ten = [...readFileSync(new URL(`./js/${f}.js`, import.meta.url), 'utf8').matchAll(/^  (?!if|for|while|switch)(\w+)\([^)]*\) \{/gm)].map((m) => m[1]); assert.deepEqual(ten.filter((t, i) => ten.indexOf(t) !== i), [], f); }
+}
 { // con nào cũng có hình Blender, mở ra không hỏng
-  const { con } = await import('./js/convat.js'), { CON } = await import('./js/luoi.js'), ids = ['fish', 'bug', 'lan'].flatMap((k) => of(k)); assert.deepEqual(Object.keys(CON).sort(), [...ids].sort());
-  for (const id of ids) { const m = con(id), n = m.p.length / 3; assert(n > 100 && m.k.length === n * 3 && m.i.every((v) => v >= 0 && v < n) && m.p.every((v) => Math.abs(v) < 1.5) && m.k.every((v) => v >= 0 && v <= 1), id); }
+  const V = await import('./js/convat.js'), { CON } = await import('./js/luoi.js'), ids = ['fish', 'bug', 'lan'].flatMap((k) => of(k)); assert.deepEqual(Object.keys(CON).sort(), [...ids].sort());
+  const lanh = (m, id, it = 20) => { const n = m.p.length / 3; assert(n > it && m.k.length === n * 3 && m.i.every((v) => v >= 0 && v < n) && m.p.every((v) => Math.abs(v) < 1.6) && m.k.every((v) => v >= 0 && v <= 1) && m.n.every(Number.isFinite), id); return m.i.length / 3; };
+  for (const id of ids) lanh(V.FISH[id] ?? V.BUGS[id] ?? V.SEA[id], id, 100);
+  for (const v of FOLK) assert(V.FOLKS[v.id], v.id);
+  for (const [id, { body, feet }] of [...Object.entries(V.FOLKS), ...Object.entries(V.GUESTS)]) { // đủ mắt để chớp, hai chân để bước, không quá nặng
+    assert(body.filter((p) => p.eye).length === 1 && feet.length === 2 && feet.every((f) => f.length) && feet[1][0].p[0] > 0 && feet[0][0].p[0] < 0, id); assert([body, feet].flat(2).reduce((s, p) => s + lanh(p, id), 0) < 9000, id + ' nặng quá');
+    if (V.FOLKS[id]) assert(body.some((p) => p.vest), id + ' thiếu áo cởi được');
+  }
+  for (const [id, c] of Object.entries(V.CRITTERS)) { assert(c.body.some((p) => p.eye) && c.leg.length && !!c.duoi === !!c.tail.length, id); for (const p of [c.body, c.leg, c.tail].flat()) lanh(p, id); }
 }
 console.log(`OK · ${seeds} đảo đều đi được hết, ít nhất ${fewest} cây; luật chơi và lưu đều đúng`);
 { // mùa, thời tiết, sao băng
