@@ -614,7 +614,7 @@ async function start() {
 let looking = null, gone = false, pickRow = null, clash = false; const tkNote = (t) => { $('tkNote').textContent = t; };
 function reborn() { gone = true; mine.save = () => true; location.reload(); } // đảo trên máy vừa bị thay: không để bản đang mở ghi đè lên
 function drawAcc() {
-  const me = cloud.me, busyPick = !!pickRow; $('acc').hidden = !cloud.on || guest; $('acc').textContent = me ? 'Tài khoản' : 'Đăng nhập'; if (cloud.on) document.querySelector('.welcome').textContent = `Welcome ${me ? me.name + ' ' : ''}to Claude Entertainment`;
+  const me = cloud.me, busyPick = !!pickRow; $('acc').hidden = !cloud.on || guest; $('acc').textContent = me ? 'Tài khoản' : 'Đăng nhập'; document.querySelector('.welcome').textContent = `Welcome ${me ? me.name + ' ' : ''}to Claude Entertainment`;
   const open = !$('tk').hidden; if (open || busyPick) for (const id of ['start', 'toFriend', 'acc', 'app']) $(id).hidden = true; else { $('start').hidden = $('toFriend').hidden = false; $('app').hidden = !canApp(); }
   const need = !me?.rt; for (const e of document.querySelectorAll('.tkIn')) e.hidden = !need || busyPick; $('tkNew').hidden = !need || !!me || busyPick; $('tkOut').hidden = !me || busyPick; $('tkBack').hidden = busyPick; $('tkPick').hidden = !busyPick; $('tkName').readOnly = !!me; if (me) $('tkName').value = me.name;
 }
