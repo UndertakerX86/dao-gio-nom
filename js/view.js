@@ -634,7 +634,8 @@ export class View {
   resize() {
     const c = this.r.domElement, w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight; this.w = w; // đo khung thật: lúc xoay máy, iPhone báo innerHeight cũ làm hình bị kéo bè
     this.h = h; this.cam.aspect = U.uAspect.value = w / h;
-    this.r.setPixelRatio(Math.min(this.dpr, Math.sqrt(2.6e6 / (w * h)))); this.r.setSize(w, h, false);
+    const p = Math.min(this.dpr, Math.sqrt(2.6e6 / (w * h))), key = [w, h, p].join(); if (this.sized === key) return; this.sized = key; // cỡ y như cũ thì thôi, cấp lại khung là khựng một cái
+    this.r.setPixelRatio(p); this.r.setSize(w, h, false);
   }
   fall() { this.meteor = { t: 0, x: -.2 + Math.random() * 1.5 }; }
   season(k) { U.uLeaf.value.set(...LEAF[k]); }
