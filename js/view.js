@@ -402,6 +402,7 @@ export class View {
     for (let i = 0; i < 900 && this.tufts.length < 82; i++) { const x = r() * N, z = r() * N; if (land(x, z) > 2.9 && path(x, z) < -0.25 && pond(x, z) < -0.6 && this.g.isGrass(Math.round(x), Math.round(z))) this.tufts.push([x, z, r() * 6, 0.72 + r() * .38]); }
 
     // Keep permanent props inside the margins of existing solid footprints.
+    if (houses.length) { const [x, z] = houses[0].door, at = [x - .97, .0, z - .44]; this.hom = this.mesh(MISC.hopthu, this.out); this.flag = this.mesh(MISC.cothu, this.out, { shadow: false }); for (const m of [this.hom, this.flag]) m.position.set(...at); }
     this.trim=[];
     const add=(key,x,z,y=0,k=1,yaw=0)=>this.trim.push({key,x,y,z,k,yaw});
     for(const b of houses){
@@ -678,7 +679,7 @@ export class View {
     sun.target.position.set(X+u*R[0]+v*T[0],v*T[1],Z+u*R[2]+v*T[2]);sun.position.copy(sun.target.position).add(S);
     const c0=this.cast0,sig=this.g.d.plants.length*7+U.uGold.value+(this.g.rev??0)*99;
     if(!inside&&sun.shadow.intensity&&(Math.hypot(X-c0.x,Z-c0.z)>.7||c0.sig!==sig)){c0.x=X;c0.z=Z;c0.sig=sig;sun.shadow.needsUpdate=true;}
-    this.ghost.visible = !pl.swim; this.drawPerson(this.pl, pl, dt, s.fish, !!this.heldMesh, s.calm);
+    if (this.flag) this.flag.visible = !!s.mail; this.ghost.visible = !pl.swim; this.drawPerson(this.pl, pl, dt, s.fish, !!this.heldMesh, s.calm);
     for (const p of s.crew ?? []) { // bạn cùng chơi
       let m = this.crew.get(p.id); if (!m) this.crew.set(p.id, m = new Group()); this.dress(p.look, m); const sc = inside ? this.in : this.out; if (m.parent !== sc) sc.add(m);
       m.visible = p.in === (inside ? 1 + this.g.at : 0) && (inside || this.near(p.x, p.z, .8, 2)); if (m.visible) this.drawPerson(m, p, dt, p.fishing ? STILL : null, false, s.calm);

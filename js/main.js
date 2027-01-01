@@ -4,6 +4,7 @@ import { FEST, RACE, racePts } from './fest.js';
 import { HOUSES, WILD, findPath, key } from './island.js';
 import { Game, ROOM, NHA, KEY, isTree, size, RULE, nick, neat } from './game.js';
 import { TALK, LEVEL, PAIR } from './talk.js';
+import { DAP } from './thu.js';
 import { SKIN, HAIR, EYES, HAIRS } from './wear.js';
 import { View, turnTo, HALL, GUIDE, NEXT } from './view.js';
 import { sound, unlock, hush, play, waves, music, rain, volume } from './audio.js';
@@ -225,6 +226,7 @@ function things() {
     if (box?.still) out.push({ x: box.x, z: box.z, h: 0.2, r: 0.9, label: 'Mở quà', act: openBox }); if (kite) out.push({ x: kite.x, z: kite.z, h: 2.6, r: 3, label: 'Bắn diều', act: popKite });
   }
   for (const v of folk) out.push({ x: v.x, z: v.z, h: 0.7, r: 1.6, label: 'Nói chuyện', act: () => talk(v), who: v });
+  if (!wild && !guest && g.d.thu.length) out.push({ x: home.door[0] - 0.97, z: home.door[1] - 0.3, h: 0.9, r: g.unread ? 1 : 0.75, label: 'Đọc thư', act: () => { mailAt = null; openPanel('thu'); if (g.d.thu.length === 1 || g.unread === 1) readMail(g.d.thu.findIndex((l) => !l.doc)); } });
   if (!wild) out.push({ x: home.door[0], z: home.door[1] - 0.5, h: 0.6, r: 1.1, label: guest ? 'Vào chơi' : 'Vào nhà', act: enterHome });
   return out;
 }
@@ -438,6 +440,8 @@ async function parting(v) { // có người đang tính dọn đi: giữ lại h
 }
 
 // ----- hội thi: ba phút, mỗi con bắt được tính điểm theo độ quý
+let mailAt = null; // lá thư đang mở
+function readMail(i) { const l = g.d.thu[i]; if (!l) return; mailAt = l; const q = !l.doc ? g.open4(l) : null; g.save(); play(q ? 'win' : 'open'); if (q) { hud(true); toast(`Trong thư có ${[q.id && `${q.n > 1 ? q.n + ' ' : ''}${low(q.id)}`, q.xu && `${q.xu} xu`].filter(Boolean).join(' và ')}`, q.id || null); } drawPanel(); }
 let race = null;
 function startRace(F) { race = { F, t: RACE.time, pts: 0, n: 0 }; play('star'); toast(F.race === 'fish' ? 'Bắt đầu! Câu thật nhanh tay nhé.' : 'Bắt đầu! Nhẹ chân mà lẹ tay nhé.'); hud(); }
 function score(id) { const k = ITEMS[id].kind; if (race?.F.race !== k) return; race.n++; race.pts += racePts(ITEMS[id].price); hud(); }
@@ -533,10 +537,14 @@ function chart() { // giá khoai từng buổi từ sáng Chủ nhật tới gi�
 }
 function drawPanel() {
   const p = $('panel'), y = p.querySelector('.scroll')?.scrollTop ?? 0; let head = '', body = '', foot = ''; if (sel && !(['buy', 'book', 'try', 'craft'].includes(panel) ? ITEMS[sel] : g.has(sel) || (panel === 'gift' && clothes(giftTo).includes(sel)))) sel = null; const it = sel && ITEMS[sel];
-  if (['bag', 'wear', 'book', 'pals'].includes(panel)) head = tabs([['bag', 'Túi'], ['wear', 'Tủ đồ'], ['book', 'Sổ'], ['pals', 'Bạn bè']]); else if (panel === 'set') head = '<h2>Cài đặt</h2>'; else if (['sell', 'buy', 'nha'].includes(panel)) head = tabs([['sell', 'Bán'], ['buy', 'Mua'], ...(guest ? [] : [['nha', 'Xây nhà']])]); else if (panel === 'try') head = tabs([['try', 'Hàng mới'], ['wear', 'Tủ đồ của con']]); else if (panel === 'gift') head = `<h2>Tặng ${giftTo.name}</h2>`; else if (['task', 'pet'].includes(panel)) head = tabs([['task', 'Nhiệm vụ'], ['pet', 'Thú nuôi']]); else if (panel === 'craft') head = tabs([['bag', 'Túi'], ['craft', 'Chế đồ']]); else if (panel === 'mus') head = '<h2>Tặng bảo tàng</h2>'; else if (panel === 'emote') head = '<h2>Biểu cảm</h2>'; else if (panel === 'friend') head = '<h2>Chơi cùng bạn</h2>'; else head = '<h2>Trang trí nhà</h2>';
+  if (['bag', 'wear', 'book', 'pals'].includes(panel)) head = tabs([['bag', 'Túi'], ['wear', 'Tủ đồ'], ['book', 'Sổ'], ['pals', 'Bạn bè']]); else if (panel === 'set') head = '<h2>Cài đặt</h2>'; else if (panel === 'thu') head = `<h2>${mailAt ? 'Thư' : 'Hòm thư'}</h2>`; else if (['sell', 'buy', 'nha'].includes(panel)) head = tabs([['sell', 'Bán'], ['buy', 'Mua'], ...(guest ? [] : [['nha', 'Xây nhà']])]); else if (panel === 'try') head = tabs([['try', 'Hàng mới'], ['wear', 'Tủ đồ của con']]); else if (panel === 'gift') head = `<h2>Tặng ${giftTo.name}</h2>`; else if (['task', 'pet'].includes(panel)) head = tabs([['task', 'Nhiệm vụ'], ['pet', 'Thú nuôi']]); else if (panel === 'craft') head = tabs([['bag', 'Túi'], ['craft', 'Chế đồ']]); else if (panel === 'mus') head = '<h2>Tặng bảo tàng</h2>'; else if (panel === 'emote') head = '<h2>Biểu cảm</h2>'; else if (panel === 'friend') head = '<h2>Chơi cùng bạn</h2>'; else head = '<h2>Trang trí nhà</h2>';
   if (panel === 'bag') {
     const ids = sorted(); body = `<div class="chips"><button data-tab="craft">Chế đồ${of('furn').some((id) => g.canMake(id)) ? ' ●' : ''}</button></div>${ids.length ? grid(ids) : none('Túi còn trống. Rung cây, câu cá, bắt bọ hoặc nhặt vỏ sò ngoài bãi nhé.')}`;
     if (it) foot = info(sel, it.kind === 'furn' ? (place === 'in' ? 'Bấm “Trang trí” để đặt món này.' : 'Vào nhà mái đỏ rồi bấm “Trang trí” để đặt.') : `Bán được ${g.price(sel)} xu${it.kind === 'mat' ? ', hoặc để chế đồ' : it.kind in SHOW && !g.d.mus.includes(sel) ? ', bảo tàng chưa có' : ''}`, ['fruit', 'seed', 'flower'].includes(it.kind) ? '<button class="main" data-do="plant">Trồng</button>' : '');
+  } else if (panel === 'thu') {
+    const who = (l) => FOLK.find((v) => v.id === l.v).name, day = (l) => l.ngay.split('-').slice(1).reverse().map(Number).join('/');
+    if (mailAt) { const l = mailAt; body = `<div class="la"><p>Gửi ${g.d.name || 'bạn'},</p><p>${g.words(l)}</p><p>${who(l)}<small>${day(l)}</small></p></div>${l.tl ? `<p class="hint">Bạn đã trả lời: “${DAP[l.tl - 1]}”</p>` : l.k === 'dap' ? '' : `<h3>Viết trả lời</h3><div class="chips">${DAP.map((t, i) => `<button data-dap="${i + 1}">${t}</button>`).join('')}</div>`}`; foot = '<div></div><div class="do"><button class="main" data-do="thuLai">Xem thư khác</button></div>'; }
+    else body = g.d.thu.map((l, i) => `<button class="pal thu" data-thu="${i}">${icon('anh' + l.v)}<div><b>${who(l)}</b><small>${l.doc ? g.words(l).slice(0, 34) + '…' : l.id || l.xu ? 'Thư mới, có quà kèm theo' : 'Thư mới'}</small></div><small>${day(l)}</small></button>`).join('');
   } else if (panel === 'book') {
     const ids = of(page), n = ids.filter((id) => g.d.book[id]?.[0]).length; if (!ids.includes(sel)) sel = ids[0]; const b = g.d.book[sel]?.[0] ? g.d.book[sel] : null;
     body = `<div class="chips">${Object.entries(SHOW).map(([k, t]) => `<button data-page="${k}" aria-pressed="${k === page}">${t}</button>`).join('')}</div><div class="grid">${ids.map((id) => `<button class="cell ${g.d.book[id]?.[0] ? '' : 'dark'}" data-id="${id}" aria-pressed="${id === sel}" aria-label="${g.d.book[id]?.[0] ? ITEMS[id].name : 'Chưa gặp'}">${icon(id, g.d.mus.includes(id) ? '✓' : '')}</button>`).join('')}</div>`;
@@ -581,7 +589,7 @@ function drawPanel() {
   } else if (panel === 'set') {
     body = `<div class="sets"><button class="main" data-do="home">${guest || wild ? 'Về đảo nhà' : 'Về trang chủ'}</button>${guest || wild || !cloud.on ? '' : `<button data-do="acc">${cloud.me ? 'Tài khoản' : 'Đăng nhập'}</button>`}${wild ? '' : '<button data-do="friend">Chơi cùng bạn</button>'}<button data-do="sound">Âm thanh: ${g.d.sound ? 'Bật' : 'Tắt'}</button>${g.d.sound ? `<button data-do="vol">Âm lượng: ${['', 'Nhỏ', 'Vừa', 'To'][g.d.vol]}</button><button data-do="music">Nhạc nền: ${g.d.music ? 'Bật' : 'Tắt'}</button>` : ''}${document.documentElement.requestFullscreen ? `<button data-do="full">${document.fullscreenElement ? 'Thoát toàn màn hình' : 'Toàn màn hình'}</button>` : ''}${canApp() ? '<button data-do="app">Cài như một app</button>' : ''}<label class="sn">Sinh nhật bạn <select id="snD" aria-label="Ngày sinh"><option value="0">ngày</option>${Array.from({ length: 31 }, (_, i) => `<option ${g.d.sn?.[1] === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select><select id="snM" aria-label="Tháng sinh"><option value="0">tháng</option>${Array.from({ length: 12 }, (_, i) => `<option ${g.d.sn?.[0] === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label><button data-do="hinh">Hình: ${HINH[may.m]}</button><button data-do="meter">Số đo máy: ${stats ? 'Bật' : 'Tắt'}</button><p>${cloud.me?.rt ? 'Đảo tự lưu trên máy này và lên tài khoản của bạn.' : 'Tiến trình tự lưu trong trình duyệt của máy này. Xóa dữ liệu trang web thì đảo cũng mất.'}</p>${g.ok ? '' : '<p class="bad">Trình duyệt đang chặn lưu. Tắt chế độ ẩn danh rồi mở lại để giữ tiến trình.</p>'}</div>`;
   } else if (panel === 'emote') {
-    body = `${net && crew.size ? `<h3>Nói với bạn</h3><div class="chips">${PHRASES.map((t, i) => `<button data-say="${i}">${t}</button>`).join('')}</div><h3>Làm điệu bộ</h3>` : ''}<div class="chips">${Object.entries(EMOTES).map(([k, e]) => `<button data-emote="${k}">${e.name}</button>`).join('')}</div>`;
+    body = `<button class="main anh" data-do="anh">Chụp ảnh</button>${net && crew.size ? `<h3>Nói với bạn</h3><div class="chips">${PHRASES.map((t, i) => `<button data-say="${i}">${t}</button>`).join('')}</div><h3>Làm điệu bộ</h3>` : ''}<div class="chips">${Object.entries(EMOTES).map(([k, e]) => `<button data-emote="${k}">${e.name}</button>`).join('')}</div>`;
   } else if (panel === 'friend') {
     const list = crew.size ? `<h3>Đang có mặt</h3><p>${[...crew.values()].map((c) => c.name).join(', ')}</p>` : ''; // tên đã lọc ký tự HTML trong nick()
     if (guest) body = `<div class="opts">${list}<p>Bạn đang ở đảo ${crew.get(0)?.name ?? ''}. Rung cây, nhặt vỏ sò, câu cá thoải mái, đồ kiếm được mang về túi của mình.</p><button class="main" data-do="home">Về đảo nhà</button></div>`;
@@ -615,7 +623,7 @@ const DO = {
   adopt: () => { const p = g.adopt(petSel); if (p) { petStep(0); joy(p.id); play('win'); hud(true); toast(`${p.name} về nhà với bạn rồi!`, 'pet:' + p.id); } }, gather: () => gather(g.pet(petSel)), buddy: () => { g.d.buddy = g.d.buddy === petSel ? '' : petSel; g.save(); play('pick'); },
   craft: () => { if (g.craft(sel)) { play('win'); toast(`Chế xong ${low(sel)}! Vào nhà đặt nhé.`, sel); } },
   donate: () => { const id = sel, r = g.donate(id); if (!r) return; hall = HALLS.find((h) => h.ids.includes(id)); view.showHall(shelf()); play(r.big ? 'win' : 'coin'); hud(true); toast(r.big ? `Đủ ${r.n} hiện vật! Cụ Rùa thưởng ${r.coins.toLocaleString('vi-VN')} xu` : `Đã tặng ${low(id)}, +${r.coins} xu`, id); },
-  close: closePanel, plant: () => startPlant(sel),
+  thuLai: () => { mailAt = null; }, anh: () => { closePanel(); camera(true); }, close: closePanel, plant: () => startPlant(sel),
   sound: () => { g.d.sound = sound.on = !g.d.sound; sound.on ? unlock() : hush(); g.save(); }, full: () => { full = !document.fullscreenElement; full ? wide() : document.exitFullscreen(); }, app: howTo, meter, hinh: () => { may.m = (may.m + 1) % 3; may.r = may.s = 0; setHinh(); keepPace(); },
   build: () => { if (!g.expand()) return; play('win'); hud(true); toast(`Xây xong ${NHA[g.d.nha].name.toLowerCase()} rồi, vào coi đi con!`); },
   sell1: () => paid(g.sell(sel, 1)), sellall: () => paid(g.sell(sel, g.has(sel))),
@@ -636,6 +644,7 @@ $('panel').addEventListener('click', (e) => {
   if (b.dataset.claim) { const r = g.claim(b.dataset.claim); if (r) { play('coin'); hud(true); toast(r.streak ? `+${r.coins} xu, thêm ${r.extra} xu vì đủ 3 việc hôm nay!` : `+${r.coins} xu`); } return drawPanel(); }
   if (b.dataset.feed) { const q = g.pet(petSel); if (g.feed(q, b.dataset.feed)) { joy(q.id); hud(); toast(`${q.name} ăn ngon lành!`, b.dataset.feed); } return drawPanel(); }
   if (b.dataset.yard) { play('tap'); Object.assign(yard, { tab: b.dataset.yard, tool: null }); return pickOut(null); } if (b.dataset.tool !== undefined) { play('tap'); yard.tool = b.dataset.tool === '' ? null : +b.dataset.tool; stop(); return drawPanel(); }
+  if (b.dataset.thu) return readMail(+b.dataset.thu); if (b.dataset.dap) { if (g.answer(mailAt, +b.dataset.dap)) { play('coin'); toast('Đã gửi thư trả lời.'); } return drawPanel(); }
   if (b.dataset.page) { play('tap'); page = b.dataset.page; sel = null; return drawPanel(); }
   play('tap'); if (b.dataset.swap) g.swap(b.dataset.swap); if (b.dataset.pet) petSel = b.dataset.pet; if (b.dataset.part) { part = b.dataset.part; $('panel').querySelector('.scroll').scrollTop = 0; } if (b.dataset.look && g.wear(b.dataset.look, +b.dataset.v)) view.dress(g.d.look); if (b.dataset.wear !== undefined && g.wear(part, b.dataset.wear || null)) { play('put'); view.dress(g.d.look); }
   if (tab) { panel = tab; sel = null; pose(); $('panel').querySelector('.scroll').scrollTop = 0; }
@@ -644,6 +653,23 @@ $('panel').addEventListener('click', (e) => {
 });
 
 $('panel').addEventListener('change', (e) => { if (e.target.id === 'snD' || e.target.id === 'snM') { const a = [+$('snM').value, +$('snD').value]; g.d.sn = a[0] && a[1] ? a : null; g.save(); if (g.d.sn) { play('pick'); toast(`Đã nhớ ngày ${a[1]}/${a[0]}. Tới ngày đó cả đảo có quà.`); } return; } const n = nick(e.target.value), q = g.pet(petSel); if (e.target.id !== 'petName' || !q) return; if (n) { q.name = n; g.save(); } drawPanel(); });
+
+// ----- chụp ảnh: giấu hết nút, chọn dáng, chọn cỡ hình, lưu hoặc gửi
+let shoot = null; const CO = [['Vừa', 1, 0], ['Gần', 0.66, 0], ['Chân dung', 1, 0.8], ['Xa', 1.4, 0]]; // tên, độ xa, độ lại gần
+function camera(on) {
+  if (on) { shoot = { c: 0, snap: 0 }; calmDown(); stop(); pl.toYaw = 0; play('open'); $('dang').innerHTML = Object.entries(EMOTES).map(([k, e]) => `<button data-dang="${k}">${e.name}</button>`).join(''); $('toast').classList.remove('on'); }
+  else { shoot = null; feel(pl, null); play('close'); }
+  $('anh').hidden = !on; $('tam').hidden = true; document.body.classList.toggle('chup', on); frameUp();
+}
+function frameUp() { const [t, z, c] = CO[shoot?.c ?? 0]; $('co').textContent = t; view.toZoom = z; view.toClose = c; }
+function develop() { // dán hình lên tấm giấy trắng có ghi tên đảo và ngày
+  const w = canvas.width, h = canvas.height, m = Math.round(w * 0.022), b = Math.round(w * 0.062), c = Object.assign(document.createElement('canvas'), { width: w + 2 * m, height: h + m + b }), x = c.getContext('2d'), d = now();
+  x.fillStyle = '#FFFBEF'; x.fillRect(0, 0, c.width, c.height); x.drawImage(canvas, m, m); x.fillStyle = '#33405C'; x.textBaseline = 'middle'; x.font = `700 ${Math.round(b * 0.5)}px 'Baloo 2', sans-serif`; const y = h + m + b * 0.54; x.fillText('Đảo Gió Nồm' + (g.d.name ? ' của ' + g.d.name : ''), m * 1.4, y); x.textAlign = 'right'; x.fillText(`${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`, c.width - m * 1.4, y);
+  c.toBlob((f) => { if (!f || !shoot) return; shoot.file = new File([f], `dao-gio-nom-${Date.now()}.jpg`, { type: 'image/jpeg' }); URL.revokeObjectURL($('hinh').src); $('hinh').src = URL.createObjectURL(f); $('tam').hidden = false; $('anh').hidden = true; }, 'image/jpeg', 0.92);
+}
+$('anh').onclick = (e) => { const b = e.target.closest('button'); if (!b || !shoot) return; if (b.dataset.dang) { feel(pl, b.dataset.dang); pl.emote.t = Infinity; pl.toYaw = 0; return play('pick'); } if (b.id === 'co') { shoot.c = (shoot.c + 1) % CO.length; play('tap'); return frameUp(); } if (b.id === 'xongAnh') return camera(false); if (b.id === 'bam' && !shoot.snap) { shoot.snap = 1; play('pick'); } };
+$('chupLai').onclick = () => { $('tam').hidden = true; $('anh').hidden = false; }; $('boAnh').onclick = () => camera(false);
+$('luuAnh').onclick = async () => { const f = shoot?.file; if (!f) return; if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } } Object.assign(document.createElement('a'), { href: $('hinh').src, download: f.name }).click(); toast('Đã lưu ảnh vào máy.'); };
 
 // ----- chữ trên màn
 let coinShown = g.d.coins, toastId = 0;
@@ -656,13 +682,13 @@ function toast(text, id = null) { const t = $('toast'); t.innerHTML = (id ? icon
 let cheerId = 0; // bảng mừng hiện vài giây rồi tự tắt, không chặn đường đi
 function cheer(title, text, tag) { const c = $('catch'); c.replaceChildren(...[['b', title], ['span', text], ['i', tag]].filter((e) => e[1]).map(([k, t]) => Object.assign(document.createElement(k), { textContent: t }))); c.hidden = false; document.body.classList.add('cheer'); clearTimeout(cheerId); cheerId = setTimeout(calmDown, 4200); }
 function calmDown() { clearTimeout(cheerId); if (!document.body.classList.contains('cheer')) return; document.body.classList.remove('cheer'); $('catch').hidden = true; }
-async function prize() { hud(); if (busy || fish || panel) return; let up = null, sum = 0; for (let r; (r = g.rankUp());) { sum += r.coins; up = { ...r, pet: r.pet ?? up?.pet, id: r.id ?? up?.id }; }
+async function prize() { hud(); if (busy || fish || panel || shoot) return; let up = null, sum = 0; for (let r; (r = g.rankUp());) { sum += r.coins; up = { ...r, pet: r.pet ?? up?.pet, id: r.id ?? up?.id }; }
   if (up) { play('win'); hud(true); if (place === 'out') view.burst(pl.x, 1.6, pl.z, 18, { up: 1.8, size: 0.09 }); if (up.pet) petSel = up.pet; cheer(`Lên cấp đảo ${up.lv}!`, `+${sum.toLocaleString('vi-VN')} xu${up.id ? ` và ${low(up.id)}, đã vào tủ đồ` : ''}`, up.pet ? `Đón được ${PETS[up.pet].name} rồi, xem mục Thú nuôi` : ''); }
   if (!g.won || wild) return; g.won = false; play('win'); hud(true); await say(folk[0], ['Con quen đảo lẹ ghê! Bà gởi con chút đỉnh nè.', `Cầm ${GOAL_PRIZE} xu này sắm sửa. Còn lại cứ sống thong thả, ở đây không ai hối đâu.`]); }
 let tick = 0, aim = '';
 function holiday() { view.fest = g.fest; view.party = folk.filter((v) => g.party(v.id) && !v.shop).map((v) => v.at); }
 function morning() { // tin đầu ngày: ai mới tới, hôm nay có gì
-  if (guest || wild || mode !== 'play') return; const F = FEST[g.fest], b = folk.filter((v) => g.party(v.id)), L = [...g.news.map((id) => `${FOLK.find((v) => v.id === id).name} vừa dọn tới đảo! Qua chào một tiếng nhé.`), ...(F ? [F.race ? `Hôm nay có ${low2(F.name)}, tìm Bà Tư Cò để vào thi.` : `Hôm nay là ${F.name}! Ghé chơi từng nhà đi, ai cũng có quà.`] : []), ...b.map((v) => `Hôm nay là sinh nhật ${v.name}. Nhớ tặng quà nhé!`), ...(g.born ? [`Đêm qua vườn hoa nảy thêm ${g.born} mầm mới!`] : [])];
+  if (guest || wild || mode !== 'play') return; const F = FEST[g.fest], b = folk.filter((v) => g.party(v.id)), L = [...g.news.map((id) => `${FOLK.find((v) => v.id === id).name} vừa dọn tới đảo! Qua chào một tiếng nhé.`), ...(F ? [F.race ? `Hôm nay có ${low2(F.name)}, tìm Bà Tư Cò để vào thi.` : `Hôm nay là ${F.name}! Ghé chơi từng nhà đi, ai cũng có quà.`] : []), ...b.map((v) => `Hôm nay là sinh nhật ${v.name}. Nhớ tặng quà nhé!`), ...(g.born ? [`Đêm qua vườn hoa nảy thêm ${g.born} mầm mới!`] : []), ...(g.unread ? ['Có thư mới trong hòm trước nhà.'] : [])];
   g.news = []; g.born = 0; L.forEach((t, i) => setTimeout(() => toast(t), 900 + i * 4200));
 }
 function clock() {
@@ -698,7 +724,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (!stick.on && d > 12) { stick.on = true; const s = $('stick'); s.hidden = false; s.style.translate = `${stick.ox}px ${stick.oy}px`; }
   if (stick.on) { if (d > R) { const over = d - R; stick.ox += dx / d * over; stick.oy += dy / d * over; dx *= R / d; dy *= R / d; $('stick').style.translate = `${stick.ox}px ${stick.oy}px`; } stick.x = dx / R; stick.y = dy / R; $('knob').style.translate = `${dx}px ${dy}px`; }
 });
-const lift = (e) => { if (yard?.drag?.id === e.pointerId) return yardUp(); if (edit?.drag?.id === e.pointerId) edit.drag = null; if (e.pointerId !== stick.id) return; const tap = !stick.on && e.type === 'pointerup' && performance.now() - stick.t < 600; dropStick(); if (tap) tapAt(e.clientX, e.clientY); };
+const lift = (e) => { if (yard?.drag?.id === e.pointerId) return yardUp(); if (edit?.drag?.id === e.pointerId) edit.drag = null; if (e.pointerId !== stick.id) return; const tap = !stick.on && e.type === 'pointerup' && performance.now() - stick.t < 600; dropStick(); if (tap && !shoot) tapAt(e.clientX, e.clientY); };
 function dropStick() { Object.assign(stick, { x: 0, y: 0, id: null, on: false }); $('stick').hidden = true; }
 canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
 const MAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
@@ -706,7 +732,7 @@ addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
   if (e.ctrlKey || e.metaKey || e.altKey) return; unlock(); if (mode === 'title') { if (['Enter', 'Space'].includes(e.code) && e.target.tagName !== 'BUTTON') start(); return; }
   if (MAP[e.code]) { keys.add(MAP[e.code]); e.preventDefault(); } if (e.repeat || e.target.tagName === 'BUTTON') return;
-  if (['Enter', 'Space', 'KeyE'].includes(e.code)) { e.preventDefault(); skip ? skip() : useTarget(); } if (e.code === 'Escape') closePanel(); if (e.code === 'KeyB' && !busy && !fish) panel ? closePanel() : openPanel('bag');
+  if (['Enter', 'Space', 'KeyE'].includes(e.code)) { e.preventDefault(); skip ? skip() : shoot || useTarget(); } if (e.code === 'Escape') shoot ? camera(false) : closePanel(); if (e.code === 'KeyB' && !busy && !fish && !shoot) panel ? closePanel() : openPanel('bag');
 });
 addEventListener('keyup', (e) => keys.delete(MAP[e.code])); addEventListener('blur', () => { keys.clear(); dropStick(); });
 $('act').addEventListener('pointerdown', (e) => { e.preventDefault(); unlock(); if (mode === 'play' && !busy) useTarget(); }); // pointerdown để kéo cần không bị trễ
@@ -773,8 +799,10 @@ function frame(t) {
   requestAnimationFrame(frame); if (fit) { fit = false; view.resize(); } const ms = t - last; if (ms <= 0 || mode === 'play' && pace.skip(ms)) return; last = t; if (mode === 'play' && !document.hidden) { began ||= t; tune(ms); } const t0 = performance.now(); const dt = Math.min(0.05, pace.even(ms) / 1000); if (upright.matches) return;
   walk(dt); if (place === 'out' || net) roam(dt); for (const c of crew.values()) follow(c, dt); petStep(dt); fishing(dt); bugStep(dt); kiteStep(dt); starStep(dt); raceStep(dt); swimStep(dt); if ((tick += dt) > 0.12) { tick = 0; clock(); target = findTarget(); waves(place === 'in' ? 0.1 : clamp(1.15 - g.isle.land(pl.x, pl.z) / 11, 0.15, 1)); if (mode === 'play') music(hourNow()); }
   const f = fish, text = f ? (f.state === 'show' ? 'Cất đi' : 'Kéo!') : target?.label ?? ''; if (text !== label) { label = text; $('act').textContent = text; $('act').hidden = !text; } if (hot !== (hot = f?.state === 'bite')) $('act').classList.toggle('hot', hot);
+  if (shoot?.snap === 2) { shoot.snap = 0; if (pace.level) view.ease(pace.level); }
   if (mode === 'title') view.warm();
-  view.draw(dt, { pl, folk, fish, crew: hall ? [...crew.values()].map((c) => ({ ...c, in: null })) : [...crew.values()], bugs, subs, kite, box, pets: petsHere(), mark: goalSpot(), hour: hourNow(), calm: calm.matches, held: showing ?? fish?.id }); drawEmotes(); if (stats) stats(ms, performance.now() - t0);
+  if (shoot?.snap === 1 && pace.level) view.ease(0); // tấm ảnh thì lấy nét nhất
+  view.draw(dt, { mail: g.unread, pl, folk, fish, crew: hall ? [...crew.values()].map((c) => ({ ...c, in: null })) : [...crew.values()], bugs, subs, kite, box, pets: petsHere(), mark: goalSpot(), hour: hourNow(), calm: calm.matches, held: showing ?? fish?.id }); if (shoot?.snap === 1) { develop(); shoot.snap = 2; } drawEmotes(); if (stats) stats(ms, performance.now() - t0);
 }
 function meter() { // số đo thật của máy, để biết chậm ở đâu
   const box = $('stats'); box.textContent = 'Đang đo…'; if (box.hidden = !!stats) { stats = null; return; }
@@ -786,5 +814,5 @@ setHinh(); sound.on = g.d.sound; sound.music = g.d.music; sound.vol = g.d.vol; v
 if (guest) { const w = net.world; crew.set(0, person(0, w)); if (Array.isArray(w.crew)) for (const c of w.crew.slice(0, 6)) if (c && Number.isInteger(c.id)) crew.set(c.id, person(c.id, c)); pl.x += num(w.id, 0, 9) % 3 * 0.7; if (!free(pl.x, pl.z)) pl.x = START[0]; view.toZoom = view.zoom = 1; start(); }
 if (guest) g.marks = []; for (let i = 0; i < 24 && bugs.length < 5; i++) spawnBug();
 requestAnimationFrame((t) => { last = t; frame(t); });
-if (location.search.includes('test')) window.__t = { g, mine, wild, swim, subs, plunge, harbour, view, pl, folk, pets, stick, crew, guest, express, speak, get net() { return net; }, get fish() { return fish; }, get target() { return target; }, get mode() { return mode; }, get place() { return place; }, get panel() { return panel; }, get busy() { return busy; }, shift(ms) { clockShift += ms; view.hour = -1; g.rollDay(); }, things, bugs, spawnBug, bugNow: bugStep, enterHall, get hall() { return hall; }, get kite() { return kite; }, get box() { return box; }, kiteNow() { kiteT = 0; }, starNow() { starT = 0; }, get star() { return star; }, goTo, openPanel, closePanel, get yard() { return yard; }, get race() { return race; }, startRace, talk, census, morning, castAt, waterNear };
+if (location.search.includes('test')) window.__t = { g, camera, readMail, mine, wild, swim, subs, plunge, harbour, view, pl, folk, pets, stick, crew, guest, express, speak, get net() { return net; }, get fish() { return fish; }, get target() { return target; }, get mode() { return mode; }, get place() { return place; }, get panel() { return panel; }, get busy() { return busy; }, shift(ms) { clockShift += ms; view.hour = -1; g.rollDay(); }, things, bugs, spawnBug, bugNow: bugStep, enterHall, get hall() { return hall; }, get kite() { return kite; }, get box() { return box; }, kiteNow() { kiteT = 0; }, starNow() { starT = 0; }, get star() { return star; }, goTo, openPanel, closePanel, get yard() { return yard; }, get race() { return race; }, startRace, talk, census, morning, castAt, waterNear };
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
