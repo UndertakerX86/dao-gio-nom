@@ -8,7 +8,7 @@ import { Story, readStory } from './truyen.js';
 import { makeIsland, NATIVE, FAR, N, MID, key, rng, hash } from './island.js';
 
 const KEY = 'daoGioNom.v1', MIN = 60e3;
-export const RULE = { sprout: 15 * MIN, grown: 60 * MIN, refruit: 120 * MIN, bloom: 10 * MIN, perTree: 3, start: 300, heartGift: 3, giveBack: 2, maxPlants: 140, levels: [0, 20, 60, 130, 220], chat: 4, help: 12, gift: [3, 6, 10], daily: 3, top: 50, make: 120 * MIN, hearts: [0, 10, 30, 70, 140], museum: { 3: 400, 8: 1000, 15: 2000, 25: 4000, 36: 10000, 50: 15000, 58: 20000, 68: 30000 }, wish: 5, rock: 3, fare: 500, trips: 3, breed: 0.2, newborn: 6, gold: [20, 40, 60, 80, 100, 150, 200, 300] };
+export const RULE = { sprout: 15 * MIN, grown: 60 * MIN, refruit: 120 * MIN, bloom: 10 * MIN, perTree: 3, start: 300, heartGift: 3, giveBack: 2, maxPlants: 140, levels: [0, 20, 60, 130, 220], chat: 4, help: 12, host: 12, gift: [3, 6, 10], daily: 3, top: 50, make: 120 * MIN, hearts: [0, 10, 30, 70, 140], museum: { 3: 400, 8: 1000, 15: 2000, 25: 4000, 36: 10000, 50: 15000, 58: 20000, 68: 30000 }, wish: 5, rock: 3, fare: 500, trips: 3, breed: 0.2, newborn: 6, gold: [20, 40, 60, 80, 100, 150, 200, 300] };
 export const need = (lv) => 30 + 20 * lv; // điểm để từ cấp lv lên cấp kế
 export const LOOKS = { da: 5, toc: 5, mau: 8, mat: 4 }; // số lựa chọn: màu da, kiểu tóc, màu tóc, màu mắt
 const FIRST = { da: 1, toc: 0, mau: 0, mat: 0, mu: 'nonla', ao: 'aoba', quan: 'quankem', phu: 'khando' };
@@ -54,7 +54,7 @@ export class Game extends Yard {
     d.mus = Array.isArray(o.mus) ? [...new Set(o.mus.filter(shows))] : []; d.dug = Array.isArray(o.dug) ? o.dug.slice(0, 9).map((n) => int(n)) : []; d.hit = this.isle.rocks.map((_, i) => int(o.hit?.[i], 99));
     for (const id of Object.keys(ITEMS).filter(shows)) if (Array.isArray(o.book?.[id])) d.book[id] = [int(o.book[id][0]), int(o.book[id][1])];
     for (const k of STATS) d.stat[k] = int(o.stat?.[k]); d.tr = readStory(o.tr, !d.met, d.prize);
-    for (const f of FOLK) { const s = obj(o.folk?.[f.id]); d.folk[f.id] = { heart: int(s.heart, 99), done: str(s.done), gift: s.gift === true, pt: int(s.pt, 9999), lv: int(s.lv, RULE.levels.length - 1), chat: str(s.chat), gave: str(s.gave), saw: str(s.saw), fit: str(s.fit), le: str(s.le), mac: dressed(s.mac) }; }
+    for (const f of FOLK) { const s = obj(o.folk?.[f.id]); d.folk[f.id] = { heart: int(s.heart, 99), done: str(s.done), gift: s.gift === true, pt: int(s.pt, 9999), lv: int(s.lv, RULE.levels.length - 1), chat: str(s.chat), gave: str(s.gave), saw: str(s.saw), fit: str(s.fit), le: str(s.le), ghe: str(s.ghe), nho: (Array.isArray(s.nho) ? s.nho : []).filter((q) => Array.isArray(q) && ITEMS[q[0]]).slice(0, 3).map((q) => [q[0], int(q[1], 2), str(q[2])]), mac: dressed(s.mac) }; }
     d.closet = [...new Set([...of('wear').filter((id) => ITEMS[id].own), ...(Array.isArray(o.closet) ? o.closet.filter(isWear) : [])])];
     d.look = neat(o.look, (id) => d.closet.includes(id));
     d.xp = int(o.xp); d.lv = int(o.lv, RULE.top) || 1; const T = obj(o.task); d.task = { day: str(T.day), done: int(T.done), last: str(T.last), run: int(T.run, 9999), list: [] };
@@ -332,9 +332,14 @@ export class Game extends Yard {
   chat(vid) { const s = this.d.folk[vid], first = s.chat !== this.d.day; if (first) { s.chat = this.d.day; s.pt += RULE.chat; this.ev('chat'); } this.did('chat'); return first; }
   gift(vid, id) { // mỗi người một món một ngày; trả về độ thích 0..2
     const s = this.d.folk[vid]; if (s.gave === this.d.day || !this.take(id)) return null;
-    const like = this.taste(vid, id); s.gave = this.d.day; s.pt += RULE.gift[like] * (this.party(vid) ? 3 : 1); // sinh nhật thì quà quý gấp ba
+    const like = this.taste(vid, id); s.gave = this.d.day; s.nho = [[id, like, this.d.day], ...s.nho].slice(0, 3); s.pt += RULE.gift[like] * (this.party(vid) ? 3 : 1); // sinh nhật thì quà quý gấp ba
     this.ev('gift'); this.save(); return like;
   }
+  hosted(vid) { // tiếp bạn ở nhà mình: mỗi người một lần một ngày, về thì có quà
+    const s = this.d.folk[vid]; if (s.ghe === this.d.day) return null; s.ghe = this.d.day; s.pt += RULE.host; const q = Math.random() < 0.5 ? [this.isle.native, 3] : [of('seed')[Math.floor(Math.random() * of('seed').length)], 1]; this.add(...q); this.save(); return q;
+  }
+  memory(vid) { return this.d.folk[vid].nho.filter((q) => q[2] !== this.d.day); } // quà tặng từ hôm trước
+  away(vid) { const s = this.d.folk[vid].chat; return s ? Math.round((new Date(this.d.day) - new Date(s)) / 864e5) || 0 : 0; } // mấy ngày chưa nói chuyện
   fit(vid, id) { // dân đảo mặc món mình đưa, món đang mặc thì trả về tủ. Đồ sẵn có và quần thì không nhận
     const s = this.d.folk[vid], it = ITEMS[id]; if (!isWear(id) || it.own || it.slot === 'quan' || !this.d.closet.includes(id)) return false;
     this.d.closet.splice(this.d.closet.indexOf(id), 1); if (this.d.look[it.slot] === id) this.d.look[it.slot] = it.slot === 'ao' ? FIRST.ao : null;

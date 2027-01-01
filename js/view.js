@@ -3,7 +3,7 @@ import {
   DataTexture, LinearFilter, DirectionalLight, HemisphereLight, Color, Vector3, DynamicDrawUsage, NoToneMapping,
 } from '../vendor/three.min.js';
 import { O, workshop, BLOCK, DECO, FOLKS, GUESTS, TREES, NATURE, FLOWERS, FISH, BUILD, DOCK, MISC, FURN, CRITTERS, make } from './models.js';
-import { BUGS, SEA, RELICS, MATS, CRAFT, TOOLS, PLACES } from './finds.js';
+import { BUGS, SEA, RELICS, MATS, CRAFT, TOOLS, PROPS, PLACES } from './finds.js';
 import { GOODS2 } from './goods.js';
 import { ITEMS } from './data.js';
 const GOODS = { ...FISH, ...FLOWERS, ...NATURE, ...BUGS, ...SEA, ...RELICS, ...MATS, ...FURN, ...CRAFT, ...GOODS2 };
@@ -623,6 +623,16 @@ export class View {
       const e = p.sleep ? .078 : blink(t + p.key.length * .7 + CRITTERS[p.id].y * 9); m.eyes.scale.y = e; m.eyes.position.z = (1 - e) * .011;
     }
   }
+  drawFolk(s) { // dân đảo và khách, ngoài trời lẫn trong nhà
+    const g = this.g; for (const id in this.folk) this.folk[id].visible = false;
+    for (const v of s.folk) { const m = this.folk[v.id] ?? this.hire(v.id), home = this.place === 'in', on = !v.home && (home || this.near(v.x, v.z, .8, 2)) && !(this.close > .4 && Math.hypot(v.x - s.pl.x, v.z - s.pl.z) < 2.4); m.visible = on;  if (!on) continue; const sc = home ? this.in : this.out; if (m.parent !== sc) sc.add(m); const up = home ? 0 : g.high(v.x, v.z); if (home) this.roomAO.put(v.x, .013, v.z, .5, v.yaw, 1, 0, .40); else this.lean(v.x, v.z, .95, up); const b = !s.calm && v.speed > 0.05 ? Math.sin(v.step * 9) : 0; m.position.set(v.x, up + (home ? 0 : sink(v.z)) + Math.abs(b) * 0.06 + (v.hop > 0 && !s.calm ? Math.sin((1 - v.hop) * Math.PI) * 0.28 : 0), v.z); m.rotation.set(0, v.yaw, b * 0.07); const phase=U.uTime.value, squash=s.calm?0:Math.sin(phase*2+v.x)*.016+(v.talk?Math.sin(phase*17)*.031:0)+Math.abs(b)*.037;
+      const k = v.speed > .05 ? '' : v.act ?? '', sit = k && 'dna'.includes(k), w = s.calm || v.talk ? 0 : 1, prop = PROPS[k] ? k : k === 'a' ? g.isle.native : s.wet && !home && v.id !== 'ech' ? 'la' : ''; m.rotation.order = 'YXZ'; // đang làm gì thì ra dáng đó
+      if (sit) { m.position.y -= .10; m.rotation.x = k === 'n' ? -.16 : 0; } else if (k === 't') { m.position.y += Math.abs(Math.sin(phase * 4)) * .15 * w; m.rotation.z = Math.sin(phase * 4) * .17 * w; } else if (k === 'h') m.rotation.z = Math.sin(phase * 3) * .11 * w; else if (k === 's' || k === 'v') m.rotation.x = (k === 'v' ? .12 : .30 * Math.max(0, Math.sin(phase * 1.4 + v.x))) * w;
+      if (m.prop !== prop) { if (m.prop) m.props[m.prop].visible = false; if (prop) { const q = (m.props ??= {})[prop] ??= this.mesh([PROPS[prop] ?? this.model(prop)], m, { mat: this.skin, shadow: false }); q.visible = true; if (!PROPS[prop]) { q.scale.setScalar(.55); q.position.set(0, .33, .24); } } m.prop = prop; }
+      m.feet[0].rotation.x=sit?-1.35:b*.66;m.feet[1].rotation.x=sit?-1.35:-b*.66;
+      shut(m.eyes,k==='n'&&!v.talk?.08:blink(phase+(v.id==='meo'?1.6:v.id==='co'?2.2:.9)));
+      m.scale.set(1.22-squash*.5,1.22+squash,1.22-squash*.5); }
+  }
   model(id) { if (id.startsWith('pet:')) { const c = CRITTERS[id.slice(4)]; return [c.body, c.head, c.legs.map(([x, y, z]) => c.leg.map((p) => ({ ...p, p: p.p.map((v, i) => (i % 3 ? v : v * Math.sign(x)) + [x, y, z][i % 3]), n: p.n.map((v, i) => (i % 3 ? v : v * Math.sign(x))), i: x < 0 ? p.i.map((_, j) => p.i[j - j % 3 + [1, 0, 2][j % 3]]) : p.i })))]; } if (ITEMS[id].kind === 'wear') return piece(id); return GOODS[id]; }
 
   warm() { // còn ở màn tên game: cho card đồ hoạ nhận sẵn mọi khối và mọi kiểu tô, để vào chơi không phải dừng lại nạp
@@ -707,7 +717,7 @@ export class View {
       m.visible = p.in === (inside ? 1 + this.g.at : 0) && (inside || this.near(p.x, p.z, .8, 2)); if (m.visible) this.drawPerson(m, p, dt, p.fishing ? STILL : null, false, s.calm);
     }
     if (this.heldMesh) { this.pop = s.calm?1:Math.min(1, this.pop + dt * 4); const e = 1 + 0.35 * Math.sin(this.pop * Math.PI), id = ITEMS[s.held], q = id?.kind === 'fish' ? 1 : id?.kind === 'furn' ? 0.55 : 1.3; this.heldMesh.position.set(pl.x, 2.07 + (pl.y ?? 0), pl.z + 0.06); this.heldMesh.scale.setScalar(this.pop * e * q); this.heldMesh.rotation.set(0, Math.sin(U.uTime.value * 1.6) * 0.35, 0); }
-    this.drawPets(s.pets ?? [], inside, s.calm);
+    this.drawPets(s.pets ?? [], inside, s.calm); this.drawFolk(s);
     if (!inside) this.drawIsland(dt, s, aspect); else this.roomLight(pl);
     this.r.render(inside ? this.in : this.out, cam);
   }
@@ -830,10 +840,6 @@ export class View {
       ao(x,z,b.w*.81,b.h*.85);
     }
     for (const p of s.crew ?? []) if (!p.in && near(p.x, p.z)) this.lean(p.x, p.z, 1, p.y);
-    for (const v of s.folk) { const m = this.folk[v.id] ?? this.hire(v.id), on = near(v.x, v.z, .8, 2) && !(this.close > .4 && Math.hypot(v.x - s.pl.x, v.z - s.pl.z) < 2.4); m.visible = on;  if (!on) continue; const up=g.high(v.x,v.z); this.lean(v.x,v.z,.95,up); const b = !s.calm && v.speed > 0.05 ? Math.sin(v.step * 9) : 0; m.position.set(v.x, up + sink(v.z) + Math.abs(b) * 0.06 + (v.hop > 0 && !s.calm ? Math.sin((1 - v.hop) * Math.PI) * 0.28 : 0), v.z); m.rotation.set(0, v.yaw, b * 0.07); const phase=U.uTime.value, squash=s.calm?0:Math.sin(phase*2+v.x)*.016+(v.talk?Math.sin(phase*17)*.031:0)+Math.abs(b)*.037;
-      m.feet[0].rotation.x=b*.66;m.feet[1].rotation.x=-b*.66;
-      shut(m.eyes,blink(phase+(v.id==='meo'?1.6:v.id==='co'?2.2:.9)));
-      m.scale.set(1.22-squash*.5,1.22+squash,1.22-squash*.5); }
 
     const f = s.fish; this.bob.visible = this.line.visible = !!f && f.state !== 'show';
     if (this.bob.visible) {

@@ -1,9 +1,10 @@
 import { ITEMS, FOLK, SLOTS, EMOTES, PHRASES, PETS, TASKS, SHOW, of } from './data.js';
 import { BRUSH } from './yard.js';
 import { FEST, RACE, racePts } from './fest.js';
-import { HOUSES, WILD, findPath, key } from './island.js';
+import { HOUSES, WILD, findPath, key, N, MID } from './island.js';
 import { Game, ROOM, NHA, KEY, isTree, size, RULE, nick, neat } from './game.js';
-import { TALK, LEVEL, PAIR } from './talk.js';
+import { TALK, LEVEL } from './talk.js';
+import { NEP, doing, banter } from './nep.js';
 import { DAP } from './thu.js';
 import { STORY, stars } from './truyen.js';
 import { SKIN, HAIR, EYES, HAIRS } from './wear.js';
@@ -31,9 +32,9 @@ let hall = null, kite = null, box = null, kiteT = 40, bugT = 0; const bugs = [];
 let mode = 'title', place = 'out', panel = null, fish = null, edit = null, busy = false, target = null, clockShift = 0;
 const pl = { x: START[0], z: START[1], yaw: 0, speed: 0, step: 0, path: [], then: null };
 const doorOf = (id) => (wild ? { door: g.tent } : HOUSES.find((h) => h.id === (id === 'co' ? 'shop' : id === 'tam' ? id : '')) ?? g.homes.find((h) => h.id === id)).door;
-const folk = g.folks.map(born); function born(v) { const b = { door: doorOf(v.id) }; return { ...v, x: b.door[0], z: b.door[1] + (v.shop ? 0 : 0.4), at: b.door, yaw: 0, speed: 0, step: 0, path: [], rest: 1 + Math.random() * 3, hop: 0, talk: false, emo: '', emoT: 0 }; }
+const folk = g.folks.map(born); function born(v) { const b = { door: doorOf(v.id) }; return { ...v, x: b.door[0], z: b.door[1] + (v.shop ? 0 : 0.4), at: b.door, yaw: 0, speed: 0, step: 0, path: [], rest: 1 + Math.random() * 3, hop: 0, talk: false, emo: '', emoT: 0, di: NEP[v.id]?.di ?? 1.25, noi: '', noiT: 0, act: '', job: '.', nook: null, home: false }; }
 function census() { // có người dọn đến, dọn đi hay dời nhà
-  const old = new Map(folk.map((v) => [v.id, v])), list = g.folks.map((v) => { const o = old.get(v.id); old.delete(v.id); if (o) o.at = doorOf(v.id); return o ?? born(v); }); for (const v of old.values()) v.b?.remove(); folk.splice(0, folk.length, ...list); for (const v of folk) { v.mate = v.visit = null; v.path = []; if (!g.open(Math.round(v.x), Math.round(v.z))) [v.x, v.z] = v.at; }
+  const old = new Map(folk.map((v) => [v.id, v])), list = g.folks.map((v) => { const o = old.get(v.id); old.delete(v.id); if (o) o.at = doorOf(v.id); return o ?? born(v); }); for (const v of old.values()) v.b?.remove(); folk.splice(0, folk.length, ...list); for (const v of folk) { v.mate = v.visit = null; v.path = []; v.nook = null; v.act = ''; v.job = '.'; v.home = false; if (!g.open(Math.round(v.x), Math.round(v.z))) [v.x, v.z] = v.at; }
 }
 if (g.d.pos && free(...g.d.pos)) [pl.x, pl.z] = g.d.pos;
 const now = () => new Date(Date.now() + clockShift);
@@ -68,7 +69,7 @@ function bye(id, quiet) { const c = crew.get(id); if (!c) return; c.tag?.remove(
 function hear(m, l) { // l: khách gửi tới (khi mình là chủ); khách thì chỉ nghe chủ đảo
   const boss = !l, c = crew.get(boss ? m.id : l.id), pass = (o) => { if (!boss) net.send({ ...o, id: l.id }, l); }, spot = (c, a) => { if (!Array.isArray(a)) return; c.at = [num(a[0], -5, 55), num(a[1], -5, 55), num(a[2], -7, 7)]; const inside = num(a[3], 0, 3) | 0; if (c.in !== inside || Math.hypot(c.at[0] - c.x, c.at[1] - c.z) > 5) [c.x, c.z, c.yaw] = c.at; c.in = inside; c.fishing = !!a[4]; };
   if (m.t === 'p' && !boss) spot(c, m.a);
-  else if (m.t === 'ps' && boss && Array.isArray(m.a)) { for (const a of m.a) if (Array.isArray(a) && crew.has(a[0])) spot(crew.get(a[0]), a.slice(1)); if (Array.isArray(m.f)) folk.forEach((v, i) => { const a = m.f[i]; if (Array.isArray(a)) v.to = [num(a[0], 0, 50), num(a[1], 0, 50), num(a[2], -7, 7)]; }); }
+  else if (m.t === 'ps' && boss && Array.isArray(m.a)) { for (const a of m.a) if (Array.isArray(a) && crew.has(a[0])) spot(crew.get(a[0]), a.slice(1)); if (Array.isArray(m.f)) folk.forEach((v, i) => { const a = m.f[i]; if (Array.isArray(a)) { v.to = [num(a[0], 0, 50), num(a[1], 0, 50), num(a[2], -7, 7)]; v.home = a[3] === 'z'; v.act = typeof a[3] === 'string' && a[3].length === 1 ? a[3] : ''; } }); }
   else if (m.t === 'who' && boss && Number.isInteger(m.id) && crew.size < 8 && m.id !== net.world.id) { const n = person(m.id, m); if (c) { c.look = n.look; c.name = n.name; c.pet = n.pet; } else { crew.set(m.id, n); hello(n); } }
   else if (m.t === 'out' && boss) bye(m.id);
   else if (!c && !(m.t === 'op' && boss)) return;
@@ -84,7 +85,7 @@ const share = (o) => net?.send({ t: 'op', o }), seen = {};
 function sync(k, v, send) { const j = JSON.stringify(v); if (seen[k] === undefined || seen[k] !== j) { if (seen[k] !== undefined) send(v); seen[k] = j; } } // chỉ gửi khi có thay đổi
 setInterval(() => { // tám lần mỗi giây; máy bên kia tự nối các điểm lại cho mượt
   if (!net || mode !== 'play') return; const me = hall ? [0, 55, 0, 1, 0] : [dec(pl.x), dec(pl.z), dec(pl.yaw), here(), +!!fish];
-  if (guest) net.send({ t: 'p', a: me }); else if (crew.size) net.send({ t: 'ps', a: [[0, ...me], ...[...crew.values()].map((c) => [c.id, ...c.at.map(dec), +c.in, +c.fishing])], f: folk.map((v) => [dec(v.x), dec(v.z), dec(v.yaw)]) });
+  if (guest) net.send({ t: 'p', a: me }); else if (crew.size) net.send({ t: 'ps', a: [[0, ...me], ...[...crew.values()].map((c) => [c.id, ...c.at.map(dec), +c.in, +c.fishing])], f: folk.map((v) => [dec(v.x), dec(v.z), dec(v.yaw), v.home ? 'z' : v.act]) });
   sync('look', [g.d.look, g.d.buddy], ([look, pet]) => net.send(guest ? { t: 'look', look, pet } : { t: 'who', id: 0, name: g.d.name || 'Chủ đảo', look, pet })); if (!guest) { if (!edit) sync('room', [g.d.room, g.d.nha], ([room, nha]) => share({ k: 'room', room, nha })); if (!yard?.drag) sync('land', g.rev, () => share({ k: 'land', dat: g.d.dat, san: g.d.san, dan: g.d.dan })); sync('macs', g.world.macs, (macs) => share({ k: 'macs', macs })); }
 }, 125);
 function deck(x, z) { const k = g.isle.tile[key(Math.round(x), Math.round(z))]; return k === 3 ? 0.03 : k || !g.sea(Math.round(x), Math.round(z)) ? 0 : -0.52; } // cầu tàu thì nhô lên, dưới biển thì ngập nửa người
@@ -97,7 +98,7 @@ function follow(c, dt) { // đi mượt tới vị trí mới nhất nhận đư
 function feel(p, id) { const e = EMOTES[id]; p.emote = e ? { id, t: e.t || Infinity } : null; if (e) emote(p, e.face, e.face ? e.t || 3 : 0); }
 function express(id) {
   if (busy || fish || !EMOTES[id]) return; stop(); pl.toYaw = 0; feel(pl, id); play({ votay: 'clap', buon: 'miss', gian: 'shake' }[id] ?? 'pick'); net?.send({ t: 'e', e: id }); if (place !== 'out') return;
-  folk.filter((v) => !v.talk && Math.hypot(v.x - pl.x, v.z - pl.z) < 4.5).slice(0, 3).forEach((v, i) => setTimeout(() => { if (v.talk) return; v.path = []; v.rest = 2.5; v.toYaw = Math.atan2(pl.x - v.x, pl.z - v.z); if (!['ngu', 'buon'].includes(id)) v.hop = 1; emote(v, EMOTES[id].re, 1.8); }, 500 + i * 260)); // hàng xóm đứng gần đáp lại
+  folk.filter((v) => !v.talk && !v.home && Math.hypot(v.x - pl.x, v.z - pl.z) < 4.5).slice(0, 3).forEach((v, i) => setTimeout(() => { if (v.talk) return; v.path = []; v.rest = 2.5; v.toYaw = Math.atan2(pl.x - v.x, pl.z - v.z); if (!['ngu', 'buon'].includes(id)) v.hop = 1; emote(v, EMOTES[id].re, 1.8); }, 500 + i * 260)); // hàng xóm đứng gần đáp lại
 }
 function speak(n) { emote(pl, PHRASES[n], 3.4); play('talk', [1.2, 70 + n]); net?.send({ t: 's', n }); }
 
@@ -143,18 +144,19 @@ function walk(dt) {
 
 function roam(dt) { // dân đảo đi dạo quanh nhà, thấy người chơi thì đứng lại nhìn
   if (show) return sway(dt);
-  const near = [...(place === 'out' ? [pl] : []), ...[...crew.values()].filter((c) => !c.in)];
+  const near = [...(place === 'out' ? [pl] : []), ...[...crew.values()].filter((c) => !c.in)], hour = hourNow(); routed = false;
   for (const v of folk) {
     v.hop = Math.max(0, v.hop - dt * 2.4); let who = null, d = 99, go = false; for (const p of near) { const q = Math.hypot(p.x - v.x, p.z - v.z); if (q < d) { d = q; who = p; } }
-    v.emoT = Math.max(0, v.emoT - dt); if (guest) { const [x, z, yaw] = v.to ?? [v.x, v.z, v.yaw], q = Math.hypot(x - v.x, z - v.z), k = q ? Math.min(1, Math.min(q / 0.16, 3) * dt / q) : 0; v.x += (x - v.x) * k; v.z += (z - v.z) * k; v.speed = q > 0.05 ? 1.25 : 0; if (v.speed) v.step += dt; const m = v.talk ? Math.atan2(pl.x - v.x, pl.z - v.z) * (busy ? 0.55 : 1) : yaw; v.yaw = turnTo(v.yaw, m, 1 - Math.exp(-dt / 0.12)); continue; } if (v.mate && (v.talk || v.mate.talk || (v.chatT -= dt) < 0)) { v.mate.rest = v.rest = 3 + Math.random() * 6; v.mate.mate = null; v.mate = null; }
-    if (v.talk || d < 1.7) { if (v.talk || !who) who = pl; v.toYaw = Math.atan2(who.x - v.x, who.z - v.z) * (busy ? 0.55 : 1); if (d < 1.7 && !v.near) v.hop = 1; } else if (v.mate) { v.toYaw = Math.atan2(v.mate.x - v.x, v.mate.z - v.z); if (v.lead && Math.floor(v.chatT / 1.7) !== v.line) { v.line = Math.floor(v.chatT / 1.7); emote(v.line % 2 ? v : v.mate, pickOne(PAIR), 1.5); }
+    v.emoT = Math.max(0, v.emoT - dt); v.noiT = Math.max(0, v.noiT - dt); if (guest) { const [x, z, yaw] = v.to ?? [v.x, v.z, v.yaw], q = Math.hypot(x - v.x, z - v.z), k = q ? Math.min(1, Math.min(q / 0.16, 3) * dt / q) : 0; v.x += (x - v.x) * k; v.z += (z - v.z) * k; v.speed = q > 0.05 ? 1.25 : 0; if (v.speed) v.step += dt; const m = v.talk ? Math.atan2(pl.x - v.x, pl.z - v.z) * (busy ? 0.55 : 1) : yaw; v.yaw = turnTo(v.yaw, m, 1 - Math.exp(-dt / 0.12)); continue; } if (v.mate && (v.talk || v.mate.talk || (v.chatT -= dt) < 0)) { v.mate.rest = v.rest = 3 + Math.random() * 6; v.mate.mate = null; v.mate = null; }
+    if (!v.mate && !v.talk) turnUp(v, hour); if (v.home) { v.speed = 0; continue; } if (d < 4.5 && v.hailed !== g.d.day) hail(v);
+    if (v.talk || (d < 1.7 && !v.act)) { if (v.talk || !who) who = pl; v.toYaw = Math.atan2(who.x - v.x, who.z - v.z) * (busy ? 0.55 : 1); if (d < 1.7 && !v.near) v.hop = 1; } else if (v.mate) { v.toYaw = Math.atan2(v.mate.x - v.x, v.mate.z - v.z); if (v.lead) { const i = Math.floor((v.said += dt) / 2.5); if (i !== v.line && i < v.lines.length) { v.line = i; line(i % 2 ? v.mate : v, v.lines[i], 2.35); } }
     } else if (v.path.length) {
-      const [tx, tz] = v.path[0], q = Math.hypot(tx - v.x, tz - v.z), s = 1.25; go = true; v.toYaw = Math.atan2(tx - v.x, tz - v.z);
-      if (q < s * dt + 0.02) { v.x = tx; v.z = tz; v.path.shift(); if (!v.path.length) { v.rest = 2 + Math.random() * 6; const m = v.visit; v.visit = null; if (m && !m.talk && !m.mate && Math.hypot(m.x - v.x, m.z - v.z) < 2.6) { m.path = []; Object.assign(v, { mate: m, chatT: 9, lead: true, line: -1 }); Object.assign(m, { mate: v, chatT: 9.5, lead: false }); } } } else { v.x += (tx - v.x) / q * s * dt; v.z += (tz - v.z) / q * s * dt; }
+      const [tx, tz] = v.path[0], q = Math.hypot(tx - v.x, tz - v.z), s = v.di * (v.path.length > 12 ? 1.5 : 1); go = true; v.toYaw = Math.atan2(tx - v.x, tz - v.z);
+      if (q < s * dt + 0.02) { v.x = tx; v.z = tz; v.path.shift(); if (!v.path.length) { v.rest = 2 + Math.random() * 6; const m = v.visit; v.visit = null; if (m && !m.talk && !m.mate && Math.hypot(m.x - v.x, m.z - v.z) < 2.6) { m.path = []; const [first, lines] = banter(v.id, m.id, g.d.name, view.toWet), t = lines.length * 2.5 + 0.4; for (const [a, b] of [[v, m], [m, v]]) Object.assign(a, { mate: b, chatT: t, lead: a.id === first, lines, line: -1, said: 0 }); } } } else { v.x += (tx - v.x) / q * s * dt; v.z += (tz - v.z) / q * s * dt; }
     } else if ((v.rest -= dt) < 0) {
-      v.rest = 2; if (v.shop) v.toYaw = (Math.random() - 0.5) * 1.6; else if (Math.random() < 0.3 && visit(v)) { /* đi thăm hàng xóm */ } else { const x = Math.round(v.at[0] + (Math.random() - 0.5) * 9), y = Math.round(v.at[1] + (Math.random() - 0.5) * 9), sx = Math.round(v.x), sy = Math.round(v.z); if (g.open(x, y) && g.isle.tile[key(x, y)] === 2) v.path = findPath((a, b) => (a === sx && b === sy) || g.open(a, b), sx, sy, (a, b) => a === x && b === y, 260) ?? []; }
+      v.rest = 2; if (v.nook) atWork(v); else if (v.shop) v.toYaw = (Math.random() - 0.5) * 1.6; else if (Math.random() < 0.3 && visit(v)) { /* đi thăm hàng xóm */ } else { const x = Math.round(v.at[0] + (Math.random() - 0.5) * 9), y = Math.round(v.at[1] + (Math.random() - 0.5) * 9), sx = Math.round(v.x), sy = Math.round(v.z); if (g.open(x, y) && g.isle.tile[key(x, y)] === 2) v.path = findPath((a, b) => (a === sx && b === sy) || g.open(a, b), sx, sy, (a, b) => a === x && b === y, 260) ?? []; }
     }
-    v.near = d < 1.9; v.speed = go ? 1.25 : 0; if (go) v.step += dt; v.yaw = turnTo(v.yaw, v.toYaw ?? 0, 1 - Math.exp(-dt / 0.12));
+    v.near = d < 1.9; v.speed = go ? v.di : 0; if (go) { v.act = ''; v.step += dt * v.di / 1.25; } v.yaw = turnTo(v.yaw, v.toYaw ?? 0, 1 - Math.exp(-dt / 0.12));
   }
 }
 
@@ -184,8 +186,63 @@ async function petPlay(q) {
 }
 function gather(q) { const r = g.collect(q); if (r) { play('pick'); toast(`${q.name} tặng bạn ${r.n > 1 ? r.n + ' ' : ''}${low(r.id)}`, r.id); } return r; }
 
+let routed = false; // mỗi khung chỉ tìm đường cho một người, khỏi khựng
+function line(v, t, s = 2.6) { v.noi = t; v.noiT = s; }
+function jobOf(v, hour) { if (wild || guest || v.shop || g.party(v.id)) return '.'; let k = doing(v.id, hour); if (k === 'z' && v.up > performance.now()) k = '.'; return view.toWet && 'tnd'.includes(k) ? '.' : k; }
+function veiled(x, z) { for (let j = 1; j < 5; j++) for (let i = -1; i < 2; i++) if (g.isle.tile[key(x + i, z + j)] && !g.open(x + i, z + j)) return true; return false; } // có cây hay mái nhà che trước mặt thì đứng đó chẳng ai thấy
+function nook(v, k) { // chỗ làm việc k: [x, z, hướng nhìn]
+  const T = g.isle.tile, [hx, hz] = v.at, from = (x, z, r, n, ok) => { for (let i = 0; i < n; i++) { const a = Math.round(x + (Math.random() - 0.5) * 2 * r), b = Math.round(z + (Math.random() - 0.5) * 2 * r); if (g.open(a, b) && !veiled(a, b) && !folk.some((o) => o !== v && o.nook && Math.hypot(o.nook[0] - a, o.nook[1] - b) < 1.4)) { const y = ok(a, b); if (y !== null) return [a, b, y]; } } return null; };
+  if (k === 't') return from(MID, MID - 2, 3, 40, () => 0); const grass = (r) => from(hx, hz + 1.5, r, 40, (a, b) => (T[key(a, b)] === 2 ? (Math.random() - 0.5) * 0.9 : null));
+  if (k === 's') return v.act ? from(v.x, v.z, 3, 20, (a, b) => (T[key(a, b)] === 1 ? 0 : null)) ?? v.nook : from(MID, MID, 17, 200, (a, b) => (T[key(a, b)] === 1 ? 0 : null));
+  if (k === 'c') return from(MID, MID, 17, 240, (a, b) => { if (T[key(a, b)] === 3) return null; for (const y of [0, 0.8, -0.8, 1.57, -1.57, 2.4, -2.4]) if (g.water(a + Math.sin(y) * 1.05, b + Math.cos(y) * 1.05)) return y; return null; });
+  if (k === 'v' || k === 'n') { const L = g.d.plants.filter((p) => isTree(p) === (k === 'n') && Math.hypot(p.x - hx, p.y - hz) < 14); for (let i = 0; i < 12 && L.length; i++) { const p = pickOne(L), q = from(p.x, p.y + (k === 'n' ? 1 : 0), 1, 6, (a, b) => (a === p.x && b === p.y ? null : k === 'n' ? 0 : Math.atan2(p.x - a, p.y - b))); if (q) return q; } }
+  return grass(3.5);
+}
+function turnUp(v, hour) { // sang giờ mới thì đổi việc
+  const k = jobOf(v, hour); if (k === v.job) return; if (v.home) { v.home = false; [v.x, v.z] = v.at; v.hop = 1; } v.job = k; v.act = ''; v.path = []; v.visit = null; v.nook = k === '.' ? null : k === 'z' ? [...v.at, 0] : nook(v, k); v.rest = Math.random();
+}
+function atWork(v) { // tới chỗ chưa thì đi, tới rồi thì làm
+  const [x, z, yaw] = v.nook, q = Math.hypot(v.x - x, v.z - z);
+  if (q > 0.3) { if (routed) { v.rest = 0.05; return; } routed = true; const sx = Math.round(v.x), sy = Math.round(v.z), p = findPath((a, b) => (a === sx && b === sy) || g.open(a, b), sx, sy, (a, b) => a === x && b === z); if (p?.length) v.path = p; else if (Math.hypot(v.x - pl.x, v.z - pl.z) > 12 && Math.hypot(x - pl.x, z - pl.z) > 12) { v.x = x; v.z = z; } else v.nook = null; return; }
+  if (v.job === 'z') { v.home = true; v.noiT = v.emoT = 0; return; } v.toYaw = yaw; if (v.act && v.job === 's' && Math.random() < 0.4) v.nook = nook(v, 's'); v.act = v.job; if (Math.random() < 0.5 && !v.noiT) emote(v, { n: 'z z', h: '♪', a: '♥\uFE0E' }[v.job] ?? '', 1.5);
+}
+function settleIn() { const h = hourNow(); for (const v of folk) { turnUp(v, h); if (v.nook) { [v.x, v.z] = v.nook; v.yaw = v.toYaw = v.nook[2]; atWork(v); } } } // vừa mở game: ai đang làm gì thì đã ở đó rồi
+function hail(v) { // gặp lần đầu trong ngày thì cất tiếng chào
+  if (mode !== 'play' || busy || v.act === 'n' || v.mate || guest || wild) return; v.hailed = g.d.day; if (g.d.folk[v.id].chat === g.d.day || !g.d.stat.chat) return; v.hop = 1; line(v, `Chào ${v.shop ? 'con' : g.d.name || 'bạn'}!`, 2);
+}
+function greet(v, night) { // câu mở đầu: lâu ngày mới gặp, đang dở việc, nhớ món quà hôm trước, hoặc chuyện thường ngày
+  const T = NEP[v.id], usual = pickOne(night ? v.night : v.hi); if (!T || guest || wild) return usual; if (v.woke) { v.woke = false; return T.day; }
+  const n = g.away(v.id), old = g.memory(v.id); if (n > 2 && v.missed !== g.d.day) { v.missed = g.d.day; return T.lau.replaceAll('{n}', n); }
+  if (T.lam[v.act] && (v.asked !== v.act || Math.random() < 0.3)) { v.asked = v.act; return T.lam[v.act]; }
+  if (old.length && Math.random() < 0.35) { const q = pickOne(old); return upper(T.nho[q[1]].replaceAll('{x}', low(q[0]))); } return usual;
+}
+async function rouse(v) { // gõ cửa lúc người ta ngủ
+  if (busy) return; play('door'); if (guest) return toast(`${v.name} đang ngủ.`); if (await say(null, [`Trong nhà có tiếng ngáy khò khò. ${v.name} đang ngủ.`], ['Gọi dậy', 'Để yên cho ngủ'])) return;
+  v.up = performance.now() + 6e5; turnUp(v, hourNow()); v.woke = true; v.rest = 3; v.yaw = 0; await wait(350); await talk(v);
+}
+
+// ----- hàng xóm sang nhà mình chơi
+let khach = null, bellT = 25; // khach: người đang ngồi chơi trong nhà, là bản sao nên ngoài đảo không thấy nữa
+function usher(v) { const [x, z] = g.rm().door; khach?.b?.remove(); khach?.c?.remove(); khach = { ...v, b: null, c: null, x: x + (x > 0 ? -1 : 1), z, yaw: Math.PI, path: [], act: '', mate: null, nook: null, rest: 1.2, seen: 0, real: v }; if (!inOpen(khach.x, Math.round(khach.z))) khach.x = x; }
+async function invite(v) { await say(v, ['Được chớ! Đi liền luôn!']); await fade(() => { indoors(); usher(v); hud(); }); await say(khach, [NEP[v.id].vao]); }
+function hostStep(dt) {
+  if (hall || mode !== 'play' || net || wild) return; const idle = !busy && !panel && !edit;
+  if (!khach) { if (!idle || (bellT -= dt) > 0) return; bellT = 90; const h = hourNow(), L = h > 7 && h < 21.5 && !folk.some((v) => g.d.folk[v.id].ghe === g.d.day) ? folk.filter((v) => !v.shop && g.d.folk[v.id].lv && jobOf(v, h) !== 'z') : []; if (L.length && Math.random() < 0.6) knocked(pickOne(L)); return; }
+  const v = khach; v.hop = Math.max(0, v.hop - dt * 2.4); v.emoT = Math.max(0, v.emoT - dt); v.noiT = Math.max(0, v.noiT - dt); v.speed = 0;
+  if (v.talk) v.toYaw = Math.atan2(pl.x - v.x, pl.z - v.z);
+  else if (v.path.length) { const [x, z] = v.path[0], q = Math.hypot(x - v.x, z - v.z), s = v.di; v.toYaw = Math.atan2(x - v.x, z - v.z); if (q < s * dt + 0.02) { v.x = x; v.z = z; v.path.shift(); if (!v.path.length) look(v); } else { v.x += (x - v.x) / q * s * dt; v.z += (z - v.z) / q * s * dt; v.speed = s; v.step += dt * s / 1.25; } }
+  else if ((v.rest -= dt) < 0) { v.rest = 1.5; if (v.seen > 5) { if (idle) seeOff(); } else { const L = g.d.room.filter((f) => (f.p ?? 0) === g.at && !ITEMS[f.id].flat), f = pickOne(L), sx = Math.round(v.x), sy = Math.round(v.z), [w, d] = f ? size(f) : [1, 1]; v.f = f; v.path = findPath((a, b) => (a === sx && b === sy) || inOpen(a, b), sx, sy, f ? (a, b) => a >= f.x - 1 && a <= f.x + w && b >= f.y - 1 && b <= f.y + d && !(a === sx && b === sy) : (a, b) => Math.hypot(a - sx, b - sy) > 2) ?? []; if (!v.path.length) look(v); } }
+  v.yaw = turnTo(v.yaw, v.toYaw ?? 0, 1 - Math.exp(-dt / 0.12));
+}
+function look(v) { // đứng ngắm một món, gặp món mê thì mừng rỡ
+  const f = v.f; v.seen++; v.rest = 3.6; if (f) { const [w, d] = size(f); v.toYaw = Math.atan2(f.x + (w - 1) / 2 - v.x, f.y + (d - 1) / 2 - v.z); } const love = f && g.taste(v.id, f.id) === 2, L = NEP[v.id].ngam; if (love) { v.hop = 1; emote(v, '♥\uFE0E', 3.2); } else line(v, upper(f ? pickOne(L).replace('{x}', low(f.id)) : L[2]), 3);
+}
+async function knocked(v) { play('put'); await wait(180); play('put'); if (busy || panel || place !== 'in') return; if (await say(null, [`Cốc, cốc! ${v.name} đứng ngoài cửa, hình như muốn vô chơi.`], ['Mời vào', 'Để bữa khác nhé'])) { bellT = 1e9; return; } play('door'); usher(v); await say(khach, [NEP[v.id].vao]); }
+async function hostTalk() { const v = khach, n = g.d.room.length, i = await say(v, [n ? TALK[v.id].nha.replace('{n}', n) : 'Nhà còn trống ghê, mà trống thì tha hồ chạy!'], ['Trò chuyện', 'Tiễn bạn về', 'Cứ tự nhiên nhé']); if (!i) await chat(v.real); else if (i === 1) await seeOff(); }
+async function seeOff() { const v = khach; if (!v) return; await say(v, [NEP[v.id].ve]); const q = g.hosted(v.id); await fade(() => { v.b?.remove(); v.c?.remove(); khach = null; const o = v.real; [o.x, o.z] = [home.door[0], home.door[1] + 0.6]; o.job = '.'; o.nook = null; o.act = ''; }); if (q) { play('pick'); toast(`${v.name} tặng bạn ${q[1] > 1 ? q[1] + ' ' : ''}${low(q[0])}`, q[0]); } await closer(v.real); hud(); }
+
 function visit(v) { // đi tới gần một người khác để tán gẫu; xa nhà quá thì lần sau đi dạo sẽ quay về
-  const m = pickOne(folk.filter((o) => o !== v && !o.mate && !o.talk)), sx = Math.round(v.x), sy = Math.round(v.z); if (!m) return false;
+  const m = pickOne(folk.filter((o) => o !== v && !o.mate && !o.talk && !o.home && !o.visit && o.act !== 'n' && o.act !== 'c' && Math.hypot(o.x - v.x, o.z - v.z) < 15)), sx = Math.round(v.x), sy = Math.round(v.z); if (!m) return false;
   const path = findPath((a, b) => (a === sx && b === sy) || g.open(a, b), sx, sy, (a, b) => { const d = Math.hypot(a - m.x, b - m.z); return d > 1.1 && d < 2; }); if (!path?.length) return false; v.path = path; v.visit = m; return true;
 }
 function emote(v, text, t = 1.6) { v.emo = text; v.emoT = t; }
@@ -196,7 +253,7 @@ function put(b, text, x, y, z) { // không đọc innerWidth ở đây: mỗi l�
 }
 function drawEmotes() { // bong bóng trên đầu: "!" là đang có chuyện nhờ mình; bạn cùng chơi thì có thêm tên
   const off = mode !== 'play' || panel || busy || hall, inside = place === 'in';
-  for (const v of folk) put(bub(v, 'b'), inside || off || Math.hypot(v.x - pl.x, v.z - pl.z) > 9 ? '' : v.emoT > 0 ? v.emo : g.ask(v.id) && v.told !== g.d.day ? '!' : '', v.x, v.id === 'tam' ? 2.05 : v.id === 'buoi' || v.id === 'gung' ? 1.9 : 1.75, v.z);
+  for (const v of khach && inside ? [khach] : folk) if (v.home) { put(bub(v, 'c', 'say'), '', 0, 0, 0); put(bub(v, 'b'), off || inside || Math.hypot(v.x - pl.x, v.z - pl.z) > 7 ? '' : 'z z z', v.at[0] + 0.5, 2.2, v.at[1] - 0.6); } else { const far = off || (inside && v !== khach) || Math.hypot(v.x - pl.x, v.z - pl.z) > 9, top = v.id === 'tam' ? 2.05 : v.id === 'buoi' || v.id === 'gung' ? 1.9 : 1.75, says = !far && v.noiT > 0; put(bub(v, 'c', 'say'), says ? v.noi : '', v.x, top, v.z); put(bub(v, 'b'), far || says ? '' : v.emoT > 0 ? v.emo : v !== khach && g.ask(v.id) && v.told !== g.d.day ? '!' : '', v.x, top, v.z); }
   for (const p of pets.values()) put(bub(p, 'b', 'say'), off || p.in !== here() ? '' : p.emoT > 0 ? p.emo : p.sleep ? 'z z' : p.pet && g.ready(p.pet) && Math.hypot(p.x - pl.x, p.z - pl.z) < 9 ? '♥\uFE0E' : '', p.x, 0.85, p.z);
   put(bub(pl, 'b', 'say'), !off && pl.emoT > 0 ? pl.emo : '', pl.x, 1.95, pl.z);
   for (const c of crew.values()) { const near = !off && c.in === here(), talk = near && c.emoT > 0; put(bub(c, 'b', 'say'), talk ? c.emo : '', c.x, 1.95, c.z); put(bub(c, 'tag', 'tag'), near && !talk ? c.name : '', c.x, 1.95, c.z); }
@@ -211,7 +268,7 @@ function things() {
   }
   if (place === 'in') {
     const q = hall ? ROOM : g.rm(), back = !hall && g.at; out.push({ x: q.door[0], z: q.door[1] + 0.3, h: 0, r: 0.8, label: back ? 'Phòng trước' : 'Ra ngoài', act: back ? () => goRoom(g.at - 1) : leaveHome });
-    if (q.next) out.push({ x: q.next[0], z: q.next[1], h: 0.5, r: 1.2, label: 'Phòng bên', act: () => goRoom(g.at + 1) }); return out;
+    if (q.next) out.push({ x: q.next[0], z: q.next[1], h: 0.5, r: 1.2, label: 'Phòng bên', act: () => goRoom(g.at + 1) }); if (khach && !hall) out.push({ x: khach.x, z: khach.z, h: 0.7, r: 1.5, label: 'Nói chuyện', act: hostTalk, who: khach }); return out;
   }
   if (pl.swim) return out.concat(subs.map((b) => ({ x: b.x, z: b.z, h: 0, r: 1.1, label: 'Lặn bắt', act: () => plunge(b) })));
   for (const p of g.d.plants) {
@@ -229,7 +286,7 @@ function things() {
     if (g.broken) out.push({ x: g.isle.dock.x, z: g.isle.dock.y0 + 1.7, h: 0.1, r: 1.2, label: 'Xem bến tàu', act: wreck }); else out.push({ x: g.isle.dock.x + 0.5, z: g.isle.dock.y1 - 1, h: 0.5, r: 0.95, label: 'Lên thuyền', act: wild ? sailHome : harbour });
     if (box?.still) out.push({ x: box.x, z: box.z, h: 0.2, r: 0.9, label: 'Mở quà', act: openBox }); if (kite) out.push({ x: kite.x, z: kite.z, h: 2.6, r: 3, label: 'Bắn diều', act: popKite });
   }
-  for (const v of folk) out.push({ x: v.x, z: v.z, h: 0.7, r: 1.6, label: 'Nói chuyện', act: () => talk(v), who: v });
+  for (const v of folk) if (v.home) out.push({ x: v.at[0], z: v.at[1] - 0.5, h: 0.6, r: 1.1, label: 'Gõ cửa', act: () => rouse(v), low: true }); else out.push({ x: v.x, z: v.z, h: 0.7, r: 1.6, label: 'Nói chuyện', act: () => talk(v), who: v });
   if (!wild && !guest && g.d.thu.length) out.push({ x: home.door[0] - 0.97, z: home.door[1] - 0.3, h: 0.9, r: g.unread ? 1 : 0.75, label: 'Đọc thư', act: () => { mailAt = null; openPanel('thu'); if (g.d.thu.length === 1 || g.unread === 1) readMail(g.d.thu.findIndex((l) => !l.doc)); } });
   if (!wild) out.push({ x: home.door[0], z: home.door[1] - 0.5, h: 0.6, r: 1.1, label: guest ? 'Vào chơi' : 'Vào nhà', act: enterHome });
   return out;
@@ -437,7 +494,7 @@ function aside(v) { // bước sang bên cạnh để cả hai cùng thấy mặ
 async function talk(v) {
   if (busy) return; const night = hourNow() >= 19 || hourNow() < 5; aside(v);
   if (wild) return stranger(v); if (!guest && g.d.di === v.id) return parting(v);
-  const want = g.ask(v.id), F = FEST[g.fest], treat = F?.gifts && g.feast(v.id), hi = treat ? pickOne(F.hi) : g.party(v.id) ? `Hôm nay là sinh nhật ${v.name} đó! ${g.d.folk[v.id].gave === g.d.day ? 'Quà của bạn là vui nhất luôn.' : 'Có bạn tới là vui rồi.'}` : pickOne(night ? v.night : v.hi), lines = [v.id === 'co' && !g.d.stat.sell ? v.hi[1] : hi], menu = [];
+  const want = g.ask(v.id), F = FEST[g.fest], treat = F?.gifts && g.feast(v.id), hi = treat ? pickOne(F.hi) : g.party(v.id) ? `Hôm nay là sinh nhật ${v.name} đó! ${g.d.folk[v.id].gave === g.d.day ? 'Quà của bạn là vui nhất luôn.' : 'Có bạn tới là vui rồi.'}` : greet(v, night), lines = [v.id === 'co' && !g.d.stat.sell ? v.hi[1] : hi], menu = [];
   if (treat) { await say(v, [hi]); await receive(treat); lines[0] = pickOne(night ? v.night : v.hi); }
   if (v.id === 'co' && F?.race && !race) { lines.push(`Hôm nay có ${low2(F.name)}! Mỗi lượt ba phút, ${F.race === 'fish' ? 'câu' : 'bắt'} được càng nhiều con quý càng nhiều điểm. Kỷ lục của con là ${g.d.cup[F.race]} điểm.`); menu.push(['Vào thi luôn', () => startRace(F)]); }
   if (!guest && v.id === 'co') {
@@ -445,10 +502,12 @@ async function talk(v) {
   } else if (!guest && g.d.tr.c === 5 && g.d.tr.nghe === 5 && !g.d.tr.moi.includes(v.id)) menu.push(['Mời dự đêm hội', async () => { g.invited(v.id); v.hop = 1; emote(v, '♥\uFE0E', 3); play('win'); await say(v, [pickOne(['Đêm hội hả? Mình tới liền, tới sớm nhất luôn!', 'Lâu lắm rồi đảo mới có hội. Mình đem thêm đồ ăn nha!', 'Cho mình nhảy một bài được không? Không cho cũng nhảy.'])]); }]);
   if (v.id === 'co') menu.push(['Bán đồ', () => openPanel('sell')], ['Mua đồ', () => openPanel('buy')]); if (v.tailor) menu.push(['Thử đồ mới', () => openPanel('try')], ['Mở tủ đồ', () => openPanel('wear')]);
   if (want) { lines.push(v.ask.replace('{x}', one(want))); v.told = g.d.day; if (g.has(want)) menu.push([`Đưa ${one(want)}`, () => help(v, want)]); }
+  if (!guest && !net && NEP[v.id] && g.d.folk[v.id].lv && g.d.folk[v.id].ghe !== g.d.day) menu.push(['Qua nhà mình chơi', () => invite(v)]);
   menu.push(['Trò chuyện', () => chat(v)], ['Tặng quà', () => { giftTo = v; if (g.d.folk[v.id].gave === g.d.day && !clothes(v).length) return say(v, [TALK[v.id].roi]); openPanel('gift'); }], [v.shop ? 'Con chào ạ' : want && !g.has(want) ? 'Để mình đi kiếm' : 'Chào nhé', () => {}]);
   await menu[await say(v, lines, menu.map((m) => m[0]))][1](); prize();
 }
-let giftTo = null;
+let giftTo = null; const VIEC = { t: 'đang tập thể dục', c: 'đang câu cá', v: 'đang tưới hoa', d: 'đang đọc sách', h: 'đang hát', a: 'đang ăn', n: 'đang nằm nghỉ', s: 'đang nhặt vỏ sò' };
+function awake() { return folk.filter((v) => !v.home); }
 
 // ----- cốt truyện: bà Heron kể mở đầu từng chương, góp đồ, rồi đêm hội
 async function open4() { const s = g.opening(); if (!s) return; await say(folk[0], s.open); play('win'); if (s.gift) toast(`${ITEMS[s.gift[0]].name}${s.gift[1] > 1 ? ' ×' + s.gift[1] : ''} đã vào túi`, s.gift[0]); cheer(`Chương ${g.d.tr.c}: ${s.name}`, s.steps[0].text, 'Chạm ô việc ở góc trên để xem hết'); hud(); }
@@ -462,7 +521,7 @@ async function concert() { // cả đảo tụ lại nghe Cicada hát; chạm m�
   if (net) return toast('Đang có bạn chơi cùng. Đóng đảo rồi mình mở hội nhé.'); const [dx, dz] = folk[0].at, room = (x, z) => { let n = 0; for (let j = -2; j <= 5; j++) for (let i = -4; i <= 4; i++) n += g.open(x + i, z + j); return n - Math.hypot(x - dx, z - dz) * 0.3; };
   let best = null; for (let j = 2; j < 16; j++) for (let i = -12; i <= 12; i++) { const x = dx + i, z = dz + j, s = room(x, z); if (g.open(x, z) && (!best || s > best[0])) best = [s, x, z]; } const [, cx, cz] = best;
   const seats = [[-1.8, 0.1], [1.8, 0.1], [1.9, 1.5], [-2.9, 0.9], [-1.2, -1.3], [1.2, -1.3], [3, 1], [0, -1.7], [-2.5, -0.9], [2.5, -0.9], [-3.4, 2], [3.4, 2.1]].map(([i, j]) => [cx + i, cz + j]).filter((s) => free(...s));
-  await fade(() => { closePanel(); stop(); show = { t: 0, beat: 0, x: cx, z: cz }; folk.forEach((v, i) => { const s = seats[i]; v.path = []; v.mate = v.visit = null; if (s) [v.x, v.z] = s; v.yaw = Math.atan2(cx - v.x, cz - v.z); }); Object.assign(VEO, { x: cx, z: cz }); pl.x = cx - 1.2; pl.z = cz + 1.7; if (!free(pl.x, pl.z)) { pl.x = cx - 0.9; pl.z = cz + 1; } pl.yaw = pl.toYaw = Math.PI * 0.8; view.toZoom = 0.82; bugs.length = 0; view.jump = true; holiday(); hud(); });
+  await fade(() => { closePanel(); stop(); show = { t: 0, beat: 0, x: cx, z: cz }; folk.forEach((v, i) => { const s = seats[i]; v.home = false; v.act = ''; v.job = '.'; v.nook = null; v.noiT = 0; v.path = []; v.mate = v.visit = null; if (s) [v.x, v.z] = s; v.yaw = Math.atan2(cx - v.x, cz - v.z); }); Object.assign(VEO, { x: cx, z: cz }); pl.x = cx - 1.2; pl.z = cz + 1.7; if (!free(pl.x, pl.z)) { pl.x = cx - 0.9; pl.z = cz + 1; } pl.yaw = pl.toYaw = Math.PI * 0.8; view.toZoom = 0.82; bugs.length = 0; view.jump = true; holiday(); hud(); });
   await say(VEO, ['Chào cả đảo! Mình là Cicada, đi đâu cũng nghe người ta nhắc tên đảo này.', 'Bài này mình viết trên thuyền, lúc thấy đèn đảo từ xa. Hát cho mọi người nghe nha!']);
   busy = true; VEO.talk = true; show.on = true; document.body.classList.add('talking'); feel(pl, 'nhay'); pl.emote.t = Infinity; let over = false; const end = new Promise((r) => { skip = () => { if (show.t > 1) { over = true; r(); } }; });
   for (const l of LYRIC) { toast('♪ ' + l); await Promise.race([wait(5100), end]); if (over) break; } skip = null; VEO.talk = show.on = false; feel(pl, 'votay'); play('clap'); for (const v of folk) { v.hop = 1; emote(v, '♥\uFE0E', 3); } await wait(1500);
@@ -526,14 +585,15 @@ let showing = null;
 // ----- vào nhà, trang trí
 async function fade(fn) { busy = true; $('fade').classList.add('on'); play('door'); await wait(230); fn(); await wait(60); $('fade').classList.remove('on'); busy = false; }
 function atDoor() { const [x, z] = g.rm().door; pl.x = x; pl.z = z; pl.yaw = pl.toYaw = Math.PI; stop(); }
-function enterHome() { fade(() => { place = 'in'; hall = null; g.at = 0; view.showHall(null); atDoor(); view.refreshRoom(); view.setPlace('in'); hud(); }); }
-function goRoom(p) { const back = p < g.at; fade(() => { g.at = p; atDoor(); if (back) { [pl.x, pl.z] = g.rm().next; pl.yaw = pl.toYaw = -Math.PI / 2; } view.refreshRoom(); view.jump = true; }); }
-function leaveHome() { fade(() => { place = 'out'; [pl.x, pl.z] = hall ? [g.isle.dock.x, g.isle.dock.y1 - 1] : [home.door[0], home.door[1] + 0.2]; hall = null; view.showHall(null); pl.yaw = pl.toYaw = 0; stop(); view.setPlace('out'); hud(); }); }
+function indoors() { place = 'in'; hall = null; g.at = 0; view.showHall(null); atDoor(); view.refreshRoom(); view.setPlace('in'); bellT = Math.min(bellT, 1e9) > 1e8 ? bellT : 18 + Math.random() * 20; }
+function enterHome() { fade(() => { indoors(); hud(); }); }
+function goRoom(p) { const back = p < g.at; fade(() => { g.at = p; atDoor(); if (back) { [pl.x, pl.z] = g.rm().next; pl.yaw = pl.toYaw = -Math.PI / 2; } view.refreshRoom(); view.jump = true; if (khach) { const n = khach.seen; usher(khach.real); khach.seen = n; } }); }
+async function leaveHome() { if (khach && !hall) await seeOff(); fade(() => { place = 'out'; [pl.x, pl.z] = hall ? [g.isle.dock.x, g.isle.dock.y1 - 1] : [home.door[0], home.door[1] + 0.2]; hall = null; view.showHall(null); pl.yaw = pl.toYaw = 0; stop(); view.setPlace('out'); hud(); }); }
 function startEdit() { if (place === 'out') return startYard(); atDoor(); edit = { f: null, drag: null }; openPanel('edit'); }
 
 // ----- trang trí ngoài vườn: bày đồ, lát đường, đào nước, đắp đồi. Chạm đất trống thì vẫn đi lại được
 let yard = null; // tab: do | lat | dao; tool: mã trong BRUSH, null là đi tới
-const stand = () => [pl, ...folk, ...[...crew.values()].filter((c) => !c.in)].map((q) => [Math.round(q.x), Math.round(q.z)]);
+const stand = () => [pl, ...folk.filter((v) => !v.home), ...[...crew.values()].filter((c) => !c.in)].map((q) => [Math.round(q.x), Math.round(q.z)]);
 function startYard() { yard = { tab: 'do', tool: null, f: null, drag: null }; openPanel('yard'); }
 function pickOut(f) { yard.f = view.holding = f; if (f) view.aim(f.x, f.y, ...size(f)); else view.aim(); drawPanel(); }
 function outAt(sx, sy) { const p = view.ground(sx, sy); if (!p) return null; const [x, y] = p.map(Math.round), on = g.d.san.filter((f) => g.covers(f, x, y)).sort((a, b) => !!ITEMS[a.id].flat - !!ITEMS[b.id].flat)[0]; if (on) return on;
@@ -611,7 +671,7 @@ function drawPanel() {
     if (mac.length && !guest) body += `<h3>${v.name} đang mặc</h3>${grid(mac, () => '')}`; if (mine.length) body += `<h3>Đồ trong tủ, đưa là mặc luôn</h3>${grid(mine, () => '')}`;
     if (it) foot = it.kind === 'wear' ? info(sel, mac.includes(sel) ? `${v.name} đang mặc món này` : `${SLOTS[it.slot]}, lấy lại lúc nào cũng được`, `<button class="main" data-do="gift">${mac.includes(sel) ? 'Lấy lại' : 'Đưa mặc'}</button>`) : info(sel, 'Mỗi ngày tặng mỗi người một món', '<button class="main" data-do="gift">Tặng</button>');
   } else if (panel === 'pals') {
-    body = folk.map((v) => { const s = g.d.folk[v.id], a = RULE.levels[s.lv], b = RULE.levels[s.lv + 1], w = b ? clamp((s.pt - a) / (b - a), 0.04, 1) : 1; return `<div class="pal">${icon('anh' + v.id)}<div><b>${v.name}</b><small>${LEVEL[s.lv]}${s.chat === g.d.day ? ' · đã trò chuyện' : ''}${s.gave === g.d.day ? ' · đã tặng quà' : ''}${g.party(v.id) ? ' · hôm nay sinh nhật!' : ` · sinh nhật ${v.sn[1]}/${v.sn[0]}`}</small><i style="--w:${Math.round(w * 100)}%"></i><small>Thích ${v.like.map((k) => ({ fish: 'cá', fruit: 'trái cây', flower: 'hoa', shell: 'vỏ sò', seed: 'hạt giống', junk: 'đồ lạ', bug: 'bọ', relic: 'đồ cổ', mat: 'vật liệu', lan: 'đồ biển' })[k]).join(', ')}</small></div></div>`; }).join('');
+    body = folk.map((v) => { const s = g.d.folk[v.id], a = RULE.levels[s.lv], b = RULE.levels[s.lv + 1], w = b ? clamp((s.pt - a) / (b - a), 0.04, 1) : 1; return `<div class="pal">${icon('anh' + v.id)}<div><b>${v.name}</b><small>${NEP[v.id] ? `${NEP[v.id].tinh} · ${v.home ? 'đang ngủ' : VIEC[v.act] ?? 'đang đi dạo'}<br>` : ''}${LEVEL[s.lv]}${s.chat === g.d.day ? ' · đã trò chuyện' : ''}${s.gave === g.d.day ? ' · đã tặng quà' : ''}${g.party(v.id) ? ' · hôm nay sinh nhật!' : ` · sinh nhật ${v.sn[1]}/${v.sn[0]}`}</small><i style="--w:${Math.round(w * 100)}%"></i><small>Thích ${v.like.map((k) => ({ fish: 'cá', fruit: 'trái cây', flower: 'hoa', shell: 'vỏ sò', seed: 'hạt giống', junk: 'đồ lạ', bug: 'bọ', relic: 'đồ cổ', mat: 'vật liệu', lan: 'đồ biển' })[k]).join(', ')}</small></div></div>`; }).join('');
   } else if (panel === 'task') {
     const r = g.rank, T = g.d.task, left = RULE.daily - g.today, bar = (a, b) => `<i style="--w:${Math.round(clamp(a / b, 0, 1) * 100)}%"></i>`;
     body = `<div class="pal lv"><em>${r.lv}</em><div><b>Cấp đảo ${r.lv}</b>${bar(r.xp, r.need)}<small>${r.lv < RULE.top ? `Còn ${r.need - r.xp} điểm nữa lên cấp ${r.lv + 1}` : 'Cấp cao nhất rồi!'}</small></div></div>${guest || wild || !g.chapter ? '' : story()}
@@ -750,8 +810,8 @@ function clock() {
 function goalSpot() { // chỗ cần tới cho việc đang làm: [x, z, độ cao mũi tên]
   let k = aimed?.k; if (!k || guest || wild || pl.swim || show || place === 'in' || mode !== 'play') return null; const s = folk[0], close = (a) => a.reduce((b, v) => (!b || Math.hypot(v.x - pl.x, v.z - pl.z) < Math.hypot(b.x - pl.x, b.z - pl.z) ? v : b), null);
   if (k === 'nghe' || k === 'hoi' || aimed.ready) return [s.x, s.z, 1.65]; if (k === 'xa') k = 'mus'; if (k === 'gop5') k = 'shake'; if (k === 'gop2') k = g.has('canhgo') < 6 ? 'shake' : 'rock';
-  if (k === 'rock') { const b = close(g.isle.rocks.filter((_, i) => g.left(i)).map(([x, z]) => ({ x, z }))); return b && [b.x, b.z, 1.1]; } if (k === 'quen' || k === 'moi') { const v = close(folk.filter((v) => (k === 'quen' ? !g.d.folk[v.id].lv : v.id !== 'co' && !g.d.tr.moi.includes(v.id)))); return v && [v.x, v.z, 1.9]; }
-  if (k === 'sell' || k === 'buy') return [s.x, s.z, 1.65]; if (k === 'dress') return [folk[1].x, folk[1].z, 2.0]; if (k === 'chat') { const v = folk.slice(2).sort((a, b) => Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z))[0]; return [v.x, v.z, 1.9]; } if (k === 'place') return [home.door[0], home.door[1] - 0.1, 1.5];
+  if (k === 'rock') { const b = close(g.isle.rocks.filter((_, i) => g.left(i)).map(([x, z]) => ({ x, z }))); return b && [b.x, b.z, 1.1]; } if (k === 'quen' || k === 'moi') { const v = close(awake().filter((v) => (k === 'quen' ? !g.d.folk[v.id].lv : v.id !== 'co' && !g.d.tr.moi.includes(v.id)))); return v && [v.x, v.z, 1.9]; }
+  if (k === 'sell' || k === 'buy') return [s.x, s.z, 1.65]; if (k === 'dress') return [folk[1].x, folk[1].z, 2.0]; if (k === 'chat') { const L = awake().filter((v) => !v.shop), v = (L.length ? L : folk.slice(0, 2)).sort((a, b) => Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z))[0]; return [v.x, v.z, 1.9]; } if (k === 'place') return [home.door[0], home.door[1] - 0.1, 1.5];
   if (k === 'net') { const b = bugs.filter((b) => !b.flee).sort((a, b) => Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z))[0]; return b && [b.x, b.z, b.y + 0.6]; }
   if (k === 'dig') { const m = g.marks.reduce((a, b) => (!a || Math.hypot(b.x - pl.x, b.y - pl.z) < Math.hypot(a.x - pl.x, a.y - pl.z) ? b : a), null); return m && [m.x, m.y, 0.6]; } if (k === 'mus') return [g.isle.dock.x + 0.5, g.isle.dock.y1 - 1, 1.3];
   if (k === 'fish') { const i = g.isle; let b = null; for (const q of pondSide) { const d = Math.hypot(q[0] - pl.x, q[1] - pl.z); if (!b || d < b[0]) b = [d, ...q]; } return b && i ? [b[1], b[2], 0.5] : null; }
@@ -850,7 +910,7 @@ for (const k of ['gesturestart', 'dblclick']) document.addEventListener(k, (e) =
 
 // ----- vòng lặp
 let last = 0, label = '', hot = false;
-let stats = null; const pace = new Pace(), steps = [], jolts = [], MAY = 'daoGioNom.may', BAN = 33, HINH = ['Tự động', 'Nét nhất', 'Nhẹ máy']; let began = 0, may = {}; // may: mức hình hợp với chính máy này, lần sau vào khỏi phải dò lại
+let stats = null; const pace = new Pace(), steps = [], jolts = [], MAY = 'daoGioNom.may', BAN = 34, HINH = ['Tự động', 'Nét nhất', 'Nhẹ máy']; let began = 0, may = {}; // may: mức hình hợp với chính máy này, lần sau vào khỏi phải dò lại
 try { may = JSON.parse(store.getItem(MAY)) ?? {}; } catch { /* chưa có thì dò từ đầu */ } may = { m: [1, 2].includes(may.m) ? may.m : 0, f: may.f === 1 ? 1 : 0, v: BAN, ...(may.v === BAN ? { r: [1, 2, 3, 4, 5, 6].includes(may.r) ? may.r : 0, s: may.s > 4 && may.s < 40 ? may.s : 0 } : { r: 0, s: 0 }) }; // f: 1 là chỉ vẽ 60 khung; v: bản này nhẹ hơn nên mức đã nhớ từ bản cũ thì bỏ, dò lại
 function keepPace() { may.r = pace.rung; may.s = Math.round(pace.step * 10) / 10; try { store.setItem(MAY, JSON.stringify(may)); } catch { /* bị chặn lưu thì thôi */ } }
 function setHinh() { Object.assign(pace, { cap: may.f === 1, fixed: may.m - 1 < 0 ? -1 : (may.m - 1) * 2, step: may.s, div: 1, level: 0, rung: 0, late: 0, trial: 0, back: 0, calm: 0 }); pace.w.length = 0; if (pace.fixed >= 0) pace.level = pace.fixed; else if (may.r > (pace.fast ? 3 : 1)) pace.go(Math.min(may.r - 1, pace.rungs.length - 1)); view.ease(pace.level); }
@@ -864,12 +924,12 @@ function frame(t) {
 }
 function step(t) {
   const must = fit || wipe; wipe = false; if (fit) { fit = false; cover(); view.resize(); } const ms = t - last; if (ms <= 0 || mode === 'play' && !must && pace.skip(ms)) return; last = t; if (mode === 'play' && !document.hidden) { began ||= t; tune(ms); if (ms > 30 && ms < 2000 && ms > pace.step * pace.div * 1.7) { const k = (t - began) / 60000 | 0; jolts[k] = (jolts[k] ?? 0) + 1; } } const t0 = performance.now(); const dt = Math.min(0.05, pace.even(ms) / 1000); if (upright.matches) return;
-  walk(dt); if (place === 'out' || net) roam(dt); for (const c of crew.values()) follow(c, dt); petStep(dt); fishing(dt); bugStep(dt); kiteStep(dt); starStep(dt); raceStep(dt); swimStep(dt); if ((tick += dt) > 0.12) { tick = 0; clock(); target = findTarget(); waves(place === 'in' ? 0.1 : clamp(1.15 - g.isle.land(pl.x, pl.z) / 11, 0.15, 1)); if (mode === 'play') music(show?.on ? 'hoi' : hourNow()); }
+  walk(dt); if (place === 'out' || net) roam(dt); else hostStep(dt); for (const c of crew.values()) follow(c, dt); petStep(dt); fishing(dt); bugStep(dt); kiteStep(dt); starStep(dt); raceStep(dt); swimStep(dt); if ((tick += dt) > 0.12) { tick = 0; clock(); target = findTarget(); waves(place === 'in' ? 0.1 : clamp(1.15 - g.isle.land(pl.x, pl.z) / 11, 0.15, 1)); if (mode === 'play') music(show?.on ? 'hoi' : hourNow()); }
   const f = fish, text = f ? (f.state === 'show' ? 'Cất đi' : 'Kéo!') : target?.label ?? ''; if (text !== label) { label = text; $('act').textContent = text; $('act').hidden = !text; } if (hot !== (hot = f?.state === 'bite')) $('act').classList.toggle('hot', hot);
   if (shoot?.snap === 2) { shoot.snap = 0; if (pace.level) view.ease(pace.level); }
   if (mode === 'title') view.warm();
   if (shoot?.snap === 1 && pace.level) view.ease(0); // tấm ảnh thì lấy nét nhất
-  view.draw(dt, { mail: g.unread, pl, folk: show ? [VEO, ...folk] : folk, fish, crew: hall ? [...crew.values()].map((c) => ({ ...c, in: null })) : [...crew.values()], bugs, subs, kite, box, pets: petsHere(), mark: goalSpot(), hour: hourNow(), calm: calm.matches, held: showing ?? fish?.id }); if (shoot?.snap === 1) { develop(); shoot.snap = 2; } gl.flush(); drawEmotes(); if (stats) stats(ms, performance.now() - t0);
+  view.draw(dt, { mail: g.unread, pl, folk: place === 'in' ? (khach && !hall ? [khach] : []) : show ? [VEO, ...folk] : folk, wet: view.toWet, fish, crew: hall ? [...crew.values()].map((c) => ({ ...c, in: null })) : [...crew.values()], bugs, subs, kite, box, pets: petsHere(), mark: goalSpot(), hour: hourNow(), calm: calm.matches, held: showing ?? fish?.id }); if (shoot?.snap === 1) { develop(); shoot.snap = 2; } gl.flush(); drawEmotes(); if (stats) stats(ms, performance.now() - t0);
 }
 function meter() { // số đo thật của máy, để biết chậm ở đâu
   const box = $('stats'); box.textContent = 'Đang đo…'; if (box.hidden = !!stats) { stats = null; return; }
@@ -879,9 +939,9 @@ function meter() { // số đo thật của máy, để biết chậm ở đâu
 const upright = matchMedia('(orientation: portrait) and (max-width: 700px)');
 setHinh(); sound.on = g.d.sound; sound.music = g.d.music; sound.vol = g.d.vol; view.setPlace('out'); view.toZoom = view.zoom = 1.25; hud(); clock(); if (!g.save()) toast('Trình duyệt đang chặn lưu, tiến trình sẽ mất khi đóng trang.');
 if (guest) { const w = net.world; crew.set(0, person(0, w)); if (Array.isArray(w.crew)) for (const c of w.crew.slice(0, 6)) if (c && Number.isInteger(c.id)) crew.set(c.id, person(c.id, c)); pl.x += num(w.id, 0, 9) % 3 * 0.7; if (!free(pl.x, pl.z)) pl.x = START[0]; view.toZoom = view.zoom = 1; start(); }
-if (guest) g.marks = []; for (let i = 0; i < 24 && bugs.length < 5; i++) spawnBug();
+if (guest) g.marks = []; if (!guest && !wild) settleIn(); for (let i = 0; i < 24 && bugs.length < 5; i++) spawnBug();
 requestAnimationFrame((t) => { last = t; frame(t); });
-if (location.search.includes('test')) window.__t = { g, camera, readMail, mine, wild, swim, subs, plunge, harbour, view, pl, folk, pets, stick, crew, guest, express, speak, get net() { return net; }, get fish() { return fish; }, get target() { return target; }, get mode() { return mode; }, get place() { return place; }, get panel() { return panel; }, get busy() { return busy; }, shift(ms) { clockShift += ms; view.hour = -1; g.rollDay(); }, things, bugs, spawnBug, bugNow: bugStep, enterHall, get hall() { return hall; }, get kite() { return kite; }, get box() { return box; }, kiteNow() { kiteT = 0; }, starNow() { starT = 0; }, get star() { return star; }, goTo, openPanel, closePanel, get yard() { return yard; }, get race() { return race; }, startRace, talk, census, morning, castAt, waterNear };
+if (location.search.includes('test')) window.__t = { g, camera, readMail, mine, wild, swim, subs, plunge, harbour, view, pl, folk, pets, stick, crew, guest, express, speak, get net() { return net; }, get fish() { return fish; }, get target() { return target; }, get mode() { return mode; }, get place() { return place; }, get panel() { return panel; }, get busy() { return busy; }, shift(ms) { clockShift += ms; view.hour = -1; g.rollDay(); }, things, bugs, spawnBug, bugNow: bugStep, enterHall, get hall() { return hall; }, get kite() { return kite; }, get box() { return box; }, kiteNow() { kiteT = 0; }, starNow() { starT = 0; }, get star() { return star; }, goTo, openPanel, closePanel, get yard() { return yard; }, get race() { return race; }, startRace, talk, census, morning, settleIn, invite, get khach() { return khach; }, bell() { bellT = 0; }, usher, castAt, waterNear };
 if ('serviceWorker' in navigator && isSecureContext) { // có bản mới: đang ở trang chủ thì lên luôn, đang chơi thì chỉ nhắc
   const sw = navigator.serviceWorker; sw.register('sw.js').then((reg) => document.addEventListener('visibilitychange', () => { if (!document.hidden) reg?.update().catch(() => {}); })).catch(() => {});
   if (sw.controller) sw.addEventListener('controllerchange', () => { if (mode === 'title' && $('tk').hidden && !guest) location.reload(); else toast('Có bản mới rồi! Vào Cài đặt, bấm Về trang chủ là lên.'); });

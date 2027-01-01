@@ -142,7 +142,7 @@ console.log(`OK · ${seeds} đảo đều đi được hết, ít nhất ${fewes
   for (let p = 0; p < 3; p++) { q.at = p; for (let i = 0; i < 40 && q.put('ghe'); i++); const m = q.rm(); assert(q.roomOpen(...m.door) && (!m.next || q.roomOpen(...m.next)), 'lối đi luôn trống'); } const n = q.d.room.length; q.save(); assert.equal(new Game(store).d.room.length, n); assert.equal(new Game(store).visit(q.world).d.room.length, n); assert(NHA[4].rooms.length === 3);
 }
 { // vườn: lát, đào, cầu, đồi, đồ ngoài trời
-  const st = mem(), g = new Game(st, () => t); g.d.coins = 1e5; g.d.plants = []; g.taken.clear(); g.marks = []; const all = [], wide = (x, y) => [-2, -1, 0, 1, 2].every((j) => [-2, -1, 0, 1, 2].every((i) => g.ground(x + i, y + j, 7)));
+  const st = mem(JSON.stringify({ seed: 777, plants: [] })), g = new Game(st, () => t); g.d.coins = 1e5; g.d.plants = []; g.taken.clear(); g.marks = []; const all = [], wide = (x, y) => [-2, -1, 0, 1, 2].every((j) => [-2, -1, 0, 1, 2].every((i) => g.ground(x + i, y + j, 7)));
   for (let y = 3; y < 47; y++) for (let x = 3; x < 47; x++) if (wide(x, y)) all.push([x, y]); const [x, y] = all[0], put = (i, j, c) => g.brush(x + i, y + j, c, []);
   assert.equal(put(0, 0, 2), null); assert(!g.isGrass(x, y)); assert.equal(put(0, 0, 2), ''); assert.equal(put(0, 0, 0), null); assert.equal(g.d.coins, 1e5 - 20);
   assert.equal(put(0, 0, 5), null); assert(!g.open(x, y)); assert.equal(g.water(x, y), 'pond'); assert.equal(put(0, 0, 6), null); assert(g.open(x, y)); assert(put(1, 0, 7), 'đồi không được sát nước'); put(0, 0, 0); assert.equal(g.code(x, y), 5); put(0, 0, 0); assert.equal(g.water(x, y), null);
@@ -202,4 +202,16 @@ console.log(`OK · ${seeds} đảo đều đi được hết, ít nhất ${fewes
   g.save(); const h = new Game(st, () => now); assert.deepEqual(h.d.tr, g.d.tr); assert(new Game(mem(), () => now).leap());
   const old = new Game(mem(JSON.stringify({ seed: 777, met: true, prize: true, coins: 5 })), () => now); for (const k of ['ben', 'che', 'nha', 'vuon', 'dao']) assert(old.can(k), 'người cũ vẫn mở ' + k); assert.equal(old.d.tr.c, 2); assert(!old.broken); assert(stars(old).n < 3); console.log('sao của đảo mới tinh:', stars(old).pts);
   old.load({ seed: 777, tr: { c: 99, n: { di: -4, x: 9 }, moi: [1, 'meo', 'meo'], sao: 'a' } }); assert.equal(old.d.tr.c, 6); assert.deepEqual(old.d.tr.moi, ['meo']); assert.equal(old.d.tr.sao, 1); assert.equal(old.d.tr.mo, false); for (const s of STORY) for (const e of s.steps) assert(e.text && e.how, e.k);
+}
+
+// nếp sống: giờ nào cũng biết làm gì, nói gì; câu trong bong bóng đủ ngắn; nhớ quà và tiếp khách lưu lại được
+{
+  const { NEP, CHUYEN, CHUNG, RAIN, doing, banter } = await import('./js/nep.js');
+  assert.deepEqual(Object.keys(NEP).sort(), FOLK.filter((v) => !v.shop).map((v) => v.id).sort());
+  for (const [id, n] of Object.entries(NEP)) { assert.match(n.gio, /^[ztcvdhans.]{24}$/, id); for (const c of n.gio) assert(c === 'z' || c === '.' || n.lam[c], `${id} thiếu câu ${c}`); assert(n.nho.length === 3 && n.nho.every((t) => t.includes('{x}')) && n.lau.includes('{n}') && n.ngam.length === 3 && !n.ngam[2].includes('{x}') && n.day && n.vao && n.ve && n.tinh); }
+  for (let h = 7; h < 23; h++) assert(Object.keys(NEP).filter((id) => doing(id, h) !== 'z').length >= 5, `${h} giờ vắng quá`);
+  for (const k in CHUYEN) assert(k.split(' ').every((id) => NEP[id]), k); for (const t of [...Object.values(CHUYEN).flat(), ...CHUNG, ...RAIN].flat()) assert(t.length < 44, t);
+  assert.deepEqual(banter('lua', 'buoi', 'An', false, () => 0)[0], 'buoi'); assert(!banter('lua', 'tep', '', true, () => 0.99)[1].join().includes('{'));
+  const g = new Game(mem(), () => Date.UTC(2027, 0, 5, 3)); g.add('xoai', 2); g.gift('meo', 'xoai'); assert.equal(g.memory('meo').length, 0); assert(g.hosted('meo')); assert.equal(g.hosted('meo'), null);
+  const h = new Game(mem(JSON.stringify(g.d)), () => Date.UTC(2027, 0, 9, 3)); assert.deepEqual(h.memory('meo')[0].slice(0, 2), ['xoai', g.taste('meo', 'xoai')]); h.d.folk.meo.chat = '2027-01-05'; assert(h.away('meo') >= 3 && h.away('meo') <= 5); assert(h.hosted('meo'));
 }

@@ -132,4 +132,3 @@ export const TALK = {
     len: ['Đồng phục của đội chạy việc đó sếp! Sếp là đội trưởng!', 'Em gom đủ xu rồi, chia sếp nè. Em đếm năm lần rồi!', 'Ảnh em đó sếp. Em nhảy lên mới lọt vô khung.', 'Em nhỏ xíu mà thương sếp to đùng!'],
   },
 };
-export const PAIR = ['…', '♪', '!', '?', 'ha ha']; // hai người gặp nhau thì tán gẫu
