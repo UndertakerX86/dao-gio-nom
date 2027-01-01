@@ -793,16 +793,15 @@ for (const k of ['gesturestart', 'dblclick']) document.addEventListener(k, (e) =
 // ----- vòng lặp
 let last = 0, label = '', hot = false;
 let stats = null; const pace = new Pace(), steps = [], jolts = [], MAY = 'daoGioNom.may', HINH = ['Tự động', 'Nét nhất', 'Nhẹ máy']; let began = 0, may = {}; // may: mức hình hợp với chính máy này, lần sau vào khỏi phải dò lại
-try { may = JSON.parse(store.getItem(MAY)) ?? {}; } catch { /* chưa có thì dò từ đầu */ } may = { m: [1, 2].includes(may.m) ? may.m : 0, f: may.f === 1 ? 1 : 0, v: 26, ...(may.v === 26 ? { r: [1, 2, 3, 4].includes(may.r) ? may.r : 0, s: may.s > 4 && may.s < 40 ? may.s : 0 } : { r: 0, s: 0 }) }; // f: 1 là chỉ vẽ 60 khung; v: bản này nhẹ hơn nên mức đã nhớ từ bản cũ thì bỏ, dò lại
+try { may = JSON.parse(store.getItem(MAY)) ?? {}; } catch { /* chưa có thì dò từ đầu */ } may = { m: [1, 2].includes(may.m) ? may.m : 0, f: may.f === 1 ? 1 : 0, v: 27, ...(may.v === 27 ? { r: [1, 2, 3, 4, 5].includes(may.r) ? may.r : 0, s: may.s > 4 && may.s < 40 ? may.s : 0 } : { r: 0, s: 0 }) }; // f: 1 là chỉ vẽ 60 khung; v: bản này nhẹ hơn nên mức đã nhớ từ bản cũ thì bỏ, dò lại
 function keepPace() { may.r = pace.rung; may.s = Math.round(pace.step * 10) / 10; try { store.setItem(MAY, JSON.stringify(may)); } catch { /* bị chặn lưu thì thôi */ } }
-function setHinh() { Object.assign(pace, { cap: may.f === 1, fixed: may.m - 1 < 0 ? -1 : (may.m - 1) * 2, step: may.s, div: 1, level: 0, rung: 0, late: 0, trial: 0 }); pace.w.length = 0; if (pace.fixed >= 0) pace.level = pace.fixed; else if (may.r > 1) pace.go(Math.min(may.r - 1, pace.rungs.length - 1)); view.ease(pace.level); }
-const gl = view.r.getContext(), fences = []; let turn = 0, polled = 0, behind = 0, askMs = 0, asked = 0;
-function glass(ms) { // trình duyệt vẫn gọi đều dù chip hình chưa tô xong, nên hỏi thẳng chip: còn nợ từ hai khung trở lên là hình ra màn bị trễ
-  const on = (stats || ++turn % 600 < 200) && (asked < 60 || askMs / asked < 0.4), t = performance.now(); // hỏi cũng tốn chút công nên chỉ hỏi từng đợt, máy nào hỏi mà chậm thì thôi luôn
-  while (fences.length && (!on || gl.getSyncParameter(fences[0], gl.SYNC_STATUS) === gl.SIGNALED)) gl.deleteSync(fences.shift()); if (!on) return ms;
-  askMs += performance.now() - t; asked++; const late = fences.length > 1; polled++; if (late) behind++; glass.on = true; return late ? ms * 2 : ms;
+function setHinh() { Object.assign(pace, { cap: may.f === 1, fixed: may.m - 1 < 0 ? -1 : (may.m - 1) * 2, step: may.s, div: 1, level: 0, rung: 0, late: 0, trial: 0, back: 0, calm: 0 }); pace.w.length = 0; if (pace.fixed >= 0) pace.level = pace.fixed; else if (may.r > (pace.fast ? 2 : 1)) pace.go(Math.min(may.r - 1, pace.rungs.length - 1)); view.ease(pace.level); }
+const gl = view.r.getContext(), fences = []; let polled = 0, behind = 0;
+function glass() { // chỉ để xem trong bảng số đo, không được tự hạ khung hình: có máy lúc nào cũng nợ vài khung mà hình vẫn ra đủ. Nợ mà không trả thêm được khung nào mới là trễ
+  const owed = fences.length; while (fences.length && (!stats || gl.getSyncParameter(fences[0], gl.SYNC_STATUS) === gl.SIGNALED)) gl.deleteSync(fences.shift()); if (!stats) return;
+  polled++; if (fences.length > 1 && fences.length === owed) behind++; glass.on = true;
 }
-function tune(ms) { const l = pace.level; ms = glass(ms); if (!pace.add(ms)) return; if (l !== pace.level) view.ease(pace.level); if (!may.m) keepPace(); steps.push(`${Math.round((last - began) / 1000)}s→${pace.rung}`); }
+function tune(ms) { const l = pace.level; glass(); if (!pace.add(ms)) return; if (l !== pace.level) view.ease(pace.level); if (!may.m) keepPace(); steps.push(`${Math.round((last - began) / 1000)}s→${pace.rung}(${pace.load.toFixed(1)})`); if (steps.length > 8) steps.shift(); }
 function frame(t) {
   requestAnimationFrame(frame); if (fit) { fit = false; view.resize(); } const ms = t - last; if (ms <= 0 || mode === 'play' && pace.skip(ms)) return; last = t; if (mode === 'play' && !document.hidden) { began ||= t; tune(ms); if (ms > 30 && ms < 2000 && ms > pace.step * pace.div * 1.7) { const k = (t - began) / 60000 | 0; jolts[k] = (jolts[k] ?? 0) + 1; } } const t0 = performance.now(); const dt = Math.min(0.05, pace.even(ms) / 1000); if (upright.matches) return;
   walk(dt); if (place === 'out' || net) roam(dt); for (const c of crew.values()) follow(c, dt); petStep(dt); fishing(dt); bugStep(dt); kiteStep(dt); starStep(dt); raceStep(dt); swimStep(dt); if ((tick += dt) > 0.12) { tick = 0; clock(); target = findTarget(); waves(place === 'in' ? 0.1 : clamp(1.15 - g.isle.land(pl.x, pl.z) / 11, 0.15, 1)); if (mode === 'play') music(hourNow()); }

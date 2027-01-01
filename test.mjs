@@ -87,8 +87,12 @@ for (const a of [...Array(30)].map(() => Math.random() * N | 0)) assert.equal(fi
     const end = gaps.filter(([at]) => at > (sec - 15) * 1000).map(([, ms]) => ms); return { p, log, even: Math.max(...end) - Math.min(...end), ms: end.reduce((a, b) => a + b) / end.length };
   };
   const heat = (cool, hot) => (s) => (s < 12 ? cool : hot);
-  for (const [hz, cool, hot, most] of [[60, 12, 18, 1], [60, 12, 21, 1], [60, 14, 30, 1], [120, 7, 14, 1], [120, 8, 30, 2], [60, 16, 60, 3]]) { const r = play(hz, heat(cool, hot)); assert(r.log.length > 0 && r.log.length <= most, `${hz}Hz nóng lên ${hot}ms: đổi ${JSON.stringify(r.log)}`); assert(r.log.at(-1)[0] <= 24, 'chỉnh lâu quá ' + JSON.stringify(r.log)); if (hot < 60) assert(r.even < 1, `${hz}Hz ${hot}ms vẫn so le ${r.even.toFixed(1)}ms`); assert(r.ms < (hot < 60 ? 17 : 34)); }
+  for (const [hz, cool, hot, most] of [[60, 12, 18, 1], [60, 12, 21, 1], [60, 14, 30, 1], [120, 7, 14, 2], [120, 8, 30, 3], [60, 16, 60, 3]]) { const r = play(hz, heat(cool, hot), 45); assert(r.log.length > 0 && r.log.length <= most, `${hz}Hz nóng lên ${hot}ms: đổi ${JSON.stringify(r.log)}`); assert(r.log.at(-1)[0] <= 24, 'chỉnh lâu quá ' + JSON.stringify(r.log)); if (hot < 60) assert(r.even < 1, `${hz}Hz ${hot}ms vẫn so le ${r.even.toFixed(1)}ms`); assert(r.ms < (hot < 60 ? 17 : 34)); }
   { let k = 0; const r = play(60, (s) => (s > 12 && ++k % 15 === 0 ? 40 : 12)); assert(r.log.length > 0, 'cứ 15 khung khựng một cái mà không nhận ra'); }
+  { const r = play(120, (s) => (s > 12 && s < 18 ? 14 : 5), 90); assert(r.log.length > 1 && r.p.div === 1 && r.p.rung === 0, 'hết khựng mà không lên lại 120: ' + JSON.stringify(r.log)); }
+  { const r = play(120, (s) => (s < 12 ? 5 : 10.5), 45); assert(r.p.div === 1 && r.p.level === 1, 'bớt nét là đủ 120 mà lại bỏ về 60: ' + JSON.stringify(r.log)); }
+  { const r = play(120, () => 14, 600); assert(r.log.length < 14, 'máy không nổi 120 mà thử lại hoài: ' + JSON.stringify(r.log)); }
+  { const r = play(120, (s) => 5 + (s % 9 < .7 ? 12 : 0), 90); assert.deepEqual(r.log, [], 'mở bảng khựng chưa tới một giây mà đã bỏ 120'); }
   assert.deepEqual(play(60, () => 12, 300).log, []); assert.deepEqual(play(120, () => 7, 300).log, []);
   const saver = play(60, () => 9, 120, (s) => (s > 5 ? 33.3 : 0)); assert.equal(saver.p.level, 0, 'tiết kiệm pin thì trả lại độ nét: ' + JSON.stringify(saver.log)); assert(saver.log.length <= 2);
   assert.deepEqual(play(60, () => 9, 60, () => 33.3).log, []);

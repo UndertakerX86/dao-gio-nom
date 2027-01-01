@@ -2,8 +2,9 @@
 // vì mỗi lần đổi độ nét là một cú khựng, và 60 khung đều nhìn mượt hơn 90 khung lúc nhanh lúc chậm.
 const SIZE = 40, LATE = 1.1;
 export class Pace {
-  constructor() { this.step = 0; this.div = 1; this.level = 0; this.rung = 0; this.w = []; this.late = 0; this.trial = 0; this.from = 0; this.rest = 0; this.wait = 60; this.cap = true; this.fixed = -1; } // cap: màn 120Hz vẫn vẽ 60 khung cho máy mát; fixed: người chơi tự chọn mức hình // step: nhịp màn hình; div: mấy nhịp vẽ một khung; level: 0 nét nhất, 2 nhẹ nhất
-  get rungs() { return this.step < 10 ? [[0, 1], [0, 2], [1, 2], [2, 2], [2, 3]] : [[0, 1], [1, 1], [2, 1], [2, 2]]; } // bậc cuối: nhẹ nhất rồi mà vẫn đuối thì vẽ thưa nhưng đều
+  constructor() { this.step = 0; this.div = 1; this.level = 0; this.rung = 0; this.w = []; this.late = 0; this.trial = 0; this.from = 0; this.rest = 0; this.wait = 60; this.cap = true; this.fixed = -1; this.back = this.calm = 0; this.again = 45; this.load = 1; } // cap: màn 120Hz vẫn vẽ 60 khung cho máy mát; fixed: người chơi tự chọn mức hình // step: nhịp màn hình; div: mấy nhịp vẽ một khung; level: 0 nét nhất, 2 nhẹ nhất
+  get fast() { return this.step < 10 && !this.cap; } // màn 90, 120Hz và người chơi muốn chạy hết cỡ: bớt nét một nấc trước, không được mới về 60
+  get rungs() { return this.fast ? [[0, 1], [1, 1], [0, 2], [1, 2], [2, 2], [2, 3]] : this.step < 10 ? [[0, 1], [0, 2], [1, 2], [2, 2], [2, 3]] : [[0, 1], [1, 1], [2, 1], [2, 2]]; } // bậc cuối: nhẹ nhất rồi mà vẫn đuối thì vẽ thưa nhưng đều
   skip(ms) { return this.div > 1 && ms < (this.div - 0.5) * this.step; } // chưa tới lượt vẽ
   even(ms) { const s = this.step, n = Math.round(ms / s); return s && n && Math.abs(ms - n * s) < s * 0.3 ? n * s : ms; } // đồng hồ của trình duyệt làm tròn từng mili giây nên bước đi bị so le; nắn về đúng nhịp
   add(ms) { // trả về true khi vừa đổi bậc
@@ -11,15 +12,19 @@ export class Pace {
     if (this.fixed >= 0) return this.hold(w);
     const s = [...w].sort((a, b) => a - b), low = s[4], near = w.filter((v) => v < low * 1.4), beat = near.reduce((a, b) => a + b, 0) / near.length, mean = w.reduce((a, b) => a + b * b, 0) / SIZE / (this.step * this.div || beat); w.length = 0; // bình phương để vài khung khựng lẻ cũng lộ ra, trung bình thường thì bị các khung đều che mất
     if (!this.step || this.div < 2 && beat < this.step * 1.1) this.step = beat; if (this.cap && this.step < 10 && !this.rung) return this.go(1); if (this.hush) return this.hush = false; // khung ngay sau lúc đổi hay khựng, không tính
-    const goal = this.step * this.div, R = this.rungs, floor = R.length - 2, ok = mean <= goal * LATE;
+    const goal = this.step * this.div, R = this.rungs, floor = R.length - 2, ok = mean <= goal * LATE, drop = this.fast && this.div < 2 ? this.rung + 1 : floor; this.load = mean / goal;
+    if (this.back) { // đang thử lên lại 120: trụ được thì ở luôn, không thì về ngay chỗ cũ, lần sau đợi lâu hơn
+      if (ok) { this.late = 0; if (++this.calm > 24) this.back = this.calm = 0; return false; }
+      if (++this.late < 3) return false; const to = this.back; this.back = this.calm = this.late = 0; this.again *= 2; return this.go(to);
+    }
     if (this.trial && !ok) {
-      if (this.rung < floor) return this.go(mean > goal * 1.8 ? floor : this.rung + 1);
+      if (this.rung < floor) return this.go(mean > goal * 1.8 ? drop : this.rung + 1);
       if (mean > this.trial * 0.85) { this.step = beat; this.trial = 0; this.rest = this.wait; this.wait *= 2; return this.go(Math.min(R[this.from][0], 1)); } // hạ hết mà không đỡ chút nào là do máy tự ép nhịp (tiết kiệm pin): theo nhịp đó, trả lại độ nét
     }
-    if (ok) { this.trial = this.late = 0; if (this.rest) this.rest--; return false; }
-    if (this.rest) { this.rest--; return false; } if (!this.trial && ++this.late < 3) return false;
+    if (ok) { this.trial = this.late = 0; if (this.rest) this.rest--; if (this.fast && (this.rung === 1 || this.rung === 2) && ++this.calm >= this.again) { this.calm = 0; this.back = this.rung; return this.go(0); } return false; }
+    if (this.rest) { this.rest--; return false; } if (!this.trial && ++this.late < (this.fast && this.div < 2 ? 7 * this.step / beat : 3)) return false; // ở 120 một đợt đo chỉ 1/3 giây, mở một cái bảng cũng khựng cỡ đó nên đợi chừng 2 giây rồi mới hạ
     this.late = 0; if (this.rung >= floor) { this.trial = 0; return this.rung === floor && mean > goal * 1.56 && this.go(floor + 1); }
-    this.trial = mean; this.from = this.rung; return this.go(R[this.rung + 1][1] === this.div && mean > goal * 1.8 ? floor : this.rung + 1);
+    this.trial = mean; this.from = this.rung; return this.go(R[this.rung + 1][1] === this.div && mean > goal * 1.8 ? drop : this.rung + 1);
   }
   hold(w) { const low = [...w].sort((a, b) => a - b)[4], was = this.div; w.length = 0; if (!this.step || this.div < 2) this.step = low; this.div = this.cap && this.step < 10 ? 2 : 1; return this.div !== was; }
   go(rung) { this.rung = rung; [this.level, this.div] = this.rungs[rung]; return this.hush = true; }
