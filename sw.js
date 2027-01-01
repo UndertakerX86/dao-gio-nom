@@ -1,5 +1,5 @@
 // Đổi VERSION mỗi lần sửa game để máy người chơi tải bản mới (tiến trình không bị ảnh hưởng).
-const VERSION = 'gio-nom-25';
+const VERSION = 'gio-nom-26';
 const FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'vendor/three.min.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/do.webp', ...['vietnamese', 'latin-ext', 'latin'].map((n) => `vendor/baloo-2-${n}-wght-normal.woff2`),
   ...['main', 'game', 'island', 'data', 'audio', 'view', 'models', 'wear', 'talk', 'music', 'net', 'pace', 'finds', 'cloud', 'config', 'icons', 'season', 'goods', 'yard', 'fest', 'thu'].map((n) => `js/${n}.js`)];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))));
