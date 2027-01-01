@@ -792,10 +792,10 @@ for (const k of ['gesturestart', 'dblclick']) document.addEventListener(k, (e) =
 
 // ----- vòng lặp
 let last = 0, label = '', hot = false;
-let stats = null; const pace = new Pace(), steps = [], jolts = [], MAY = 'daoGioNom.may', HINH = ['Tự động', 'Nét nhất', 'Nhẹ máy']; let began = 0, may = {}; // may: mức hình hợp với chính máy này, lần sau vào khỏi phải dò lại
-try { may = JSON.parse(store.getItem(MAY)) ?? {}; } catch { /* chưa có thì dò từ đầu */ } may = { m: [1, 2].includes(may.m) ? may.m : 0, f: may.f === 1 ? 1 : 0, v: 28, ...(may.v === 28 ? { r: [1, 2, 3, 4, 5].includes(may.r) ? may.r : 0, s: may.s > 4 && may.s < 40 ? may.s : 0 } : { r: 0, s: 0 }) }; // f: 1 là chỉ vẽ 60 khung; v: bản này nhẹ hơn nên mức đã nhớ từ bản cũ thì bỏ, dò lại
+let stats = null; const pace = new Pace(), steps = [], jolts = [], MAY = 'daoGioNom.may', BAN = 29, HINH = ['Tự động', 'Nét nhất', 'Nhẹ máy']; let began = 0, may = {}; // may: mức hình hợp với chính máy này, lần sau vào khỏi phải dò lại
+try { may = JSON.parse(store.getItem(MAY)) ?? {}; } catch { /* chưa có thì dò từ đầu */ } may = { m: [1, 2].includes(may.m) ? may.m : 0, f: may.f === 1 ? 1 : 0, v: BAN, ...(may.v === BAN ? { r: [1, 2, 3, 4, 5, 6].includes(may.r) ? may.r : 0, s: may.s > 4 && may.s < 40 ? may.s : 0 } : { r: 0, s: 0 }) }; // f: 1 là chỉ vẽ 60 khung; v: bản này nhẹ hơn nên mức đã nhớ từ bản cũ thì bỏ, dò lại
 function keepPace() { may.r = pace.rung; may.s = Math.round(pace.step * 10) / 10; try { store.setItem(MAY, JSON.stringify(may)); } catch { /* bị chặn lưu thì thôi */ } }
-function setHinh() { Object.assign(pace, { cap: may.f === 1, fixed: may.m - 1 < 0 ? -1 : (may.m - 1) * 2, step: may.s, div: 1, level: 0, rung: 0, late: 0, trial: 0, back: 0, calm: 0 }); pace.w.length = 0; if (pace.fixed >= 0) pace.level = pace.fixed; else if (may.r > (pace.fast ? 2 : 1)) pace.go(Math.min(may.r - 1, pace.rungs.length - 1)); view.ease(pace.level); }
+function setHinh() { Object.assign(pace, { cap: may.f === 1, fixed: may.m - 1 < 0 ? -1 : (may.m - 1) * 2, step: may.s, div: 1, level: 0, rung: 0, late: 0, trial: 0, back: 0, calm: 0 }); pace.w.length = 0; if (pace.fixed >= 0) pace.level = pace.fixed; else if (may.r > (pace.fast ? 3 : 1)) pace.go(Math.min(may.r - 1, pace.rungs.length - 1)); view.ease(pace.level); }
 const gl = view.r.getContext(), fences = []; let polled = 0, behind = 0, calls = 0;
 function glass() { // chỉ để xem trong bảng số đo, không được tự hạ khung hình: có máy lúc nào cũng nợ vài khung mà hình vẫn ra đủ. Nợ mà không trả thêm được khung nào mới là trễ
   const owed = fences.length; while (fences.length && (!stats || gl.getSyncParameter(fences[0], gl.SYNC_STATUS) === gl.SIGNALED)) gl.deleteSync(fences.shift()); if (!stats) return;
@@ -813,8 +813,8 @@ function frame(t) {
 }
 function meter() { // số đo thật của máy, để biết chậm ở đâu
   const box = $('stats'); box.textContent = 'Đang đo…'; if (box.hidden = !!stats) { stats = null; return; }
-  let n = 0, sum = 0, top = 0, js = 0, ver = ''; globalThis.caches?.keys().then((k) => { ver = k.find((v) => v.startsWith('gio-nom')) ?? ''; }).catch(() => {});
-  stats = (ms, run) => { n++; sum += ms; top = Math.max(top, ms); js += run; if (sum < 1000) return; box.textContent = `${ver} · màn ${Math.round(1000 / (pace.step || 16.7))}Hz · ${Math.round(n / sum * 1000)} khung/giây (máy gọi ${Math.round(calls / sum * 1000)}) · chậm nhất ${Math.round(top)}ms · mã ${(js / n).toFixed(1)}ms\nbậc ${pace.rung} · ${canvas.width}×${canvas.height} · đổi: ${steps.join(' ') || 'chưa'}\nhình ra trễ: ${polled ? Math.round(behind / polled * 100) : 0}%\nkhựng từng phút: ${Array.from({ length: Math.min(12, ((last - began) / 60000 | 0) + 1) }, (_, i) => jolts[Math.max(0, ((last - began) / 60000 | 0) - 11) + i] ?? 0).join(' ')}`; n = sum = top = js = polled = behind = calls = 0; };
+  let n = 0, sum = 0, top = 0, js = 0;
+  stats = (ms, run) => { n++; sum += ms; top = Math.max(top, ms); js += run; if (sum < 1000) return; box.textContent = `gio-nom-${BAN} · màn ${Math.round(1000 / (pace.step || 16.7))}Hz · ${Math.round(n / sum * 1000)} khung/giây (máy gọi ${Math.round(calls / sum * 1000)}) · chậm nhất ${Math.round(top)}ms · mã ${(js / n).toFixed(1)}ms\nbậc ${pace.rung} · ${canvas.width}×${canvas.height} · đổi: ${steps.join(' ') || 'chưa'}\nhình ra trễ: ${polled ? Math.round(behind / polled * 100) : 0}%\nkhựng từng phút: ${Array.from({ length: Math.min(12, ((last - began) / 60000 | 0) + 1) }, (_, i) => jolts[Math.max(0, ((last - began) / 60000 | 0) - 11) + i] ?? 0).join(' ')}`; n = sum = top = js = polled = behind = calls = 0; };
 }
 const upright = matchMedia('(orientation: portrait) and (max-width: 700px)');
 setHinh(); sound.on = g.d.sound; sound.music = g.d.music; sound.vol = g.d.vol; view.setPlace('out'); view.toZoom = view.zoom = 1.25; hud(); clock(); if (!g.save()) toast('Trình duyệt đang chặn lưu, tiến trình sẽ mất khi đóng trang.');
