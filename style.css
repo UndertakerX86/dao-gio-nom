@@ -18,13 +18,14 @@ button:disabled { opacity: .55; cursor: default; }
 button.main, #start, #upright button, .oops button { background: var(--ngoc); color: #fff; }
 
 #hud { position: fixed; inset: var(--t) var(--r) var(--b) var(--l); pointer-events: none; transition: opacity .2s; }
-.clock { position: absolute; left: 0; bottom: 0; color: #fff; text-shadow: 0 1px 3px #1b2a4699, 0 0 12px #1b2a4666; display: flex; flex-direction: column; line-height: 1.05; }
+.clock { position: absolute; right: 0; top: 52px; background: var(--giay); border-radius: 99px; padding: 4px 16px 2px; display: flex; align-items: baseline; gap: 8px; line-height: 1.3; }
 #stats { position: absolute; left: 0; top: 62px; background: #1b2a46d9; color: #fff; font: 600 12px/1.5 ui-monospace, Menlo, Consolas, monospace; padding: 6px 10px; border-radius: 10px; white-space: pre-line; max-width: 70vw; }
-.clock b { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; } .clock small { font-size: 15px; }
-#purse { position: absolute; right: 0; top: 0; display: flex; align-items: center; gap: 7px; background: var(--giay); border-radius: 99px; padding: 3px 15px 3px 5px; font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.6; }
+.clock b { font-size: 21px; font-weight: 800; font-variant-numeric: tabular-nums; } .clock small { font-size: 14px; color: var(--mo); }
+#cog { position: absolute; right: 0; top: 0; width: 44px; height: 44px; padding: 8px; background: var(--giay); pointer-events: auto; } #cog svg { display: block; width: 28px; height: 28px; }
+#purse { position: absolute; right: 54px; top: 2px; display: flex; align-items: center; gap: 7px; background: var(--giay); border-radius: 99px; padding: 3px 15px 3px 5px; font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.6; }
 #purse i { width: 27px; height: 27px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #E99A1F 0 22%, transparent 24%), var(--xoai); box-shadow: inset 0 0 0 3px #F0A928; }
 #purse.pop { animation: pop .35s; }
-#goal { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 10px; background: var(--giay); border-radius: 99px; padding: 5px 18px 5px 6px; max-width: min(62vw, 460px); font-size: 16px; font-weight: 600; text-align: left; pointer-events: auto; line-height: 1.25; min-height: 38px; }
+#goal { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 10px; background: var(--giay); border-radius: 99px; padding: 5px 18px 5px 6px; max-width: min(54vw, 440px); font-size: 16px; font-weight: 600; text-align: left; pointer-events: auto; line-height: 1.25; min-height: 38px; }
 #goalArrow { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--san); display: grid; place-items: center; transition: rotate .15s linear; }
 #goalArrow::after { content: ''; border: 6px solid transparent; border-bottom: 11px solid #fff; border-top: 0; margin-top: -2px; }
 .keys { position: absolute; right: 0; bottom: 0; display: flex; align-items: flex-end; gap: 12px; }
@@ -34,7 +35,7 @@ button.main, #start, #upright button, .oops button { background: var(--ngoc); co
 #act { width: 94px; height: 94px; border-radius: 50%; padding: 6px; font-size: 18px; line-height: 1.1; font-weight: 800; background: var(--ngoc); color: #fff; box-shadow: 0 0 0 5px #ffffff59; touch-action: none; }
 #act[hidden] { display: block !important; visibility: hidden; } /* giữ chỗ để nút Túi không nhảy vào dưới ngón tay */
 #act.hot { background: var(--san); animation: throb .22s infinite alternate; font-size: 24px; }
-.paneled .keys, .paneled .clock, .talking .keys, .talking .clock, [data-mode=title] #hud { opacity: 0; visibility: hidden; }
+.paneled .keys, .paneled .clock, .paneled #cog, .talking .keys, .talking .clock, .talking #cog, [data-mode=title] #hud { opacity: 0; visibility: hidden; }
 .paneled #purse { right: auto; left: 0; }
 
 #stick { position: fixed; left: -52px; top: -52px; width: 104px; height: 104px; border-radius: 50%; background: #ffffff38; box-shadow: inset 0 0 0 3px #ffffff80; pointer-events: none; }
@@ -68,7 +69,7 @@ nav { display: flex; gap: 2px; flex: 1; min-width: 0; } nav button { flex: auto;
 .dots { display: flex; flex-wrap: wrap; gap: 10px; padding: 3px; } .dots button { width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%; background: var(--c); } .dots button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--giay), 0 0 0 7px var(--xoai); }
 .bare { font-size: 15px; color: var(--mo); } .hint { font-size: 15px; color: var(--mo); padding: 8px 0; } .hot { display: flex; align-items: center; gap: 8px; padding: 0 0 8px; } .hot .ico { width: 34px; flex: none; }
 .pal { display: flex; align-items: center; gap: 12px; padding: 6px 0; } .pal .ico { width: 64px; flex: none; } .pal > div { flex: 1; line-height: 1.25; } .pal b { font-weight: 800; } .pal small { display: block; font-size: 14px; color: var(--mo); } .pal i { display: block; height: 9px; border-radius: 9px; margin: 4px 0; background: linear-gradient(90deg, var(--san) var(--w), var(--giay2) 0); }
-.none { padding: 26px 12px; text-align: center; color: var(--mo); text-wrap: balance; } .opts { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; padding-top: 6px; } .opts p { font-size: 15px; color: var(--mo); } .opts .bad { color: #B8322A; }
+.none { padding: 26px 12px; text-align: center; color: var(--mo); text-wrap: balance; } .opts { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; padding-top: 6px; } .sets { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 6px; } .sets p { grid-column: 1 / -1; } .sets button { padding: 6px 10px; } .opts p, .sets p { font-size: 15px; color: var(--mo); } .opts .bad, .sets .bad { color: #B8322A; }
 
 #title { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: calc(var(--t) + 4vh) 20px calc(var(--b) + 5vh); transition: opacity .3s; z-index: 6; }
 body:not([data-mode=title]) #title { pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
