@@ -78,13 +78,18 @@ for (const bad of ['{', 'null', '[]', '7', '{"seed":5,"bag":{"__proto__":3,"xoai
 { const q = new Game({ getItem() { throw new Error('chặn'); }, setItem() { throw new Error('đầy'); } }); assert(!q.save()); assert(q.shake(q.d.plants.find(isTree))); }
 for (const a of [...Array(30)].map(() => Math.random() * N | 0)) assert.equal(findPath(() => false, a, a, () => false), null);
 { // nhịp khung hình ở màn 60, 90, 120Hz, đồng hồ làm tròn từng mili giây
-  const run = (p, n, f) => { const out = []; for (let i = 0; i < n; i++) if (p.add(f(i))) out.push(p.level); return out; }, vsync = (hz) => { let a = 0; return () => { const b = a; a += 1000 / hz; return Math.round(a) - Math.round(b); }; };
-  for (const hz of [60, 90, 120]) { const p = new Pace(), f = vsync(hz); assert.deepEqual(run(p, 600, f), []); assert(Math.abs(p.step - 1000 / hz) < 0.3, `màn ${hz}Hz đo ra ${p.step}`); const s = new Set(Array.from({ length: 60 }, () => p.even(f()).toFixed(3))); assert.equal(s.size, 1); assert(Math.abs(p.even(2000 / hz) - 2 * p.step) < 0.01); }
-  const lag = (i) => (i % 3 ? 16.7 : 33.4), fine = () => 16.7;
-  const slow = new Pace(); run(slow, 120, fine); assert.deepEqual(run(slow, 180, lag), [1]); assert.deepEqual(run(slow, 18000, fine), []); assert.deepEqual(run(slow, 180, lag), [2]); // đỡ rồi thì giữ, nhưng chơi lâu máy nóng lên vẫn hạ tiếp được
-  const saver = new Pace(); run(saver, 120, fine); assert.deepEqual(run(saver, 9000, () => 33.3), [1, 2, 0]); // tiết kiệm pin: nhịp 30Hz là do máy ép, phải trả lại độ nét và thôi thử
-  const weak = new Pace(); run(weak, 120, fine); let load = 40; const hot = []; for (let i = 0; i < 6000; i++) if (weak.add(i % 2 ? load : 16.7)) { hot.push(weak.level); load = [40, 40, 34, 28, 17][weak.level]; } assert.equal(hot.at(-1), 4, 'máy yếu phải xuống tới nấc nhẹ nhất: ' + hot);
-  assert.deepEqual(run(new Pace(), 900, () => 33.3), []);
+  const vsync = (hz) => { let a = 0; return () => { const b = a; a += 1000 / hz; return Math.round(a) - Math.round(b); }; };
+  for (const hz of [60, 90, 120]) { const p = new Pace(), f = vsync(hz); for (let i = 0; i < 600; i++) assert.equal(p.add(f()), false); assert(Math.abs(p.step - 1000 / hz) < 0.3, `màn ${hz}Hz đo ra ${p.step}`); const s = new Set(Array.from({ length: 60 }, () => p.even(f()).toFixed(3))); assert.equal(s.size, 1); assert(Math.abs(p.even(2000 / hz) - 2 * p.step) < 0.01); }
+  const play = (hz, load, sec = 60, force = () => 0) => { // máy giả: load(giây) là số mili giây chip hình cần cho một khung ở mức nét nhất
+    const p = new Pace(), v = 1000 / hz, log = []; let t = 0, free = 0, last = 0; const gaps = [];
+    for (let k = 1; t < sec * 1000; k++) { t = k * Math.max(v, force(t / 1000)); if (t < free - v || p.skip(t - last)) continue; const ms = t - last; last = t; free = Math.max(free, t) + load(t / 1000) * [1, .72, .5][p.level]; gaps.push([t, ms]); if (p.add(ms)) log.push([Math.round(t / 1000), p.rung]); }
+    const end = gaps.filter(([at]) => at > (sec - 15) * 1000).map(([, ms]) => ms); return { p, log, even: Math.max(...end) - Math.min(...end), ms: end.reduce((a, b) => a + b) / end.length };
+  };
+  const heat = (cool, hot) => (s) => (s < 12 ? cool : hot);
+  for (const [hz, cool, hot, most] of [[60, 12, 18, 1], [60, 12, 21, 1], [60, 14, 30, 1], [120, 7, 14, 1], [120, 8, 30, 2], [60, 16, 60, 3]]) { const r = play(hz, heat(cool, hot)); assert(r.log.length > 0 && r.log.length <= most, `${hz}Hz nóng lên ${hot}ms: đổi ${JSON.stringify(r.log)}`); assert(r.log.at(-1)[0] <= 24, 'chỉnh lâu quá ' + JSON.stringify(r.log)); if (hot < 60) assert(r.even < 1, `${hz}Hz ${hot}ms vẫn so le ${r.even.toFixed(1)}ms`); assert(r.ms < (hot < 60 ? 17 : 34)); }
+  assert.deepEqual(play(60, () => 12, 300).log, []); assert.deepEqual(play(120, () => 7, 300).log, []);
+  const saver = play(60, () => 9, 120, (s) => (s > 5 ? 33.3 : 0)); assert.equal(saver.p.level, 0, 'tiết kiệm pin thì trả lại độ nét: ' + JSON.stringify(saver.log)); assert(saver.log.length <= 2);
+  assert.deepEqual(play(60, () => 9, 60, () => 33.3).log, []);
 }
 { // bắt bọ, đào, gõ đá, chế đồ, bảo tàng
   let raw = null, t = new Date(2026, 5, 10, 10).getTime(); const store = { getItem: () => raw, setItem: (_, v) => { raw = v; } }, q = new Game(store, () => t), again = () => new Game(store, () => t);

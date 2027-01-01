@@ -643,16 +643,21 @@ for (const k of ['gesturestart', 'dblclick']) document.addEventListener(k, (e) =
 
 // ----- vòng lặp
 let last = 0, label = '', hot = false;
-const pace = new Pace();
-const DPR = view.dpr; // độ nét của máy này
-function tune(ms) { if (!pace.add(ms)) return; view.dpr = Math.min(DPR, [2.5, 2, 1.6, 1.25, 1][pace.level]); view.out.sun.castShadow = pace.level < 4; view.resize(); } // nấc cuối bỏ bóng đổ, vẫn còn vệt tối dưới chân
+const pace = new Pace(), steps = []; let began = 0;
+function tune(ms) { const l = pace.level; if (!pace.add(ms)) return; if (l !== pace.level) view.ease(pace.level); steps.push(`${Math.round((last - began) / 1000)}s→${pace.rung}`); }
 function frame(t) {
-  requestAnimationFrame(frame); if (fit) { fit = false; view.resize(); } const ms = t - last; last = t; if (ms <= 0) return; if (mode === 'play' && !document.hidden) tune(ms); const dt = Math.min(0.05, pace.even(ms) / 1000); if (upright.matches) return;
+  requestAnimationFrame(frame); if (fit) { fit = false; view.resize(); } const ms = t - last; if (ms <= 0 || mode === 'play' && pace.skip(ms)) return; last = t; if (mode === 'play' && !document.hidden) { began ||= t; tune(ms); } const t0 = performance.now(); const dt = Math.min(0.05, pace.even(ms) / 1000); if (upright.matches) return;
   walk(dt); if (place === 'out' || net) roam(dt); for (const c of crew.values()) follow(c, dt); petStep(dt); fishing(dt); bugStep(dt); kiteStep(dt); if ((tick += dt) > 0.12) { tick = 0; clock(); target = findTarget(); waves(place === 'in' ? 0.1 : clamp(1.15 - g.isle.land(pl.x, pl.z) / 11, 0.15, 1)); if (mode === 'play') music(hourNow()); }
   const f = fish, text = f ? (f.state === 'show' ? 'Cất đi' : 'Kéo!') : target?.label ?? ''; if (text !== label) { label = text; $('act').textContent = text; $('act').hidden = !text; } if (hot !== (hot = f?.state === 'bite')) $('act').classList.toggle('hot', hot);
   view.makeIcons(mode === 'title' ? 4 : 1); if (mode === 'title') view.warm();
-  view.draw(dt, { pl, folk, fish, crew: hall ? [...crew.values()].map((c) => ({ ...c, in: null })) : [...crew.values()], bugs, kite, box, pets: petsHere(), mark: goalSpot(), hour: hourNow(), calm: calm.matches, held: showing ?? fish?.id }); drawEmotes();
+  view.draw(dt, { pl, folk, fish, crew: hall ? [...crew.values()].map((c) => ({ ...c, in: null })) : [...crew.values()], bugs, kite, box, pets: petsHere(), mark: goalSpot(), hour: hourNow(), calm: calm.matches, held: showing ?? fish?.id }); drawEmotes(); if (stats) stats(ms, performance.now() - t0);
 }
+let stats = null, taps = [];
+addEventListener('pointerdown', (e) => { const q = document.querySelector('.clock').getBoundingClientRect(); if (mode !== 'play' || e.clientX > q.right || e.clientY < q.top) return; // chạm đồng hồ 3 lần: hiện số đo thật của máy, để biết chậm ở đâu
+  taps = [...taps.filter((v) => e.timeStamp - v < 900), e.timeStamp]; if (taps.length < 3) return; taps = []; const box = $('stats'); box.hidden = !box.hidden; if (box.hidden) { stats = null; return; }
+  let n = 0, sum = 0, top = 0, js = 0, ver = ''; globalThis.caches?.keys().then((k) => { ver = k.find((v) => v.startsWith('gio-nom')) ?? ''; }).catch(() => {});
+  stats = (ms, run) => { n++; sum += ms; top = Math.max(top, ms); js += run; if (sum < 1000) return; box.textContent = `${ver} · màn ${Math.round(1000 / (pace.step || 16.7))}Hz · ${Math.round(n / sum * 1000)} khung/giây · chậm nhất ${Math.round(top)}ms · mã ${(js / n).toFixed(1)}ms\nbậc ${pace.rung} · ${canvas.width}×${canvas.height} · đổi: ${steps.join(' ') || 'chưa'}`; n = sum = top = js = 0; };
+});
 const upright = matchMedia('(orientation: portrait) and (max-width: 700px)');
 sound.on = g.d.sound; sound.music = g.d.music; view.setPlace('out'); view.toZoom = view.zoom = 1.25; hud(); clock(); if (!g.save()) toast('Trình duyệt đang chặn lưu, tiến trình sẽ mất khi đóng trang.');
 if (guest) { const w = net.world; crew.set(0, person(0, w)); if (Array.isArray(w.crew)) for (const c of w.crew.slice(0, 6)) if (c && Number.isInteger(c.id)) crew.set(c.id, person(c.id, c)); pl.x += num(w.id, 0, 9) % 3 * 0.7; if (!free(pl.x, pl.z)) pl.x = START[0]; view.toZoom = view.zoom = 1; start(); }

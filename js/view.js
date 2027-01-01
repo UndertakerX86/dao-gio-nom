@@ -251,6 +251,7 @@ const SKY = [
   [16.2, '#74C2EE', '#E3F1E4', '#FFE9B8', 2.3, '#FFF6DF', '#A9B095', 1.75, 0], [17.6, '#7E93D6', '#FFBC9F', '#FFC299', 2.0, '#FFE4E7', '#BDACCE', 1.5, 0.25], [18.6, '#3D4488', '#D98CA0', '#C99BD6', 1.1, '#A79AD8', '#5A5583', 1.35, 0.8], [19.8, '#161E4B', '#33457F', '#8FA8FF', 0.8, '#8C9FE6', '#56649A', 1.7, 1], [24, '#141B45', '#2D3F78', '#8FA8FF', 0.75, '#8C9FE6', '#56649A', 1.7, 1],
 ];
 
+const V16 = new Float32Array(16); V16[15] = 1; // một ma trận nháp dùng chung
 export class View {
   constructor(canvas, game) {
     this.g = game;
@@ -269,7 +270,7 @@ export class View {
     sh.camera.layers.enable(1);sh.mapSize.set(1280,1024); sh.radius=5; sh.normalBias=.025; sh.bias=-.0004;
     Object.assign(sh.camera,{left:-12.5,right:12.5,top:10,bottom:-10,near:.5,far:44});sh.camera.updateProjectionMatrix();
     this.outdoor(); this.indoor(); this.people();
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.sheet = { i: 0 }; this.resize();
   }
   stage() { const s = new Scene(), hemi = new HemisphereLight('#FFFFFF', '#A9BAA0', 1.8), sun = new DirectionalLight('#FFF6DC', 2.3); sun.position.set(-4, 7.5, 7.5); s.add(hemi, sun); return Object.assign(s, { hemi, sun }); }
@@ -285,12 +286,13 @@ export class View {
     const mesh = new InstancedMesh(make(parts), mat, max), a = mesh.instanceMatrix.array; mesh.instanceMatrix.setUsage(DynamicDrawUsage); mesh.frustumCulled = false; mesh.count = 0; (room?this.in:this.out).add(mesh);
     mesh.castShadow=shadow; mesh.receiveShadow=shaded;
     const b = {
-      n: 0,mesh,
+      n: 0, top: 0, dirty: true, mesh,
       put(x, y, z, s = 1, yaw = 0, sy = s, tilt = 0, depth=s) { // tilt: nghiêng quanh trục z khi rung cây
         if (b.n >= max) return; const i = b.n++ * 16, c = Math.cos(yaw), q = Math.sin(yaw);
-        a[i] = s * c; a[i + 1] = 0; a[i + 2] = -s * q; a[i + 3] = 0; a[i + 4] = sy * tilt; a[i + 5] = sy; a[i + 6] = 0; a[i + 7] = 0; a[i + 8] = depth * q; a[i + 9] = 0; a[i + 10] = depth * c; a[i + 11] = 0; a[i + 12] = x; a[i + 13] = room ? y : y + sink(z); a[i + 14] = z; a[i + 15] = 1;
+        V16[0] = s * c; V16[2] = -s * q; V16[4] = sy * tilt; V16[5] = sy; V16[8] = depth * q; V16[10] = depth * c; V16[12] = x; V16[13] = room ? y : y + sink(z); V16[14] = z;
+        for (let k = 0; k < 16; k++) if (a[i + k] !== V16[k]) { a[i + k] = V16[k]; b.dirty = true; }
       },
-      end() { mesh.count = b.n; mesh.visible = b.n > 0; if (b.n) { const m = mesh.instanceMatrix; m.clearUpdateRanges(); m.addUpdateRange(0, b.n * 16); m.needsUpdate = true; } b.n = 0; },
+      end() { mesh.count = b.n; mesh.visible = b.n > 0; if (b.n > b.top) b.top = b.n; if (b.dirty) { b.dirty = false; const m = mesh.instanceMatrix; m.clearUpdateRanges(); m.addUpdateRange(0, b.top * 16); m.needsUpdate = true; } b.n = 0; }, // cây cỏ đứng yên thì không gửi lại cho chip hình
     };
     if(!room)this.batches.push(b); return b;
   }
@@ -526,6 +528,7 @@ export class View {
     for (const s of [this.in, this.out]) { s.add(this.pl); s.traverse((o) => { back.push([o, o.visible, o.count]); o.visible = true; if (o.isInstancedMesh && !o.count) o.count = 1; }); this.r.render(s, this.cam); }
     for (const [o, v, n] of back) { o.visible = v; if (n !== undefined) o.count = n; } U.uRoom.value = room; this.setPlace(this.place);
   }
+  ease(level) { const sh = this.out.sun.shadow; this.dpr = Math.min(window.devicePixelRatio || 1, [2, 1.6, 1.25][level]); sh.autoUpdate = level < 2; sh.intensity = level < 2 ? 1 : 0; this.resize(); } // máy đuối thì nhẹ đi; tắt bóng bằng intensity vì bỏ castShadow là phải dịch lại mọi shader, khựng cả giây
   resize() {
     const c = this.r.domElement, w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight; this.w = w; // đo khung thật: lúc xoay máy, iPhone báo innerHeight cũ làm hình bị kéo bè
     this.h = h; this.cam.aspect = U.uAspect.value = w / h;

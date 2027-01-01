@@ -1,20 +1,24 @@
-// Nhịp khung hình: tự nhận ra màn 60, 90 hay 120Hz, chia đều bước đi theo nhịp đó, và hạ dần độ nặng khi máy theo không kịp.
-// Theo dõi suốt cả buổi chơi, vì điện thoại nóng lên thì chậm dần chứ không chậm ngay từ đầu.
+// Nhịp khung hình: tự nhận ra màn 60, 90 hay 120Hz và giữ nhịp ĐỀU. Máy đuối (thường là nóng lên sau vài chục giây) thì hạ một lần cho dứt,
+// vì mỗi lần đổi độ nét là một cú khựng, và 60 khung đều nhìn mượt hơn 90 khung lúc nhanh lúc chậm.
+const SIZE = 40, LATE = 1.06;
 export class Pace {
-  constructor() { this.step = 0; this.w = []; this.late = 0; this.level = 0; this.from = 0; this.trial = 0; this.rest = 0; this.wait = 40; } // level: 0 nét nhất, 4 nhẹ nhất
+  constructor() { this.step = 0; this.div = 1; this.level = 0; this.rung = 0; this.w = []; this.late = 0; this.trial = 0; this.from = 0; this.rest = 0; this.wait = 60; } // step: nhịp màn hình; div: mấy nhịp vẽ một khung; level: 0 nét nhất, 2 nhẹ nhất
+  get rungs() { return this.step < 10 ? [[0, 1], [0, 2], [1, 2], [2, 2], [2, 3]] : [[0, 1], [1, 1], [2, 1], [2, 2]]; } // bậc cuối: nhẹ nhất rồi mà vẫn đuối thì vẽ thưa nhưng đều
+  skip(ms) { return this.div > 1 && ms < (this.div - 0.5) * this.step; } // chưa tới lượt vẽ
   even(ms) { const s = this.step, n = Math.round(ms / s); return s && n && Math.abs(ms - n * s) < s * 0.3 ? n * s : ms; } // đồng hồ của trình duyệt làm tròn từng mili giây nên bước đi bị so le; nắn về đúng nhịp
-  add(ms) { // trả về true khi level vừa đổi
-    const w = this.w; if (ms > 120) { w.length = 0; return false; } if (w.push(ms) < 60) return false;
-    const s = [...w].sort((a, b) => a - b), low = s[6], near = w.filter((v) => v < low * 1.4), beat = near.reduce((a, b) => a + b, 0) / near.length, mean = w.reduce((a, b) => a + b, 0) / 60; w.length = 0;
-    if (!this.step || beat < this.step * 1.1) this.step = beat; if (this.skip) return this.skip = false; // khung ngay sau lúc đổi hay khựng, không tính
-    if (this.trial) {
-      if (mean < this.trial * 0.92) this.trial = 0; // nhẹ hơn thì mượt hơn: giữ
-      else if (this.level < Math.min(4, this.from + 2)) return this.go(this.level + 1);
-      else { this.trial = 0; this.rest = this.wait; this.wait *= 2; if (beat > this.step * 1.4) this.step = beat; return this.go(this.from); } // hạ hai nấc không đỡ là do máy tự ép nhịp (tiết kiệm pin): trả lại độ nét
+  add(ms) { // trả về true khi vừa đổi bậc
+    const w = this.w; if (ms > 120) { w.length = 0; return false; } if (w.push(ms) < SIZE) return false;
+    const s = [...w].sort((a, b) => a - b), low = s[4], near = w.filter((v) => v < low * 1.4), beat = near.reduce((a, b) => a + b, 0) / near.length, mean = w.reduce((a, b) => a + b, 0) / SIZE; w.length = 0;
+    if (!this.step || this.div < 2 && beat < this.step * 1.1) this.step = beat; if (this.hush) return this.hush = false; // khung ngay sau lúc đổi hay khựng, không tính
+    const goal = this.step * this.div, R = this.rungs, floor = R.length - 2, ok = mean <= goal * LATE;
+    if (this.trial && !ok) {
+      if (this.rung < floor) return this.go(mean > goal * 1.35 ? floor : this.rung + 1);
+      if (mean > this.trial * 0.92) { this.step = beat; this.trial = 0; this.rest = this.wait; this.wait *= 2; return this.go(Math.min(R[this.from][0], 1)); } // hạ hết mà không đỡ chút nào là do máy tự ép nhịp (tiết kiệm pin): theo nhịp đó, trả lại độ nét
     }
-    if (this.rest) { this.rest--; if (beat > this.step * 1.4) this.step = beat; return false; }
-    this.late = mean > this.step * 1.12 ? this.late + 1 : 0; if (this.late < 3 || this.level >= (mean > 21 ? 4 : 3)) return false;
-    this.late = 0; this.trial = mean; this.from = this.level; return this.go(this.level + 1);
+    if (ok) { this.trial = this.late = 0; if (this.rest) this.rest--; return false; }
+    if (this.rest) { this.rest--; return false; } if (!this.trial && ++this.late < 3) return false;
+    this.late = 0; if (this.rung >= floor) { this.trial = 0; return this.rung === floor && mean > goal * 1.25 && this.go(floor + 1); }
+    this.trial = mean; this.from = this.rung; return this.go(R[this.rung + 1][1] === this.div && mean > goal * 1.35 ? floor : this.rung + 1);
   }
-  go(level) { this.level = level; return this.skip = true; }
+  go(rung) { this.rung = rung; [this.level, this.div] = this.rungs[rung]; return this.hush = true; }
 }
