@@ -5,6 +5,8 @@ import { HOUSES, WILD, findPath, key, N, MID } from './island.js';
 import { Game, ROOM, NHA, KEY, isTree, size, RULE, nick, neat } from './game.js';
 import { TALK, LEVEL } from './talk.js';
 import { NEP, doing, banter } from './nep.js';
+import { GHE, visitor } from './khach.js';
+import { svg } from './tranh.js';
 import { DAP } from './thu.js';
 import { STORY, stars } from './truyen.js';
 import { SKIN, HAIR, EYES, HAIRS } from './wear.js';
@@ -254,6 +256,7 @@ function put(b, text, x, y, z) { // không đọc innerWidth ở đây: mỗi l�
 function drawEmotes() { // bong bóng trên đầu: "!" là đang có chuyện nhờ mình; bạn cùng chơi thì có thêm tên
   const off = mode !== 'play' || panel || busy || hall, inside = place === 'in';
   for (const v of khach && inside ? [khach] : folk) if (v.home) { put(bub(v, 'c', 'say'), '', 0, 0, 0); put(bub(v, 'b'), off || inside || Math.hypot(v.x - pl.x, v.z - pl.z) > 7 ? '' : 'z z z', v.at[0] + 0.5, 2.2, v.at[1] - 0.6); } else { const far = off || (inside && v !== khach) || Math.hypot(v.x - pl.x, v.z - pl.z) > 9, top = v.id === 'tam' ? 2.05 : v.id === 'buoi' || v.id === 'gung' ? 1.9 : 1.75, says = !far && v.noiT > 0; put(bub(v, 'c', 'say'), says ? v.noi : '', v.x, top, v.z); put(bub(v, 'b'), far || says ? '' : v.emoT > 0 ? v.emo : v !== khach && g.ask(v.id) && v.told !== g.d.day ? '!' : '', v.x, top, v.z); }
+  for (const v of callers) put(bub(v, 'b'), off || inside || Math.hypot(v.x - pl.x, v.z - pl.z) > 9 ? '' : v.emoT > 0 ? v.emo : '♪', v.x, 1.8, v.z);
   for (const p of pets.values()) put(bub(p, 'b', 'say'), off || p.in !== here() ? '' : p.emoT > 0 ? p.emo : p.sleep ? 'z z' : p.pet && g.ready(p.pet) && Math.hypot(p.x - pl.x, p.z - pl.z) < 9 ? '♥\uFE0E' : '', p.x, 0.85, p.z);
   put(bub(pl, 'b', 'say'), !off && pl.emoT > 0 ? pl.emo : '', pl.x, 1.95, pl.z);
   for (const c of crew.values()) { const near = !off && c.in === here(), talk = near && c.emoT > 0; put(bub(c, 'b', 'say'), talk ? c.emo : '', c.x, 1.95, c.z); put(bub(c, 'tag', 'tag'), near && !talk ? c.name : '', c.x, 1.95, c.z); }
@@ -286,6 +289,7 @@ function things() {
     if (g.broken) out.push({ x: g.isle.dock.x, z: g.isle.dock.y0 + 1.7, h: 0.1, r: 1.2, label: 'Xem bến tàu', act: wreck }); else out.push({ x: g.isle.dock.x + 0.5, z: g.isle.dock.y1 - 1, h: 0.5, r: 0.95, label: 'Lên thuyền', act: wild ? sailHome : harbour });
     if (box?.still) out.push({ x: box.x, z: box.z, h: 0.2, r: 0.9, label: 'Mở quà', act: openBox }); if (kite) out.push({ x: kite.x, z: kite.z, h: 2.6, r: 3, label: 'Bắn diều', act: popKite });
   }
+  if (g.bottle) out.push({ x: g.bottle.x, z: g.bottle.y, h: 0.1, r: 0.9, label: 'Mở chai', act: popBottle }); for (const v of callers) out.push({ x: v.x, z: v.z, h: 0.7, r: 1.6, label: 'Nói chuyện', act: () => meet(v), who: v });
   for (const v of folk) if (v.home) out.push({ x: v.at[0], z: v.at[1] - 0.5, h: 0.6, r: 1.1, label: 'Gõ cửa', act: () => rouse(v), low: true }); else out.push({ x: v.x, z: v.z, h: 0.7, r: 1.6, label: 'Nói chuyện', act: () => talk(v), who: v });
   if (!wild && !guest && g.d.thu.length) out.push({ x: home.door[0] - 0.97, z: home.door[1] - 0.3, h: 0.9, r: g.unread ? 1 : 0.75, label: 'Đọc thư', act: () => { mailAt = null; openPanel('thu'); if (g.d.thu.length === 1 || g.unread === 1) readMail(g.d.thu.findIndex((l) => !l.doc)); } });
   if (!wild) out.push({ x: home.door[0], z: home.door[1] - 0.5, h: 0.6, r: 1.1, label: guest ? 'Vào chơi' : 'Vào nhà', act: enterHome });
@@ -410,7 +414,7 @@ async function digUp(s) {
 }
 async function knock(i) {
   if (busy) return; busy = true; stop(); const [x, z] = g.isle.rocks[i]; pl.toYaw = Math.atan2(x - pl.x, z - pl.z); pl.tool = { id: 'bua', t: 0 }; await wait(290); busy = false; const r = g.knock(i); if (!r) return;
-  play('put'); view.burst(x, 0.6, z + 0.2, 8, { up: 1.8, size: 0.07 }); if (r.coins) { play('coin'); hud(true); toast(`+${r.coins} xu${g.left(i) ? ', gõ tiếp đi!' : ', hết xu rồi'}`); } else { play('pick'); toast(`+1 ${low(r.id)}`, r.id); } prize();
+  play('put'); view.burst(x, 0.6, z + 0.2, 8, { up: 1.8, size: 0.07 }); if (r.coins) { play('coin'); hud(true); toast(`+${r.coins} xu${g.left(i) ? ', gõ tiếp đi!' : ', hết xu rồi'}`); } else { play('pick'); toast(`+1 ${low(r.id)}${r.them ? `, +1 ${low(r.them)}` : ''}`, r.them ?? r.id); } prize();
 }
 function kiteStep(dt) {
   if (box && !box.still) { box.v += 9 * dt; box.y -= box.v * dt; const k = 1 - Math.exp(-dt / 0.15); box.x += (box.to[0] - box.x) * k; box.z += (box.to[1] - box.z) * k; if (box.y <= 0) { Object.assign(box, { x: box.to[0], z: box.to[1], y: 0, still: true }); play('put'); view.burst(box.x, 0.05, box.z, 8); } }
@@ -421,7 +425,30 @@ function popKite() {
   if (!kite) return; const { x, y, z } = kite; let to = [pl.x, pl.z], bd = 7; for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) { const a = Math.round(x) + i, b = Math.round(z) + j, d = Math.hypot(a - x, b - z); if (d < bd && g.open(a, b)) { bd = d; to = [a, b]; } }
   kite = null; kiteT = 180 + Math.random() * 120; box = { x, y: y - 0.42, z, v: 0, to, still: false }; play('bite'); view.burst(x, y + 0.9, z, 16, { up: 1.2, size: 0.09 });
 }
-function openBox() { if (!box) return; const { x, z } = box, r = g.parcel(); box = null; play('win'); pl.reach = 0.2; view.burst(x, 0.4, z, 16, { up: 2, size: 0.08 }); hud(true); toast(r.coins ? `Trong hộp có ${r.coins} xu!` : `Trong hộp có ${r.n > 1 ? r.n + ' ' : ''}${low(r.id)}!`, r.id); prize(); }
+function learned(id) { play('win'); toast(`Học được cách chế ${low(id)}! Mở Túi, mục Chế đồ.`, id); hud(); }
+const THUCHAI = ['Ai nhặt được thì giữ lấy. Tao làm cái này cho đứa nhỏ nhà tao, giờ nó lớn rồi.', 'Ngồi buồn trên thuyền, vẽ lại cách làm món này. Mong nó trôi tới chỗ có người khéo tay.', 'Nếu bạn đọc được chữ này thì gió nồm đã thổi đúng hướng.', 'Đừng tìm tôi. Cứ làm thử món này, rồi kê cạnh cửa sổ.', 'Lần thứ bảy thả chai. Sáu chai trước không thấy ai trả lời.', 'Hòn đảo của tôi nhỏ lắm, chỉ đủ để một cái ghế. Đảo bạn có rộng không?', 'Bà tôi dạy món này. Bà dặn làm chậm thôi, gỗ không thích bị hối.', 'Chữ nhòe hết rồi, chỉ còn bản vẽ là đọc được.'];
+async function popBottle() {
+  const r = g.openBottle(); if (!r) return; play('pick'); pl.reach = 0.2; hud(); await say(null, ['Trong chai có mảnh giấy cuộn tròn.', `“${pickOne(THUCHAI)}”`]);
+  if (r.ct) learned(r.ct); else { play('win'); toast('Cách làm này biết rồi, nhưng đáy chai có viên ngọc trai!', r.id); } prize();
+}
+
+// ----- khách ghé đảo
+const callers = []; let callDay = '';
+function callIn() { // mỗi ngày xem lại một lần; người mới tới đứng đợi gần bến tàu
+  const k = g.d.day + (g.can('ben') ? 1 : 0); if (k === callDay || guest || wild) return; callDay = k; callers.length = 0; const V = g.can('ben') && GHE[visitor(now(), g.d.seed)]; if (!V) return;
+  const d = g.isle.dock; let at = null; for (let i = 0; i < 400 && !at; i++) { const a = i * 0.7, r = 1.6 + i * 0.03, x = Math.round(d.x - 2 + r * Math.cos(a)), z = Math.round(d.y0 - 1.5 + r * Math.sin(a)); if (g.open(x, z) && !g.water(x, z) && g.open(x, z + 1) && Math.abs(x - d.x) > 1) at = [x, z]; }
+  if (at) { callers.push({ ...V, x: at[0], z: at[1], yaw: 0, speed: 0, step: 0, hop: 0, talk: false, emo: '', emoT: 0 }); view.hire(V.id); }
+}
+function callStep(dt) { for (const v of callers) { const a = Math.hypot(pl.x - v.x, pl.z - v.z) < 4 ? Math.atan2(pl.x - v.x, pl.z - v.z) : 0; v.yaw = turnTo(v.yaw, a, 1 - Math.exp(-dt / 0.2)); v.hop = Math.max(0, v.hop - dt * 2.4); v.emoT = Math.max(0, v.emoT - dt); } }
+async function meet(v) { if (busy) return; aside(v); await MEET[v.id](v); prize(); }
+const MEET = {
+  async ac(v) {
+    const left = RULE.mua - g.bought.length; if (left <= 0) return say(v, [pickOne(v.het)]);
+    const i = await say(v, [pickOne(v.hi)], ['Xem tranh', 'Làm sao biết tranh thật?', 'Để khi khác']);
+    if (i === 1) { await say(v, ['Suỵt… Tôi chỉ chở tranh, ai vẽ sao tôi bán vậy. Bức thật, bức chép nằm lẫn lộn hết.', 'Ông Professor Moss có ghi sổ từng bức. Cứ soi cho kỹ, lệch một nét là đồ chép.']); openPanel('tranh'); } else if (i === 0) openPanel('tranh');
+  },
+};
+function openBox() { if (!box) return; const { x, z } = box, r = g.parcel(); box = null; play('win'); pl.reach = 0.2; view.burst(x, 0.4, z, 16, { up: 2, size: 0.08 }); hud(true); if (r.ct) return learned(r.ct); toast(r.coins ? `Trong hộp có ${r.coins} xu!` : `Trong hộp có ${r.n > 1 ? r.n + ' ' : ''}${low(r.id)}!`, r.id); prize(); }
 
 // ----- trời mưa, sao băng
 let sky = '', star = 0, starT = 6;
@@ -465,7 +492,7 @@ const RUA = { id: 'rua', name: 'Professor Moss', pitch: 0.5 }, HALLS = Object.ke
 function enterHall(k) { fade(() => { const first = !hall; place = 'in'; hall = HALLS.find((h) => h === k || h.k === k); if (first) { pl.x = ROOM.door[0]; pl.z = ROOM.door[1]; pl.yaw = pl.toYaw = Math.PI; } stop(); view.setPlace('in'); view.showHall(shelf()); hud(); }).then(() => toast(`Phòng ${hall.name}: ${shelf().filter((s) => s[1]).length}/${hall.ids.length}`)); }
 const nextHall = () => enterHall(HALLS[(HALLS.indexOf(hall) + 1) % HALLS.length]);
 const where = { deep: 'lúc lặn ở bến tàu', pond: 'ở ao', sea: 'ở biển', flower: 'quanh bụi hoa', tree: 'trên thân cây ăn quả', grass: 'trên bãi cỏ', sand: 'ngoài bãi cát' }, about1 = (f) => `${where[f.at]}, ${hours(f.h)}${f.m ? `, từ tháng ${f.m[0]} đến tháng ${f.m[1]}` : ''}${f.rain ? ', lúc trời mưa' : ''}`;
-function admire(id) { const it = ITEMS[id], b = g.d.book[id]; return say(null, [g.d.mus.includes(id) ? `${it.name}. ${it.note ?? `Món quà của ${g.d.name || 'bạn'}, to nhất từng gặp là ${b?.[1] ?? '?'} cm.`}` : it.kind === 'relic' ? 'Kệ này còn trống. Đào những chỗ đất có dấu chéo xem sao.' : `Kệ này còn trống. Tìm ${about1(it)} nhé.`]); }
+function admire(id) { const it = ITEMS[id], b = g.d.book[id]; return say(null, [g.d.mus.includes(id) ? `${it.name}. ${it.note ?? `Món quà của ${g.d.name || 'bạn'}, to nhất từng gặp là ${b?.[1] ?? '?'} cm.`}` : it.kind === 'tranh' ? 'Giá này còn trống. Marlowe hay ghé bến bán tranh, mua trúng bản thật thì đem tới đây.' : it.kind === 'relic' ? 'Kệ này còn trống. Đào những chỗ đất có dấu chéo xem sao.' : `Kệ này còn trống. Tìm ${about1(it)} nhé.`]); }
 async function turtle() {
   const n = g.d.mus.length, all = HALLS.flatMap((h) => h.ids).length, mile = Object.keys(RULE.museum).find((m) => +m > n), i = await say(RUA, [n ? pickOne([`Bảo tàng có ${n} trên ${all} món rồi. Ta đi chậm mà vẫn kịp thấy nó đầy lên.`, 'Mỗi món nằm đây đều có người cúi xuống nhặt. Nhớ vậy thôi.', mile ? `Đủ ${mile} món, ta có phần thưởng ${RULE.museum[mile].toLocaleString('vi-VN')} xu.` : 'Đủ hết rồi. Ta ngắm cả trăm năm cũng chưa chán.']) : 'Chào con. Cá, bọ, đồ cổ, con tặng ta mỗi thứ một món, ta giữ cho cả đảo cùng xem.'], ['Tặng hiện vật', 'Sang phòng kế', 'Con xem tiếp ạ']);
   if (i === 1) return nextHall(); if (i) return; if (!gifts().length) return say(RUA, ['Trong túi con chưa có món nào ta còn thiếu. Cứ thong thả, ta đợi được.']); openPanel('mus');
@@ -561,6 +588,7 @@ async function chat(v) { // mỗi lần một chuyện: khen đồ mới, nhắc
     const pool = T.chat.filter((c) => c.lv <= s.lv), c = pool[v.turn = ((v.turn ?? Math.floor(Math.random() * pool.length)) + 1) % pool.length];
     if (c.q) { const i = await say(v, [c.q], c.a.map((a) => a[0])); emote(v, '♪'); await say(v, [c.a[i][1]]); } else await say(v, c.t);
   }
+  const ct = !guest && g.teach(v.id); if (ct) { v.hop = 1; await say(v, [pickOne(['À, mình mới nghĩ ra cách làm {x}. Chỉ bạn luôn nè, dễ ợt!', 'Bữa trước mình tự đóng {x}, ai cũng khen. Để mình vẽ lại cách làm cho.', 'Bạn khéo tay mà, thử làm {x} coi. Mình ghi ra giấy rồi đây.']).replace('{x}', low(ct))]); learned(ct); }
   await closer(v);
 }
 async function gave(v, id) { // tặng quà: thích hay không tùy từng người
@@ -627,7 +655,7 @@ function pose() { const on = DRESS.includes(panel); view.toClose = on ? 1 : 0; i
 let lot = {}; const lotSum = () => Object.entries(lot).reduce(([n, c], [id, k]) => [n + k, c + g.price(id) * k], [0, 0]), spare = () => sorted((i, id) => !['furn', 'khoai', 'seed'].includes(i.kind) && !(i.kind in SHOW && !g.d.mus.includes(id))); // lot: các món đang chọn để bán; spare: món bán đi không tiếc
 function openPanel(name) { calmDown(); panel = name; sel = null; lot = {}; pose(); stop(); play('open'); view.toSide = 0.46; $('panel').hidden = false; document.body.classList.add('paneled'); drawPanel(); hud(); }
 function closePanel() { if (!panel) return; if (edit) { edit = null; view.refreshRoom(); } if (yard) { if (yard.drag) yardUp(); yard = view.holding = null; view.aim(); stop(); } panel = null; pose(); view.toSide = 0; $('panel').hidden = true; document.body.classList.remove('paneled'); play('close'); hud(); prize(); }
-const KINDS = ['fish', 'bug', 'lan', 'relic', 'mat', 'goods', 'fruit', 'flower', 'seed', 'shell', 'khoai', 'furn', 'junk'], sorted = (f = () => true) => Object.keys(g.d.bag).filter((id) => f(ITEMS[id], id)).sort((a, b) => KINDS.indexOf(ITEMS[a].kind) - KINDS.indexOf(ITEMS[b].kind));
+const KINDS = ['fish', 'bug', 'lan', 'relic', 'tranh', 'mat', 'goods', 'fruit', 'flower', 'seed', 'shell', 'khoai', 'furn', 'junk'], sorted = (f = () => true) => Object.keys(g.d.bag).filter((id) => f(ITEMS[id], id)).sort((a, b) => KINDS.indexOf(ITEMS[a].kind) - KINDS.indexOf(ITEMS[b].kind));
 const grid = (ids, badge = (id) => (g.has(id) > 1 ? g.has(id) : '')) => `<div class="grid">${ids.map((id) => `<button class="cell" data-id="${id}" aria-pressed="${panel === 'sell' ? id in lot : id === sel}" aria-label="${ITEMS[id].name}">${icon(id, badge(id))}</button>`).join('')}</div>`;
 const none = (t) => `<p class="none">${t}</p>`;
 const tabs = (list) => `<nav>${list.map(([k, t]) => `<button data-tab="${k}" aria-selected="${k === panel}">${t}</button>`).join('')}</nav>`;
@@ -637,8 +665,8 @@ function chart() { // giá khoai từng buổi từ sáng Chủ nhật tới gi�
   return `<svg class="gia" viewBox="0 0 284 66" role="img" aria-label="Giá khoai tuần này: ${v.join(', ')}"><path d="M12 50H272" stroke="var(--giay2)" stroke-width="2"/><polyline points="${v.map(at).join(' ')}" fill="none" stroke="var(--san)" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="5" fill="var(--san)"/>${['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'].map((t, i) => `<text x="${22 + i * 40}" y="63">${t}</text>`).join('')}</svg>`;
 }
 function drawPanel() {
-  const p = $('panel'), y = p.querySelector('.scroll')?.scrollTop ?? 0; let head = '', body = '', foot = ''; if (sel && !(['buy', 'book', 'try', 'craft'].includes(panel) ? ITEMS[sel] : g.has(sel) || (panel === 'gift' && clothes(giftTo).includes(sel)))) sel = null; const it = sel && ITEMS[sel];
-  if (['bag', 'wear', 'book', 'pals'].includes(panel)) head = tabs([['bag', 'Túi'], ['wear', 'Tủ đồ'], ['book', 'Sổ'], ['pals', 'Bạn bè']]); else if (panel === 'set') head = '<h2>Cài đặt</h2>'; else if (panel === 'thu') head = `<h2>${mailAt ? 'Thư' : 'Hòm thư'}</h2>`; else if (['sell', 'buy', 'nha'].includes(panel)) head = tabs([['sell', 'Bán'], ['buy', 'Mua'], ...(guest || !g.can('nha') ? [] : [['nha', 'Xây nhà']])]); else if (panel === 'try') head = tabs([['try', 'Hàng mới'], ['wear', 'Tủ đồ của con']]); else if (panel === 'gift') head = `<h2>Tặng ${giftTo.name}</h2>`; else if (['task', 'sao', 'pet'].includes(panel)) head = tabs([['task', 'Nhiệm vụ'], ...(guest || wild ? [] : [['sao', 'Đảo']]), ['pet', 'Thú nuôi']]); else if (panel === 'craft') head = tabs([['bag', 'Túi'], ['craft', 'Chế đồ']]); else if (panel === 'mus') head = '<h2>Tặng bảo tàng</h2>'; else if (panel === 'emote') head = '<h2>Biểu cảm</h2>'; else if (panel === 'friend') head = '<h2>Chơi cùng bạn</h2>'; else head = '<h2>Trang trí nhà</h2>';
+  const p = $('panel'), y = p.querySelector('.scroll')?.scrollTop ?? 0; let head = '', body = '', foot = ''; if (sel && !(['buy', 'book', 'try', 'craft', 'tranh'].includes(panel) ? ITEMS[sel] : g.has(sel) || (panel === 'gift' && clothes(giftTo).includes(sel)))) sel = null; const it = sel && ITEMS[sel];
+  if (['bag', 'wear', 'book', 'pals'].includes(panel)) head = tabs([['bag', 'Túi'], ['wear', 'Tủ đồ'], ['book', 'Sổ'], ['pals', 'Bạn bè']]); else if (panel === 'set') head = '<h2>Cài đặt</h2>'; else if (panel === 'thu') head = `<h2>${mailAt ? 'Thư' : 'Hòm thư'}</h2>`; else if (['sell', 'buy', 'nha'].includes(panel)) head = tabs([['sell', 'Bán'], ['buy', 'Mua'], ...(guest || !g.can('nha') ? [] : [['nha', 'Xây nhà']])]); else if (panel === 'tranh') head = '<h2>Tranh của Marlowe</h2>'; else if (panel === 'try') head = tabs([['try', 'Hàng mới'], ['wear', 'Tủ đồ của con']]); else if (panel === 'gift') head = `<h2>Tặng ${giftTo.name}</h2>`; else if (['task', 'sao', 'pet'].includes(panel)) head = tabs([['task', 'Nhiệm vụ'], ...(guest || wild ? [] : [['sao', 'Đảo']]), ['pet', 'Thú nuôi']]); else if (panel === 'craft') head = tabs([['bag', 'Túi'], ['craft', 'Chế đồ']]); else if (panel === 'mus') head = '<h2>Tặng bảo tàng</h2>'; else if (panel === 'emote') head = '<h2>Biểu cảm</h2>'; else if (panel === 'friend') head = '<h2>Chơi cùng bạn</h2>'; else head = '<h2>Trang trí nhà</h2>';
   if (panel === 'bag') {
     const ids = sorted(); body = `${g.can('che') ? `<div class="chips"><button data-tab="craft">Chế đồ${of('furn').some((id) => g.canMake(id)) ? ' ●' : ''}</button></div>` : ''}${ids.length ? grid(ids) : none('Túi còn trống. Rung cây, câu cá, bắt bọ hoặc nhặt vỏ sò ngoài bãi nhé.')}`;
     if (it) foot = info(sel, it.kind === 'furn' ? (place === 'in' ? 'Bấm “Trang trí” để đặt món này.' : 'Vào nhà mái đỏ rồi bấm “Trang trí” để đặt.') : `Bán được ${g.price(sel)} xu${it.kind === 'mat' ? ', hoặc để chế đồ' : it.kind in SHOW && !g.d.mus.includes(sel) ? ', bảo tàng chưa có' : ''}`, ['fruit', 'seed', 'flower'].includes(it.kind) ? '<button class="main" data-do="plant">Trồng</button>' : '');
@@ -649,10 +677,14 @@ function drawPanel() {
   } else if (panel === 'book') {
     const ids = of(page), n = ids.filter((id) => g.d.book[id]?.[0]).length; if (!ids.includes(sel)) sel = ids[0]; const b = g.d.book[sel]?.[0] ? g.d.book[sel] : null;
     body = `<div class="chips">${Object.entries(SHOW).map(([k, t]) => `<button data-page="${k}" aria-pressed="${k === page}">${t}</button>`).join('')}</div><div class="grid">${ids.map((id) => `<button class="cell ${g.d.book[id]?.[0] ? '' : 'dark'}" data-id="${id}" aria-pressed="${id === sel}" aria-label="${g.d.book[id]?.[0] ? ITEMS[id].name : 'Chưa gặp'}">${icon(id, g.d.mus.includes(id) ? '✓' : '')}</button>`).join('')}</div>`;
-    const f = ITEMS[sel]; foot = info(sel, page === 'relic' ? (b ? `${f.note} Đã đào ${b[0]} món.` : 'Đào ở chỗ đất có dấu chéo') : `${upper(about1(f))}${b ? `. Đã bắt ${b[0]} con, to nhất ${b[1]} cm` : ''}`, `<span class="count">${n}/${ids.length}</span>`, b ? f.name : 'Chưa gặp bao giờ');
+    const f = ITEMS[sel]; foot = info(sel, page === 'tranh' ? (f.soi ? `Bản thật: ${f.soi}.` : 'Bức này không ai chép nổi.') : page === 'relic' ? (b ? `${f.note} Đã đào ${b[0]} món.` : 'Đào ở chỗ đất có dấu chéo') : `${upper(about1(f))}${b ? `. Đã bắt ${b[0]} con, to nhất ${b[1]} cm` : ''}`, `<span class="count">${n}/${ids.length}</span>`, b || page === 'tranh' ? f.name : 'Chưa gặp bao giờ');
   } else if (panel === 'craft') {
-    const ids = of('furn').filter((id) => ITEMS[id].make); sel ??= ids[0]; const ok = g.canMake(sel); body = `<p class="hint">Gỗ rơi ra khi rung cây, đá thì gõ mấy tảng đá trên đảo.</p>${grid(ids, (id) => (g.canMake(id) ? '✓' : ''))}`;
+    const all = of('furn').filter((id) => ITEMS[id].make), ids = all.filter((id) => g.knows(id)).sort((a, b) => g.canMake(b) - g.canMake(a)); sel ??= ids[0]; const ok = g.canMake(sel); body = `<p class="hint">Biết ${ids.length}/${all.length} cách làm. ${ids.length < all.length ? 'Cách mới nằm trong chai trôi vào bãi, hộp quà dưới diều, hoặc người quen chỉ cho. ' : ''}Rung cây ra gỗ với tre, gõ đá ra đá cuội, đất sét, quặng sắt.</p>${grid(ids, (id) => (g.canMake(id) ? '✓' : ''))}`;
     foot = info(sel, Object.entries(ITEMS[sel].make).map(([k, n]) => `${ITEMS[k].name} ${Math.min(g.has(k), n)}/${n}`).join(', '), `<button class="main" data-do="craft" ${ok ? '' : 'disabled'}>${ok ? 'Chế ngay' : 'Còn thiếu'}</button>`);
+  } else if (panel === 'tranh') {
+    const L = g.gallery, mua = g.bought; sel ??= L.find((e) => !mua.includes(e.id)).id; const e = L.find((q) => q.id === sel), f = ITEMS[sel], off = mua.includes(sel) || mua.length >= RULE.mua || g.d.coins < RULE.tranh;
+    body = `<div class="xem"><div>${L.map((q) => `<button data-id="${q.id}" aria-pressed="${q.id === sel}" aria-label="${ITEMS[q.id].name}" ${mua.includes(q.id) ? 'class="ban"' : ''}>${svg(q.id, q.gia)}</button>`).join('')}</div><div class="to">${svg(sel, e.gia)}</div></div><p class="hint"><b>Sổ của Professor Moss:</b> ${f.soi ? `bản thật thì ${f.soi}.` : 'bức này không ai chép nổi.'}${g.d.mus.includes(sel) ? ' Bảo tàng có rồi.' : ''}</p>`;
+    foot = `<div><b>${f.name}</b><small>${f.by} vẽ. ${RULE.tranh.toLocaleString('vi-VN')} xu, còn mua được ${RULE.mua - mua.length} bức</small></div><div class="do"><button class="main" data-do="art" ${off ? 'disabled' : ''}>${mua.includes(sel) ? 'Đã mua' : g.d.coins < RULE.tranh ? 'Chưa đủ xu' : 'Mua'}</button></div>`;
   } else if (panel === 'mus') {
     const ids = gifts(); body = ids.length ? grid(ids, () => '') : none('Hết món bảo tàng còn thiếu rồi. Đi tìm thêm nhé.'); if (it) foot = info(sel, 'Tặng rồi thì để lại đây luôn, được 50 xu', '<button class="main" data-do="donate">Tặng</button>');
   } else if (panel === 'wear') {
@@ -730,6 +762,7 @@ const DO = {
   leap: () => { if (!g.leap()) return; closePanel(); open4(); },
   adopt: () => { const p = g.adopt(petSel); if (p) { petStep(0); joy(p.id); play('win'); hud(true); toast(`${p.name} về nhà với bạn rồi!`, 'pet:' + p.id); } }, gather: () => gather(g.pet(petSel)), buddy: () => { g.d.buddy = g.d.buddy === petSel ? '' : petSel; g.save(); play('pick'); },
   craft: () => { if (g.craft(sel)) { play('win'); toast(`Chế xong ${low(sel)}! Vào nhà đặt nhé.`, sel); } },
+  art: () => { const r = g.buyArt(sel); if (!r) return; closePanel(); hud(true); if (!r.gia) return present(r.id, r); play('pick'); toast('Ơ, tranh chép rồi! Thôi treo trong nhà cho vui vậy.', r.id); },
   donate: () => { const id = sel, r = g.donate(id); if (!r) return; hall = HALLS.find((h) => h.ids.includes(id)); view.showHall(shelf()); play(r.big ? 'win' : 'coin'); hud(true); toast(r.big ? `Đủ ${r.n} hiện vật! Professor Moss thưởng ${r.coins.toLocaleString('vi-VN')} xu` : `Đã tặng ${low(id)}, +${r.coins} xu`, id); },
   thuLai: () => { mailAt = null; }, anh: () => { closePanel(); camera(true); }, close: closePanel, plant: () => startPlant(sel),
   sound: () => { g.d.sound = sound.on = !g.d.sound; sound.on ? unlock() : hush(); g.save(); }, full: () => { full = !document.fullscreenElement; full ? wide() : document.exitFullscreen(); }, app: howTo, meter, khung: () => { may.f = 1 - may.f; may.r = may.s = 0; setHinh(); wipe = true; keepPace(); }, hinh: () => { may.m = (may.m + 1) % 3; may.r = may.s = 0; setHinh(); wipe = true; keepPace(); },
@@ -800,11 +833,11 @@ async function prize() { hud(); if (busy || fish || panel || shoot) return; let 
 let tick = 0, aim = '';
 function holiday() { view.fest = show ? 'hoi' : g.fest; view.party = folk.filter((v) => g.party(v.id) && !v.shop).map((v) => v.at); }
 function morning() { // tin đầu ngày: ai mới tới, hôm nay có gì
-  if (guest || wild || mode !== 'play') return; const F = FEST[g.fest], b = folk.filter((v) => g.party(v.id)), L = [...g.news.map((id) => `${FOLK.find((v) => v.id === id).name} vừa dọn tới đảo! Qua chào một tiếng nhé.`), ...(F ? [F.race ? `Hôm nay có ${low2(F.name)}, tìm Granny Heron để vào thi.` : `Hôm nay là ${F.name}! Ghé chơi từng nhà đi, ai cũng có quà.`] : []), ...b.map((v) => `Hôm nay là sinh nhật ${v.name}. Nhớ tặng quà nhé!`), ...(g.born ? [`Đêm qua vườn hoa nảy thêm ${g.born} mầm mới!`] : []), ...(g.unread ? ['Có thư mới trong hòm trước nhà.'] : [])];
+  if (guest || wild || mode !== 'play') return; const F = FEST[g.fest], b = folk.filter((v) => g.party(v.id)), L = [...g.news.map((id) => `${FOLK.find((v) => v.id === id).name} vừa dọn tới đảo! Qua chào một tiếng nhé.`), ...callers.map((v) => v.tin), ...(F ? [F.race ? `Hôm nay có ${low2(F.name)}, tìm Granny Heron để vào thi.` : `Hôm nay là ${F.name}! Ghé chơi từng nhà đi, ai cũng có quà.`] : []), ...b.map((v) => `Hôm nay là sinh nhật ${v.name}. Nhớ tặng quà nhé!`), ...(g.born ? [`Đêm qua vườn hoa nảy thêm ${g.born} mầm mới!`] : []), ...(g.unread ? ['Có thư mới trong hòm trước nhà.'] : [])];
   g.news = []; g.born = 0; L.forEach((t, i) => setTimeout(() => toast(t), 900 + i * 4200));
 }
 function clock() {
-  const d = now(), t = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; skyStep(); if ($('time').textContent !== t || $('date').dataset.k !== sky) { $('date').dataset.k = sky; view.season(season(d)); $('time').textContent = t; $('date').textContent = `${['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'][d.getDay()]}, ${d.getDate()}/${d.getMonth() + 1}${{ mua: ' · Mưa', may: ' · Mây' }[g.weather] ?? (g.starry ? ' · Sao băng' : '')}`; if (g.rollDay()) { g.save(); census(); morning(); } holiday(); }
+  const d = now(), t = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; skyStep(); callIn(); if ($('time').textContent !== t || $('date').dataset.k !== sky) { $('date').dataset.k = sky; view.season(season(d)); $('time').textContent = t; $('date').textContent = `${['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'][d.getDay()]}, ${d.getDate()}/${d.getMonth() + 1}${{ mua: ' · Mưa', may: ' · Mây' }[g.weather] ?? (g.starry ? ' · Sao băng' : '')}`; if (g.rollDay()) { g.save(); census(); morning(); } holiday(); }
   const a = goalSpot(); $('goalArrow').hidden = !a; if (a) { const r = Math.atan2(a[0] - pl.x, -(a[1] - pl.z)).toFixed(1); if (r !== aim) $('goalArrow').style.rotate = `${aim = r}rad`; }
 }
 function goalSpot() { // chỗ cần tới cho việc đang làm: [x, z, độ cao mũi tên]
@@ -910,7 +943,7 @@ for (const k of ['gesturestart', 'dblclick']) document.addEventListener(k, (e) =
 
 // ----- vòng lặp
 let last = 0, label = '', hot = false;
-let stats = null; const pace = new Pace(), steps = [], jolts = [], MAY = 'daoGioNom.may', BAN = 34, HINH = ['Tự động', 'Nét nhất', 'Nhẹ máy']; let began = 0, may = {}; // may: mức hình hợp với chính máy này, lần sau vào khỏi phải dò lại
+let stats = null; const pace = new Pace(), steps = [], jolts = [], MAY = 'daoGioNom.may', BAN = 35, HINH = ['Tự động', 'Nét nhất', 'Nhẹ máy']; let began = 0, may = {}; // may: mức hình hợp với chính máy này, lần sau vào khỏi phải dò lại
 try { may = JSON.parse(store.getItem(MAY)) ?? {}; } catch { /* chưa có thì dò từ đầu */ } may = { m: [1, 2].includes(may.m) ? may.m : 0, f: may.f === 1 ? 1 : 0, v: BAN, ...(may.v === BAN ? { r: [1, 2, 3, 4, 5, 6].includes(may.r) ? may.r : 0, s: may.s > 4 && may.s < 40 ? may.s : 0 } : { r: 0, s: 0 }) }; // f: 1 là chỉ vẽ 60 khung; v: bản này nhẹ hơn nên mức đã nhớ từ bản cũ thì bỏ, dò lại
 function keepPace() { may.r = pace.rung; may.s = Math.round(pace.step * 10) / 10; try { store.setItem(MAY, JSON.stringify(may)); } catch { /* bị chặn lưu thì thôi */ } }
 function setHinh() { Object.assign(pace, { cap: may.f === 1, fixed: may.m - 1 < 0 ? -1 : (may.m - 1) * 2, step: may.s, div: 1, level: 0, rung: 0, late: 0, trial: 0, back: 0, calm: 0 }); pace.w.length = 0; if (pace.fixed >= 0) pace.level = pace.fixed; else if (may.r > (pace.fast ? 3 : 1)) pace.go(Math.min(may.r - 1, pace.rungs.length - 1)); view.ease(pace.level); }
@@ -924,12 +957,12 @@ function frame(t) {
 }
 function step(t) {
   const must = fit || wipe; wipe = false; if (fit) { fit = false; cover(); view.resize(); } const ms = t - last; if (ms <= 0 || mode === 'play' && !must && pace.skip(ms)) return; last = t; if (mode === 'play' && !document.hidden) { began ||= t; tune(ms); if (ms > 30 && ms < 2000 && ms > pace.step * pace.div * 1.7) { const k = (t - began) / 60000 | 0; jolts[k] = (jolts[k] ?? 0) + 1; } } const t0 = performance.now(); const dt = Math.min(0.05, pace.even(ms) / 1000); if (upright.matches) return;
-  walk(dt); if (place === 'out' || net) roam(dt); else hostStep(dt); for (const c of crew.values()) follow(c, dt); petStep(dt); fishing(dt); bugStep(dt); kiteStep(dt); starStep(dt); raceStep(dt); swimStep(dt); if ((tick += dt) > 0.12) { tick = 0; clock(); target = findTarget(); waves(place === 'in' ? 0.1 : clamp(1.15 - g.isle.land(pl.x, pl.z) / 11, 0.15, 1)); if (mode === 'play') music(show?.on ? 'hoi' : hourNow()); }
+  walk(dt); if (place === 'out' || net) roam(dt); else hostStep(dt); for (const c of crew.values()) follow(c, dt); petStep(dt); fishing(dt); callStep(dt); bugStep(dt); kiteStep(dt); starStep(dt); raceStep(dt); swimStep(dt); if ((tick += dt) > 0.12) { tick = 0; clock(); target = findTarget(); waves(place === 'in' ? 0.1 : clamp(1.15 - g.isle.land(pl.x, pl.z) / 11, 0.15, 1)); if (mode === 'play') music(show?.on ? 'hoi' : hourNow()); }
   const f = fish, text = f ? (f.state === 'show' ? 'Cất đi' : 'Kéo!') : target?.label ?? ''; if (text !== label) { label = text; $('act').textContent = text; $('act').hidden = !text; } if (hot !== (hot = f?.state === 'bite')) $('act').classList.toggle('hot', hot);
   if (shoot?.snap === 2) { shoot.snap = 0; if (pace.level) view.ease(pace.level); }
   if (mode === 'title') view.warm();
   if (shoot?.snap === 1 && pace.level) view.ease(0); // tấm ảnh thì lấy nét nhất
-  view.draw(dt, { mail: g.unread, pl, folk: place === 'in' ? (khach && !hall ? [khach] : []) : show ? [VEO, ...folk] : folk, wet: view.toWet, fish, crew: hall ? [...crew.values()].map((c) => ({ ...c, in: null })) : [...crew.values()], bugs, subs, kite, box, pets: petsHere(), mark: goalSpot(), hour: hourNow(), calm: calm.matches, held: showing ?? fish?.id }); if (shoot?.snap === 1) { develop(); shoot.snap = 2; } gl.flush(); drawEmotes(); if (stats) stats(ms, performance.now() - t0);
+  view.draw(dt, { mail: g.unread, pl, folk: place === 'in' ? (khach && !hall ? [khach] : []) : show ? [VEO, ...folk] : callers.length ? [...folk, ...callers] : folk, wet: view.toWet, fish, crew: hall ? [...crew.values()].map((c) => ({ ...c, in: null })) : [...crew.values()], bugs, subs, kite, box, pets: petsHere(), mark: goalSpot(), hour: hourNow(), calm: calm.matches, held: showing ?? fish?.id }); if (shoot?.snap === 1) { develop(); shoot.snap = 2; } gl.flush(); drawEmotes(); if (stats) stats(ms, performance.now() - t0);
 }
 function meter() { // số đo thật của máy, để biết chậm ở đâu
   const box = $('stats'); box.textContent = 'Đang đo…'; if (box.hidden = !!stats) { stats = null; return; }
@@ -941,7 +974,7 @@ setHinh(); sound.on = g.d.sound; sound.music = g.d.music; sound.vol = g.d.vol; v
 if (guest) { const w = net.world; crew.set(0, person(0, w)); if (Array.isArray(w.crew)) for (const c of w.crew.slice(0, 6)) if (c && Number.isInteger(c.id)) crew.set(c.id, person(c.id, c)); pl.x += num(w.id, 0, 9) % 3 * 0.7; if (!free(pl.x, pl.z)) pl.x = START[0]; view.toZoom = view.zoom = 1; start(); }
 if (guest) g.marks = []; if (!guest && !wild) settleIn(); for (let i = 0; i < 24 && bugs.length < 5; i++) spawnBug();
 requestAnimationFrame((t) => { last = t; frame(t); });
-if (location.search.includes('test')) window.__t = { g, camera, readMail, mine, wild, swim, subs, plunge, harbour, view, pl, folk, pets, stick, crew, guest, express, speak, get net() { return net; }, get fish() { return fish; }, get target() { return target; }, get mode() { return mode; }, get place() { return place; }, get panel() { return panel; }, get busy() { return busy; }, shift(ms) { clockShift += ms; view.hour = -1; g.rollDay(); }, things, bugs, spawnBug, bugNow: bugStep, enterHall, get hall() { return hall; }, get kite() { return kite; }, get box() { return box; }, kiteNow() { kiteT = 0; }, starNow() { starT = 0; }, get star() { return star; }, goTo, openPanel, closePanel, get yard() { return yard; }, get race() { return race; }, startRace, talk, census, morning, settleIn, invite, get khach() { return khach; }, bell() { bellT = 0; }, usher, castAt, waterNear };
+if (location.search.includes('test')) window.__t = { g, camera, readMail, mine, wild, swim, subs, plunge, harbour, view, pl, folk, pets, stick, crew, guest, express, speak, get net() { return net; }, get fish() { return fish; }, get target() { return target; }, get mode() { return mode; }, get place() { return place; }, get panel() { return panel; }, get busy() { return busy; }, shift(ms) { clockShift += ms; view.hour = -1; g.rollDay(); }, things, bugs, spawnBug, bugNow: bugStep, enterHall, get hall() { return hall; }, get kite() { return kite; }, get box() { return box; }, kiteNow() { kiteT = 0; }, starNow() { starT = 0; }, get star() { return star; }, goTo, openPanel, closePanel, get yard() { return yard; }, get race() { return race; }, startRace, talk, census, morning, settleIn, invite, get khach() { return khach; }, bell() { bellT = 0; }, usher, castAt, waterNear, callers, callIn, meet, popBottle, learned };
 if ('serviceWorker' in navigator && isSecureContext) { // có bản mới: đang ở trang chủ thì lên luôn, đang chơi thì chỉ nhắc
   const sw = navigator.serviceWorker; sw.register('sw.js').then((reg) => document.addEventListener('visibilitychange', () => { if (!document.hidden) reg?.update().catch(() => {}); })).catch(() => {});
   if (sw.controller) sw.addEventListener('controllerchange', () => { if (mode === 'title' && $('tk').hidden && !guest) location.reload(); else toast('Có bản mới rồi! Vào Cài đặt, bấm Về trang chủ là lên.'); });

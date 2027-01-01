@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { ITEMS, FOLK, PETS, TASKS, of } from './js/data.js';
+import { ITEMS, FOLK, PETS, TASKS, SHOW, of } from './js/data.js';
 import { makeIsland, findPath, HOUSES, N, key } from './js/island.js';
 import { Pace } from './js/pace.js';
 import { Game, RULE, ROOM, KEY, isTree, nick, neat } from './js/game.js';
@@ -124,6 +124,21 @@ for (const a of [...Array(30)].map(() => Math.random() * N | 0)) assert.equal(fi
   const m = q.d.coins; assert.equal(q.donate('vesau').n, 1); assert(q.d.coins === m + 50 && q.donate('vesau') === null && q.donate('xoai') === null && q.donate('__proto__') === null); q.add('caro'); q.donate('caro'); assert(q.donate(dug.id).big); assert.deepEqual(again().d.mus, ['vesau', 'caro', dug.id]);
   for (const r of [0, 0.5, 0.7, 0.8, 0.95]) { const o = q.parcel(() => r); assert(o.coins || ITEMS[o.id]); }
   t += 864e5; q.rollDay(); assert(q.marks.length >= 3 && q.left(q.lucky) === 8); raw = JSON.stringify({ ...JSON.parse(raw), mus: ['vesau', 'vesau', 'xoai', 5, '__proto__'], dug: 'x', hit: { 0: 'a' } }); assert.deepEqual(again().d.mus, ['vesau']);
+}
+{ // công thức, chai trôi, tranh thật tranh chép, khách ghé đảo
+  const { TRANH, shapes, fakes } = await import('./js/tranh.js'), { visitor, GHE } = await import('./js/khach.js'); assert.equal(Object.keys(SHOW).flatMap(of).length, 150); assert(of('furn').filter((id) => ITEMS[id].make).length >= 40); assert(RULE.museum[150]);
+  for (const id in ITEMS) for (const k in ITEMS[id].make ?? {}) assert(ITEMS[k], `${id} cần ${k}`); for (const id of fakes) assert.notDeepEqual(shapes(id), shapes(id, true), id + ' chép phải khác bản thật'); for (const id in TRANH) assert(shapes(id).every((s) => s.p.length > 2 && s.p.flat().every(Number.isFinite) && /^#/.test(s.c)), id);
+  let raw = JSON.stringify({ seed: 777, met: true, prize: true, coins: 9e4 }), t = new Date(2027, 5, 14, 9).getTime(); const store = { getItem: () => raw, setItem: (_, v) => { raw = v; } }, g = new Game(store, () => t), again = () => new Game(store, () => t);
+  g.add('tre', 20); assert(!g.knows('ketre') && !g.craft('ketre') && g.knows('ghegoc') && !g.knows('giuong') && !g.knows('constructor')); const b = g.bottle; assert(b && g.open(b.x, b.y)); const r = g.openBottle(() => 0); assert(r.ct && g.knows(r.ct) && !g.bottle && !g.openBottle() && again().knows(r.ct) && !again().bottle);
+  while (g.learn()); assert(of('furn').filter((id) => ITEMS[id].make).every((id) => g.knows(id))); assert(g.craft('ketre') && g.has('tre') === 14); t += 864e5; g.rollDay(); assert.equal(g.openBottle().id, 'ngoctrai'); assert(g.parcel(() => 0.3).coins);
+  g.d.ct = []; g.d.folk.meo.lv = 0; assert(!g.teach('meo', () => 0)); g.d.folk.meo.lv = 1; assert(!g.teach('meo', () => 0.9)); assert(g.teach('meo', () => 0) && !g.teach('ech', () => 0)); assert(g.parcel(() => 0.3).ct);
+  let real = 0, fake = 0; for (let d = 0; d < 60; d++) { t += 864e5; g.rollDay(); assert.equal(new Set(g.gallery.map((e) => e.id)).size, 4); assert(g.gallery.some((e) => !e.gia && !g.d.mus.includes(e.id)) || of('tranh').every((id) => g.d.mus.includes(id))); g.d.coins = 1e5; for (const e of g.gallery.slice(0, 3)) { const c = g.d.coins, out = g.buyArt(e.id); if (g.bought.length === 2 && !out) { assert.equal(g.d.coins, c); continue; } assert(out && g.d.coins === c - RULE.tranh && !g.buyArt(e.id)); if (out.gia) { fake++; assert(ITEMS[out.id].kind === 'furn' && g.donate(out.id) === null); } else { real++; g.donate(e.id); } } } assert(real > 20 && fake > 20);
+  g.d.coins = 10; t += 864e5; g.rollDay(); assert(!g.buyArt(g.gallery[0].id)); raw = JSON.stringify({ ...JSON.parse(raw), ct: ['ketre', 'x', '__proto__', 'ghegoc', 5], tb: 7, chai: {} }); assert.deepEqual(again().d.ct, ['ketre']); assert(again().bought.length === 0);
+  for (let w = 0; w < 30; w++) { const L = Array.from({ length: 7 }, (_, i) => visitor(new Date(2027, 0, 4 + w * 7 + i, 12), 777)); assert.equal(L.filter((v) => v === 'ac').length, 2); assert(L.every((v) => !v || GHE[v])); }
+}
+{ // con nào cũng có hình Blender, mở ra không hỏng
+  const { con } = await import('./js/convat.js'), { CON } = await import('./js/luoi.js'), ids = ['fish', 'bug', 'lan'].flatMap((k) => of(k)); assert.deepEqual(Object.keys(CON).sort(), [...ids].sort());
+  for (const id of ids) { const m = con(id), n = m.p.length / 3; assert(n > 100 && m.k.length === n * 3 && m.i.every((v) => v >= 0 && v < n) && m.p.every((v) => Math.abs(v) < 1.5) && m.k.every((v) => v >= 0 && v <= 1), id); }
 }
 console.log(`OK · ${seeds} đảo đều đi được hết, ít nhất ${fewest} cây; luật chơi và lưu đều đúng`);
 { // mùa, thời tiết, sao băng

@@ -2,12 +2,14 @@ import {
   PCFShadowMap, WebGLRenderer, PerspectiveCamera, OrthographicCamera, Scene, Group, Mesh, InstancedMesh, MeshLambertMaterial, MeshBasicMaterial, BufferGeometry, Float32BufferAttribute,
   DataTexture, LinearFilter, DirectionalLight, HemisphereLight, Color, Vector3, DynamicDrawUsage, NoToneMapping,
 } from '../vendor/three.min.js';
-import { O, workshop, BLOCK, DECO, FOLKS, GUESTS, TREES, NATURE, FLOWERS, FISH, BUILD, DOCK, MISC, FURN, CRITTERS, make } from './models.js';
-import { BUGS, SEA, RELICS, MATS, CRAFT, TOOLS, PROPS, PLACES } from './finds.js';
+import { O, workshop, BLOCK, DECO, FOLKS, GUESTS, TREES, NATURE, FLOWERS, BUILD, DOCK, MISC, FURN, CRITTERS, make } from './models.js';
+import { RELICS, MATS, CRAFT, TOOLS, PROPS, PLACES } from './finds.js';
 import { GOODS2 } from './goods.js';
+import { FISH, BUGS, SEA } from './convat.js';
+import { RELICS2, TRANH3, CRAFT2, MATS2, CHAI } from './suutam.js';
 import { ITEMS } from './data.js';
-const GOODS = { ...FISH, ...FLOWERS, ...NATURE, ...BUGS, ...SEA, ...RELICS, ...MATS, ...FURN, ...CRAFT, ...GOODS2 };
-const LAMP = { longden: [1.18, 1.4, .39], dentrang: [.69, 1.4, .39], densao: [.95, 1.4, .39], dendom: [.6, 1.2, .2], dencay: [1.45, 1.6, .3], dendg: [2.2, 2.2, .3], bepcui: [.4, 1.7, .3], denongsao: [1.35, 1.5, .2], bingo: [.3, 1.1, .4], caythong: [1.0, 1.9, .4] }; // món phát sáng: [cao, rộng, nhích ra trước]
+const GOODS = { ...MATS2, ...RELICS2, ...TRANH3, ...CRAFT2, ...FLOWERS, ...NATURE, ...RELICS, ...MATS, ...FURN, ...CRAFT, ...GOODS2 }; for (const q of [FISH, BUGS, SEA]) Object.defineProperties(GOODS, Object.getOwnPropertyDescriptors(q));
+const LAMP = { longden: [1.18, 1.4, .39], dentrang: [.69, 1.4, .39], densao: [.95, 1.4, .39], dentre: [.35, 1.3, .2], denda: [.78, 1.5, .3], denso: [.56, 1.4, .25], chieusao: [.46, 2.2, .1], losuoi: [.5, 1.9, .5], lonung: [.35, 1.1, .45], dendom: [.6, 1.2, .2], dencay: [1.45, 1.6, .3], dendg: [2.2, 2.2, .3], bepcui: [.4, 1.7, .3], denongsao: [1.35, 1.5, .2], bingo: [.3, 1.1, .4], caythong: [1.0, 1.9, .4] }; // món phát sáng: [cao, rộng, nhích ra trước]
 import { ICONS } from './icons.js'; // tấm ảnh nhỏ của mọi món nằm sẵn ở icons/do.webp, xếp theo đúng thứ tự này; thêm món thì nướng lại bằng View.bake()
 const ROWS = Math.ceil(ICONS.length / 8);
 import { N, rng } from './island.js';
@@ -462,7 +464,7 @@ export class View {
     for (const t of this.trim) t.y0 = t.y; this.tuft0 = this.tufts; this.relief();
     this.pick = this.mesh([{p:[-.5,0,-.5,-.5,0,.5,.5,0,.5,.5,0,-.5],n:card.n,k:card.k,i:card.i}], this.out, { mat: soft(new MeshBasicMaterial({ color: '#FFF091', transparent: true, opacity: .6, depthWrite: false })), shadow: false }); this.pick.visible = false; // ô đang chọn khi trang trí ngoài vườn
     this.mark = this.batch(PLACES.mark, 8, { shadow: false }); this.gold = this.batch(PLACES.gold, 2, { shadow: false }); this.bugMesh = new Map(); this.bugGeo = {};
-    this.kite = this.mesh(PLACES.kite, this.out); this.box = this.mesh(PLACES.box, this.out); this.kite.visible = this.box.visible = false;
+    this.chai = this.mesh(CHAI, this.out); this.chai.visible = false; this.kite = this.mesh(PLACES.kite, this.out); this.box = this.mesh(PLACES.box, this.out); this.kite.visible = this.box.visible = false;
     this.dock = dock; this.arrow = this.mesh(MISC.arrow, this.out, { shadow: false });
     this.bob = this.mesh(MISC.bob, this.out, { shadow: false }); this.line = this.mesh(MISC.line, this.out, { shadow: false, mat: this.white });
   }
@@ -532,7 +534,7 @@ export class View {
   showHall(list) { // phòng trưng bày: list là [mã món, đã có chưa]; null là về lại căn nhà của mình
     this.hall.clear(); this.hall.visible = !!list; for (const m of this.furn.values()) m.visible = m.userData.shadow.visible = !list; if (!list) return; this.shown = list.length; this.shell(ROOM); this.cursor.visible = false;
     const put = (geo, mat, x, y, z, k = 1, yaw = 0) => { const m = new Mesh(geo, mat); m.position.set(x, y, z); m.scale.setScalar(k); m.rotation.y = yaw; this.hall.add(m); return m; };
-    list.forEach(([id, has], i) => { const [x, z] = HALL[i], geo = this.furnGeo[id] ??= make([GOODS[id]]); if (!geo.boundingSphere) geo.computeBoundingSphere(); const { center: c, radius: r } = geo.boundingSphere, k = .36 / r, q = put(geo, has ? this.mat : this.dark, x, .76, z, k); q.geometry = geo; q.position.y -= c.y * k; if (ITEMS[id].kind === 'bug') q.rotation.y = .6; put(this.stand, this.mat, x, 0, z); });
+    list.forEach(([id, has], i) => { const [x, z] = HALL[i], geo = this.furnGeo[id] ??= make([GOODS[id]]); if (!geo.boundingSphere) geo.computeBoundingSphere(); const { center: c, radius: r } = geo.boundingSphere, art = ITEMS[id].kind === 'tranh', k = art ? .84 : .36 / r, q = put(geo, has ? this.mat : this.dark, x, art ? 0 : .76, z, k); q.geometry = geo; if (art) return; q.position.y -= c.y * k; if (ITEMS[id].kind === 'bug') q.rotation.y = .6; put(this.stand, this.mat, x, 0, z); });
     const t = this.pet('rua'); t.position.set(GUIDE[0], 0, GUIDE[1]); t.scale.setScalar(1.75); this.hall.add(t); const a = put(this.arrow.geometry, this.mat, NEXT[0], .55, NEXT[1], 1); a.rotation.set(0, 0, Math.PI / 2);
   }
   drawBugs(list, calm) {
@@ -716,7 +718,7 @@ export class View {
       let m = this.crew.get(p.id); if (!m) this.crew.set(p.id, m = new Group()); this.dress(p.look, m); const sc = inside ? this.in : this.out; if (m.parent !== sc) sc.add(m);
       m.visible = p.in === (inside ? 1 + this.g.at : 0) && (inside || this.near(p.x, p.z, .8, 2)); if (m.visible) this.drawPerson(m, p, dt, p.fishing ? STILL : null, false, s.calm);
     }
-    if (this.heldMesh) { this.pop = s.calm?1:Math.min(1, this.pop + dt * 4); const e = 1 + 0.35 * Math.sin(this.pop * Math.PI), id = ITEMS[s.held], q = id?.kind === 'fish' ? 1 : id?.kind === 'furn' ? 0.55 : 1.3; this.heldMesh.position.set(pl.x, 2.07 + (pl.y ?? 0), pl.z + 0.06); this.heldMesh.scale.setScalar(this.pop * e * q); this.heldMesh.rotation.set(0, Math.sin(U.uTime.value * 1.6) * 0.35, 0); }
+    if (this.heldMesh) { this.pop = s.calm?1:Math.min(1, this.pop + dt * 4); const e = 1 + 0.35 * Math.sin(this.pop * Math.PI), id = ITEMS[s.held], live = ['fish', 'bug', 'lan'].includes(id?.kind), geo = this.heldMesh.geometry; if (live && !geo.boundingBox) geo.computeBoundingBox(); const bb = geo.boundingBox, q = live ? clamp(1.05 / Math.max(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z), 1, 2.4) : id?.kind === 'furn' ? 0.55 : 1.3; this.heldMesh.position.set(pl.x, (live ? (id.kind === 'fish' ? 2.0 : 2.12) - bb.min.y * q : 2.07) + (pl.y ?? 0), pl.z + 0.06); this.heldMesh.scale.setScalar(this.pop * e * q); this.heldMesh.rotation.set(live && id.kind !== 'fish' ? .3 : 0, Math.sin(U.uTime.value * 1.6) * 0.35 - (id?.kind === 'fish' ? .25 : 0), 0); }
     this.drawPets(s.pets ?? [], inside, s.calm); this.drawFolk(s);
     if (!inside) this.drawIsland(dt, s, aspect); else this.roomLight(pl);
     this.r.render(inside ? this.in : this.out, cam);
@@ -831,6 +833,7 @@ export class View {
     for (const [x, z, r, k, y] of this.tufts) if (near(x,z,.2,.25)) this.nat.tuft.put(x, y, z, k, r);
     for (const h of g.marks) if (near(h.x, h.y)) { (h.gold ? this.gold : this.mark).put(h.x, g.high(h.x, h.y), h.y, 1); if (h.gold && night > .01) this.glow.put(h.x, .2, h.y, .7); }
     this.drawBugs(s.bugs, s.calm); for (const [m, q] of [[this.kite, s.kite], [this.box, s.box]]) if (m.visible = !!q && near(q.x, q.z, 1, 4)) { m.position.set(q.x, q.y + sink(q.z), q.z); m.rotation.set(0, 0, m === this.kite ? Math.sin(t * 1.3) * .12 : 0); ao(q.x, q.z, m === this.box ? .5 : .3); } if (s.kite) { this.box.visible = this.box.visible || near(s.kite.x, s.kite.z, 1, 4); if (!s.box) this.box.position.set(s.kite.x, s.kite.y - .42 + sink(s.kite.z), s.kite.z); }
+    { const c = g.bottle; if (this.chai.visible = !!c && near(c.x, c.y)) { this.chai.position.set(c.x, .03 * Math.sin(t * 1.6) + sink(c.y), c.y); this.chai.rotation.y = .12 * Math.sin(t * .9); this.chai.scale.setScalar(1.5); ao(c.x, c.y, .4); } }
     for (const h of g.shells) if (near(h.x, h.y)) this.nat[h.id].put(h.x, 0, h.y, 1.25, h.n);
     const cut = g.broken ? this.dock.y0 + 1 : 99; for (let y = this.dock.y0 - 1; y <= this.dock.y1; y++) if (near(this.dock.x, y)) { if (y > cut + 1) { if (y % 2) this.post.put(this.dock.x + .66, -.12, y, .8 + y % 3 * .1); continue; } this.plank.put(this.dock.x + (y > cut ? .16 : 0), y > cut ? -.05 : 0.02, y, 1, y > cut ? .3 : 0); if ((y - this.dock.y1) % 3 === 0) for (const q of [-0.66, 0.66]) this.post.put(this.dock.x + q, 0, y + 0.3); }
     for(const {b,m,w,x,z} of this.build){
@@ -857,11 +860,12 @@ export class View {
     for (const b of this.batches) b.end();
   }
 
-  bake() { // chỉ dùng lúc làm game: dựng ảnh nhỏ của từng món vào một tấm
+  bake(shot = {}) { // shot: ảnh Blender chụp sẵn của con vật, có thì dùng thay; chỉ dùng lúc làm game: dựng ảnh nhỏ của từng món vào một tấm
     const n = 128, cols = 8, ids = [...Object.keys(ITEMS), ...Object.keys(CRITTERS).map((id) => 'pet:' + id)], rows = Math.ceil(ids.length / cols), q = { i: 0 };
     { q.cv = Object.assign(document.createElement('canvas'), { width: cols * n, height: rows * n }); q.sc = new Scene(); q.cam = new OrthographicCamera(-1, 1, 1, -1, 0.1, 40); const sun = new DirectionalLight('#FFF3D6', 2.2); sun.position.set(-3, 6, 5); q.sc.add(new HemisphereLight('#FFFFFF', '#C9BFA9', 2.0), sun); }
     const r = this.r, px = n / r.getPixelRatio(), old = [U.uRoom, U.uNight, U.uGold].map((u) => u.value), bend = U.uBend.value.y; U.uRoom.value = U.uGold.value = U.uNight.value = U.uBend.value.y = 0; r.setClearColor('#FFFFFF', 0); r.setViewport(0, 0, px, px); r.setScissor(0, 0, px, px); r.setScissorTest(true);
     for (const id of ids) {
+      if (shot[id]) { q.cv.getContext('2d').drawImage(shot[id], q.i % cols * n, (q.i / cols | 0) * n, n, n); q.i++; continue; }
       const geo = make([this.model(id)]), m = new Mesh(geo, this.mat); geo.computeBoundingSphere(); const { center: c, radius: R } = geo.boundingSphere, fish = !!FISH[id]; const pet = id.startsWith('pet:'); q.sc.add(m); if (!fish) m.rotation.y = pet ? .3 : 0.45;
       const k = R * (fish ? 0.92 : 0.98), o = c.clone().applyAxisAngle(UP, m.rotation.y); Object.assign(q.cam, { left: -k, right: k, top: k, bottom: -k }); q.cam.updateProjectionMatrix(); q.cam.position.set(o.x, o.y + (fish ? 2 : pet ? 4 : 7), o.z + 10); q.cam.lookAt(o);
       r.render(q.sc, q.cam); q.sc.remove(m); geo.dispose(); q.cv.getContext('2d').drawImage(r.domElement, 0, r.domElement.height - n, n, n, q.i % cols * n, (q.i / cols | 0) * n, n, n); q.i++;
