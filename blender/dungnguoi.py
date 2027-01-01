@@ -1,10 +1,9 @@
 # blender -b -P dungnguoi.py -- anh|luoi <thư mục ra> <phần i/n> [id...]: dựng dân đảo, khách, thú nuôi; anh: chụp ba góc để soi, luoi: lưới kèm bóng hốc
 import bpy, sys, os, math, time; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, nguoi
-try: import thu
-except ImportError: thu = None
+import thu, nv, mudoi
 from mathutils import Vector
-a = sys.argv[sys.argv.index('--') + 1:]; viec, out, part, *ids = a; out = os.path.abspath(out); i, n = map(int, part.split('/')); AI = {**nguoi.AI, **(thu.AI if thu else {})}; ids = (ids or list(AI))[i::n]
+a = sys.argv[sys.argv.index('--') + 1:]; viec, out, part, *ids = a; out = os.path.abspath(out); i, n = map(int, part.split('/')); AI = {**nguoi.AI, **thu.AI, **nv.AI, **mudoi.AI}; ids = (ids or list(AI))[i::n]
 bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; S.render.engine = 'CYCLES'; p = bpy.context.preferences.addons['cycles'].preferences
 try:
     p.compute_device_type = 'OPTIX'; p.get_devices()
@@ -21,7 +20,7 @@ if viec == 'anh':
     den((-2.2, -3, 4), 130, 2.4, (1, .95, .86)); den((3.5, -1.5, 1.2), 30, 3, (.8, .9, 1)); den((1, 3.5, 3), 60, 2, (1, .97, .9)); c = bpy.data.cameras.new('c'); c.type = 'ORTHO'; cam = bpy.data.objects.new('c', c); S.collection.objects.link(cam); S.camera = cam
 kq = {}
 for k in ids:
-    t = time.time(); R = AI[k]().done(); R = thu.rap(k, R) if viec == 'anh' and thu and k in thu.AI else R;  O = {q: vat(k + q, *v) for q, v in R.items()}; print('CON', k, {q: len(v[1]) for q, v in R.items()}, 'đỉnh', sum(len(v[0]) for v in R.values()), 'mặt', sum(len(v[1]) for v in R.values()), round(time.time() - t, 1), 's', flush=True)
+    t = time.time(); R = AI[k]().done(); R = thu.rap(k, R) if viec == 'anh' and k in thu.AI else R;  O = {q: vat(k + q, *v) for q, v in R.items()}; print('CON', k, {q: len(v[1]) for q, v in R.items()}, 'đỉnh', sum(len(v[0]) for v in R.values()), 'mặt', sum(len(v[1]) for v in R.values()), round(time.time() - t, 1), 's', flush=True)
     if viec == 'anh':
         V = np.concatenate([v[0] for v in R.values()]); cao = V[:, 1].max(); s = max(cao, np.ptp(V[:, 0])) * 1.12; c.ortho_scale = s
         for j, (yaw, el) in enumerate(((0, .30), (.75, .25), (2.6, .25))): d = np.array([-math.sin(yaw) * math.cos(el), -math.cos(yaw) * math.cos(el), math.sin(el)]); cam.location = np.array([0, 0, cao * .5]) + d * 5; cam.rotation_euler = Vector(-d).to_track_quat('-Z', 'Y').to_euler(); S.render.filepath = os.path.join(out, f'{k}-{j}.png'); bpy.ops.render.render(write_still=True)
@@ -29,12 +28,13 @@ for k in ids:
         S.cycles.samples = 64; S.render.bake.target = 'VERTEX_COLORS'; W.light_settings.distance = .22
         ao = {}
         for q, o in O.items():
-            if q[-1] == '*': continue
-            for w, v in O.items(): v.hide_render = w != q and (w[-1] == '*' or q in ('chan', 'duoi') or w in ('chan', 'duoi')) # chân và đuôi thú để gốc ở khớp nên đo riêng
+            if q[-1] == '*' or q[0] == '_': continue
+            for w, v in O.items(): v.hide_render = w != q and (w[-1] == '*' or q in ('chan', 'duoi') or w in ('chan', 'duoi') or k == 'chi') # chân và đuôi thú, tay chân người chơi để gốc ở khớp nên đo riêng
             l = o.data.color_attributes.new('ao', 'BYTE_COLOR', 'POINT'); o.data.color_attributes.active_color = l; bpy.ops.object.select_all(action='DESELECT'); bpy.context.view_layer.objects.active = o; o.select_set(True); bpy.ops.object.bake(type='AO'); x = np.zeros(len(R[q][0]) * 4); l.data.foreach_get('color_srgb', x); ao[q] = x.reshape(-1, 4)[:, 0]
         for q, (V, F, C, N) in R.items(): # miếng dán lấy bóng của chỗ nó dán lên, mắt thì không
-            g = 'dau' if q[:3] == 'mat' else q[:-1]; d = ao.get(q)
-            if d is None: d = ao[g][[np.argmin(((R[g][0] - v) ** 2).sum(1)) for v in V]]; d = np.maximum(d, .87) if q[:3] == 'mat' else d
+            if q[0] == '_': continue
+            g = q[:-1] if q[:-1] in R else 'da' if 'da' in R else 'dau'; d = ao.get(q)
+            if d is None: d = ao[g][[np.argmin(((R[g][0] - v) ** 2).sum(1)) for v in V]]; d = np.maximum(d, .87) if q[:3] in ('mat', 'tro') else d
             for z, v in zip('VFCNA', (V, F, C, N, d)): kq[f'{k}/{q}/{z}'] = v
     for o in O.values(): bpy.data.objects.remove(o)
 if viec == 'luoi': np.savez(os.path.join(out, f'nguoi{i}.npz'), **kq)

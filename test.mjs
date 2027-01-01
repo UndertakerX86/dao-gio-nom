@@ -159,7 +159,7 @@ for (const a of [...Array(30)].map(() => Math.random() * N | 0)) assert.equal(fi
 }
 { // con nào cũng có hình Blender, mở ra không hỏng
   const V = await import('./js/convat.js'), { CON } = await import('./js/luoi.js'), ids = ['fish', 'bug', 'lan'].flatMap((k) => of(k)); assert.deepEqual(Object.keys(CON).sort(), [...ids].sort());
-  const lanh = (m, id, it = 20) => { const n = m.p.length / 3; assert(n > it && m.k.length === n * 3 && m.i.every((v) => v >= 0 && v < n) && m.p.every((v) => Math.abs(v) < 1.6) && m.k.every((v) => v >= 0 && v <= 1) && m.n.every(Number.isFinite), id); return m.i.length / 3; };
+  const lanh = (m, id, it = 20, sang = 1) => { const n = m.p.length / 3; assert(n > it && m.k.length === n * 3 && m.i.every((v) => v >= 0 && v < n) && m.p.every((v) => Math.abs(v) < 1.6) && m.k.every((v) => v >= 0 && v <= sang) && m.n.every(Number.isFinite), id); return m.i.length / 3; };
   for (const id of ids) lanh(V.FISH[id] ?? V.BUGS[id] ?? V.SEA[id], id, 100);
   for (const v of FOLK) assert(V.FOLKS[v.id], v.id);
   for (const [id, { body, feet }] of [...Object.entries(V.FOLKS), ...Object.entries(V.GUESTS)]) { // đủ mắt để chớp, hai chân để bước, không quá nặng
@@ -167,6 +167,8 @@ for (const a of [...Array(30)].map(() => Math.random() * N | 0)) assert.equal(fi
     if (V.FOLKS[id]) assert(body.some((p) => p.vest), id + ' thiếu áo cởi được');
   }
   for (const [id, c] of Object.entries(V.CRITTERS)) { assert(c.body.some((p) => p.eye) && c.leg.length && !!c.duoi === !!c.tail.length, id); for (const p of [c.body, c.leg, c.tail].flat()) lanh(p, id); }
+  const W = await import('./js/wear.js'), base = { ao: 'aoba', quan: 'quanreu', mu: '', phu: '', da: 1, toc: 0, mau: 0, mat: 0 }, soi = (look) => { const d = W.dress({ ...base, ...look }), ten = JSON.stringify(look); assert(d.body.flat(Infinity).filter((p) => p.eye).length === 2, ten + ' phải có mắt để chớp'); let n = 0; for (const p of [d.body, d.leg, d.arm].flat(Infinity)) n += p.k ? lanh(p, ten, 5, 1.05) : p.i.length / 3; assert(d.leg.flat().length > 1 && d.arm.flat().length > 1 && n < 16000, ten + ' ' + n); return d.body.flat(Infinity).length; }, tran = soi({}); // người chơi: món nào mặc vào cũng ra hình
+  for (let i = 0; i < 5; i++) soi({ toc: i, da: i, mat: i % 4, quan: 'quandui' }); for (const id in ITEMS) { const s = ITEMS[id].slot; if (!s) continue; assert(soi({ [s]: id }) >= tran - (s === 'mu' ? 1 : 0), id); if (s === 'mu' && id !== 'nonla') assert(soi({ mu: id }) >= tran, id + ' không hiện'); assert(W.piece(id).flat(Infinity).length, id); if (s !== 'quan') for (const v of ['meo', 'ech', 'co']) assert(W.outfit(v, { [s]: id }).length, id); }
 }
 console.log(`OK · ${seeds} đảo đều đi được hết, ít nhất ${fewest} cây; luật chơi và lưu đều đúng`);
 { // mùa, thời tiết, sao băng

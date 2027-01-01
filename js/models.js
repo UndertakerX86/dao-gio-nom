@@ -81,57 +81,8 @@ export function make(parts) {
 
 // ----- khuôn mặt: đặt mắt, má đúng trên mặt cong của đầu
 const skull = (w, h, d, y, z = 0) => ({ w, h, d, y, z, at(x, v) { const q = 1 - (2 * x / w) ** 2 - (2 * (v - y) / h) ** 2; return z + d / 2 * Math.sqrt(Math.max(0, q)); } });
-// Miếng "vẽ" nằm sát mặt da: mượn đúng pháp tuyến của khối đầu nên không nổi cộm. fade: màu da để viền tan dần.
-function decal(c, s, x, y, w, h, lift = .004, fade = null, turn = 0) {
-  const P = [], N = [], I = [], U = 20, V = fade ? 4 : 2;
-  for (let j = 0; j <= V; j++) for (let i = 0; i < U; i++) {
-    const a = i / U * Math.PI * 2, u = Math.cos(a) * w / 2 * j / V, v = Math.sin(a) * h / 2 * j / V, X = x + u * Math.cos(turn) - v * Math.sin(turn), Y = y + u * Math.sin(turn) + v * Math.cos(turn), z = s.at(X - (s.x ?? 0), Y);
-    const n = [(X - (s.x ?? 0)) / s.w ** 2, (Y - s.y) / s.h ** 2, (z - s.z) / s.d ** 2], l = Math.hypot(...n); for (let k = 0; k < 3; k++) n[k] /= l;
-    P.push([X + n[0] * lift, Y + n[1] * lift, z + n[2] * lift]); N.push(n);
-    if (j) { const b = (j - 1) * U, m = (i + 1) % U; I.push(b + i, b + U + i, b + U + m); if (j > 1) I.push(b + i, b + U + m, b + m); }
-  }
-  const part = finish(P, N, I, c, 0, 0, 0); part.eye = false;
-  if (fade) { const edge = finish(P, N, I, fade, 0, 0, 0); part.finish = edge.finish; part.k = part.k.map((v, i) => { const t = (Math.floor(i / 3 / U) / V) ** 2; return v + (edge.k[i] - v) * t; }); }
-  return part;
-}
-const eyes = (s, x, y, k = 1, c = 'muc') => two((m) => [decal(c, s, m * x, y, .112 * k, .158 * k), decal('trang', s, m * x + .016 * k, y + .038 * k, .040 * k, .052 * k, .007), decal(c === 'muc' ? '#4C475E' : '#8E8796', s, m * x - .012 * k, y - .045 * k, .046 * k, .026 * k, .007)].map((p) => Object.assign(p, { eye: true })));
-const cheeks = (s, x, y, base = 'da') => two((m) => decal('ma', s, m * x, y, .15, .098, .003, base));
-
 const kid = skull(0.705, 0.612, 0.62, 0.80);
-// Vỏ ôm đầu cho tóc và mũ: lưới chạy từ đỉnh xuống đúng đường `line(góc)` rồi cuộn vào nên mép luôn mượt.
-const step = (a, b, t) => { t = Math.min(1, Math.max(0, (t - a) / (b - a))); return t * t * (3 - 2 * t); };
-function shell(c, line, { edge = .965, puff = .125, flare = .05, roll = .17 } = {}) {
-  const U = 112, V = 24, M = 14;
-  const at = (a, v) => { // a: góc quanh đầu, 0 là chính diện; v: 0 đỉnh đầu, 1 mép
-    const end = Math.asin(line(a)), b = 1.5706 + (end - 1.5706) * v, curl = step(0, 1, 1 - Math.max(0, 1 - (1 - v) * (1.56 - end) / roll)), k = edge + puff * Math.sqrt(curl) + flare * step(.2, -.7, Math.sin(b)) * curl;
-    const cb = Math.cos(b), z = cb * Math.cos(a);
-    return [cb * Math.sin(a) * kid.w / 2 * k, kid.y + Math.sin(b) * kid.h / 2 * k, z * kid.d / 2 * k * (1 + .05 * step(.2, -.6, z))];
-  };
-  const P = [], N = [], I = [], e = .006;
-  for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) {
-    const a = i / U * Math.PI * 2 - Math.PI, v = j < M ? j / M * .86 : .86 + (j - M) / (V - M) * .14, w = Math.min(1 - e, Math.max(e, v)), l = at(a - e, w), q = at(a + e, w), d = at(a, w + e), u = at(a, w - e);
-    const s = q.map((c, k) => c - l[k]), t = u.map((c, k) => c - d[k]), n = [s[1] * t[2] - s[2] * t[1], s[2] * t[0] - s[0] * t[2], s[0] * t[1] - s[1] * t[0]], m = Math.hypot(...n) || 1;
-    P.push(at(a, v)); N.push(n.map((c) => c / m));
-    if (i < U && j < V) { const o = j * (U + 1) + i, h = o + U + 1; I.push(o, h, o + 1, o + 1, h, h + 1); }
-  }
-  return finish(P, N, I, c, 0, 0, 0);
-}
 
-// Bent ivory crescents with rounded ends, swept outwards from the temples.
-function horn(sign){
-  const P=[],N=[],I=[];
-  for(let j=0;j<=12;j++){
-    const t=j/12, a=1.52*t, r=.075*Math.sqrt(1-t*t);
-    for(let i=0;i<12;i++){
-      const u=Math.cos(i*Math.PI/6),v=Math.sin(i*Math.PI/6);
-      P.push([sign*(.204+(.19+r*u)*Math.sin(a)),1.127-(.19+r*u)*Math.cos(a),v*r]);
-      N.push([sign*u*Math.sin(a),-u*Math.cos(a),v]);
-      const b=j*12+i,d=j*12+(i+1)%12;
-      if(j)I.push(...(sign<0?[b-12,d-12,b,d-12,d,b]:[b,d-12,b-12,b,d,d-12]));
-    }
-  }
-  return finish(P,N,I,'sung',0,0,0);
-}
 // Low-cost handmade surfaces for small repeated details.
 fine = 34;
 function plank(c,w,h,d,x,y,z,rot){
@@ -225,9 +176,6 @@ function orchard(){
 }
 
 // Embroidered tunic and a woven hat. The brim tips back to keep the eyes visible.
-function blossom(x,y,z,r,c='vang'){
-  return [loop(5,(i,a)=>bead(c,r*.84,r*1.32,r*.52,x+r*.64*Math.sin(a),y+r*.64*Math.cos(a),z,[0,0,-a])),bead('cam',r*.61,r*.61,r*.6,x,y,z+.014)];
-}
 function hat(){
   const tilt=-.22, stack=(c,r,t,h,u)=>K(c,r,t,h,0,1.062+Math.cos(tilt)*u,-.046+Math.sin(tilt)*u,[tilt,0,0],32);
   return [stack('non',.506,.016,.36,.18),stack('#BD7234',.514,.511,.023,0),
@@ -244,20 +192,6 @@ function tip(b,pivot,angle,dy=0,dz=0){
    for(let i=1;i<a.length;i+=3){const y=a[i]-off,z=a[i+1];a[i]=off+y*c+z*s+(a===b.p?dy:0);a[i+1]=z*c-y*s+(a===b.p?dz:0)}
  }
  return b;
-}
-// One continuous ink stroke that follows the cheek surface.
-function smile(s,y,w,lift,weight=.009){
-  const P=[],N=[],I=[];
-  for(let j=0;j<=20;j++){
-    const u=j/10-1,x=w*u,h=y+lift*u*u;
-    for(const sign of [-1,1]){
-      const v=h+sign*weight*Math.sqrt(1-.85*u*u);
-      P.push([x,v,s.at(x,v)+.005]);N.push([0,0,1]);
-    }
-    const b=2*j;
-    if(j)I.push(b-2,b,b+1,b-2,b+1,b-1);
-  }
-  return finish(P,N,I,'#683739',0,0,0);
 }
 export const TREES = [
   [O('than', 0.20, 0.07, 0.20, 0, 0.02, 0), K('nonla', 0.018, 0.014, 0.20, 0, 0, 0, null, 6), two((m) => O('nonla', 0.17, 0.04, 0.09, m * 0.08, 0.21, 0, [0, 0, m * 0.45], 1, 8, 5))],
@@ -551,4 +485,4 @@ NATURE.ngoctrai=[O('#D98BA6',.56,.17,.44,0,.075,.04,null,1,22,10),O('#FFF1E8',.4
   [-.16,-.08,0,.08,.16].map(x=>plank('#F1B4C6',.018,.27,.014,x*1.05,.31,-.112,[-.32,0,-x*1.9])),O('#F4F1FF',.17,.17,.17,0,.235,.07,null,1,20,14),O('#FFFFFF',.05,.05,.03,-.03,.275,.14)];
 
 // ----- thú nuôi: head ngửa nhẹ quanh y, leg là một chân treo từ gốc, legs là chỗ gắn, tail là đuôi vẫy (gốc ở at)
-export { two, loop, decal, eyes, cheeks, smile, kid, tip, blossom, daisy, pearl, plank, hat, horn, shell, step, bead, spray };
+export { two, loop, kid, tip, daisy, pearl, plank, hat, bead, spray };
