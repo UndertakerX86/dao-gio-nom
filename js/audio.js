@@ -70,7 +70,7 @@ export function music(hour) {
   if (!ctx || ctx.state !== 'running') return;
   if (!band) { band = ctx.createGain(); band.gain.value = 0; band.connect(master); } glide(band.gain, sound.on && sound.music ? 0.55 : 0, 0.5);
   if (!sound.on || !sound.music) { song = null; return; }
-  const now = songAt(hour); if (!song || (song !== now && bar % 4 === 0)) { song = now; bar = 0; } if (next < ctx.currentTime) next = ctx.currentTime + 0.25;
+  const now = songAt(hour); if (!song || (song !== now && (bar % 4 === 0 || hour === 'hoi'))) { song = now; bar = 0; } if (next < ctx.currentTime) next = ctx.currentTime + 0.25;
   while (next < ctx.currentTime + 0.5) next += playBar(ctx, band, song, bar++, next);
 }
 

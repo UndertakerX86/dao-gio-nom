@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { ITEMS, FOLK, GOALS, PETS, TASKS, of } from './js/data.js';
+import { ITEMS, FOLK, PETS, TASKS, of } from './js/data.js';
 import { makeIsland, findPath, HOUSES, N, key } from './js/island.js';
 import { Pace } from './js/pace.js';
 import { Game, RULE, ROOM, KEY, isTree, nick, neat } from './js/game.js';
@@ -10,6 +10,7 @@ const seeds = +process.argv[2] || 300; let fewest = 99;
 for (let s = 1; s <= seeds; s++) {
   const st = mem(JSON.stringify({ seed: s * 7919, plants: [] })), g = new Game(mem()); g.load(null);
   const orig = Math.random; Math.random = () => (s * 7919 - 0.5) / 1e9; const h = new Game(mem()); Math.random = orig;
+  assert(h.broken && !h.open(h.isle.dock.x, h.isle.dock.y1), 'đảo mới thì bến còn gãy'); h.d.tr.mo = true;
   const { dock, tile } = h.isle, [sx, sy] = [N / 2, N / 2 - 3];
   assert(h.open(sx, sy), 'chỗ đứng đầu tiên'); for (const b of HOUSES) for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) assert.equal(tile[key(x, y)], 2, `nhà ${b.id} phải nằm trên cỏ, đảo ${s}`);
   const reach = new Set(); { const q = [[sx, sy]]; reach.add(key(sx, sy)); for (const [x, y] of q) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (h.open(x + a, y + b) && !reach.has(key(x + a, y + b))) { reach.add(key(x + a, y + b)); q.push([x + a, y + b]); } }
@@ -188,4 +189,17 @@ console.log(`OK · ${seeds} đảo đều đi được hết, ít nhất ${fewes
 }
 { // ghi chú giữa dòng mà còn mã đằng sau thì mã đó không chạy: đã dính hai lần ở bản 21
   const { readdirSync, readFileSync } = await import('node:fs'); for (const f of readdirSync('js')) readFileSync('js/' + f, 'utf8').split('\n').forEach((l, n) => assert(!/(?<!:)\/\/ [^'"`]*?(\bconst \w+ =|\blet \w+ =|for \(let|\$\('\w+'\)\.)/.test(l), `js/${f}:${n + 1} có mã nằm sau ghi chú`));
+}
+{ // cốt truyện: người mới mở dần từng thứ, người cũ giữ nguyên
+  const { STORY, stars } = await import('./js/truyen.js'); let now = new Date(2027, 5, 14, 9).getTime(); const st = mem(), g = new Game(st, () => now), ok = (k) => g.steps.find((s) => s.k === k).ok, all = () => { for (const s of g.steps) if (!s.ok && !s.give) { if (s.k in g.d.stat) g.did(s.k); else for (let i = s.at; i < s.n; i++) g.tick(s.k); } };
+  for (const k of ['ben', 'che', 'nha', 'vuon', 'dao']) assert(!g.can(k), k); assert.equal(g.turnPage(), null); assert.equal(g.goal.k, 'nghe'); assert(g.opening()); assert.equal(g.opening(), null); assert.equal(g.goal.k, 'di');
+  const c0 = g.d.coins; all(); const t1 = g.turnPage(); assert.equal(t1.no, 1); assert.equal(g.d.coins, c0 + 500); assert.equal(g.turnPage(), null); assert(g.can('che') && !g.can('ben')); assert(!g.leap(), 'qua chương 1 rồi thì thôi bỏ qua');
+  assert(g.opening().gift); assert.equal(g.has('canhgo'), 4); g.add('canhgo', 4); g.add('dacuoi', 4); assert(!g.gop(), 'thiếu đá'); assert(!g.can('ben')); g.add('dacuoi', 3); assert(g.goal.k === 'rock'); assert(g.gop()); assert.equal(g.has('canhgo'), 2); assert.equal(g.has('dacuoi'), 2); assert(!g.gop()); assert(g.can('ben') && !g.broken && g.open(g.isle.dock.x, g.isle.dock.y1)); all(); assert(ok('xa') && g.turnPage());
+  assert(g.can('vuon')); g.opening(); assert(g.has('lodat')); const grass = []; for (let i = 0; i < N * N; i++) if (g.canPlant('hatdo', i % N, (i / N) | 0)) grass.push([i % N, (i / N) | 0]);
+  g.d.coins = 1e5; let n = 0; for (const [x, y] of grass) if (n < 40 && g.brush(x, y, 1) === null) n++; assert(ok('lat')); g.add('ghego', 12); g.add('longden', 8); g.add('hoden', 6); for (let i = 0; i < 12; i++) assert(g.putOut('ghego', 25, 20, []));  const lot = g.putOut('lodat', 25, 22, []); assert(lot && ok('lot') && !ok('dan')); now += 864e5; g.rollDay(); assert(ok('dan')); all(); assert(g.turnPage());
+  g.opening(); assert(!ok('sao3')); const s0 = stars(g); for (const id of ['longden', 'hoden']) while (g.has(id)) assert(g.putOut(id, 25, 24, [])); for (const [x, y] of grass) if (g.canPlant('hoado', x, y) && g.d.plants.length < 90) { g.add('hoado'); g.plant('hoado', x, y); } for (const v of g.folks) g.d.folk[v.id].lv = 2; const s1 = stars(g); assert(s0.n < s1.n && s1.n >= 3 && s1.pts <= 100, JSON.stringify([s0.pts, s1.pts])); assert(g.starUp().coins > 0); assert.equal(g.starUp(), null); assert(g.turnPage());
+  g.opening(); assert(!g.can('dao') && !g.festive); g.add('longden', 6); while (g.has('longden')) g.putOut('longden', 25, 26, []); g.add('thanhlong', 9); g.add('cachep', 3); g.d.bag.xoai = 2; assert(g.gop()); assert.equal(g.has('cachep'), 0); for (const id of ['meo', 'nghe', 'ech', 'tam']) assert(g.invited(id)); assert(!g.invited('meo')); assert(g.festive); g.tick('hoi'); const t5 = g.turnPage(); assert.equal(t5.no, 5); assert(g.has('cupdao') && g.can('dao') && !g.chapter && !g.goal); assert.equal(g.turnPage(), null);
+  g.save(); const h = new Game(st, () => now); assert.deepEqual(h.d.tr, g.d.tr); assert(new Game(mem(), () => now).leap());
+  const old = new Game(mem(JSON.stringify({ seed: 777, met: true, prize: true, coins: 5 })), () => now); for (const k of ['ben', 'che', 'nha', 'vuon', 'dao']) assert(old.can(k), 'người cũ vẫn mở ' + k); assert.equal(old.d.tr.c, 2); assert(!old.broken); assert(stars(old).n < 3); console.log('sao của đảo mới tinh:', stars(old).pts);
+  old.load({ seed: 777, tr: { c: 99, n: { di: -4, x: 9 }, moi: [1, 'meo', 'meo'], sao: 'a' } }); assert.equal(old.d.tr.c, 6); assert.deepEqual(old.d.tr.moi, ['meo']); assert.equal(old.d.tr.sao, 1); assert.equal(old.d.tr.mo, false); for (const s of STORY) for (const e of s.steps) assert(e.text && e.how, e.k);
 }

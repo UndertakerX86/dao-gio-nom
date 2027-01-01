@@ -1,9 +1,10 @@
 // Luật chơi và tiến trình. Không đụng tới hình ảnh nên chạy thử được bằng node.
-import { ITEMS, FOLK, GOALS, GOAL_PRIZE, SLOTS, PETS, TASKS, XP, SHOW, of } from './data.js';
+import { ITEMS, FOLK, STATS, SLOTS, PETS, TASKS, XP, SHOW, of } from './data.js';
 import { Yard, size, isTree, PLOTS, MOVERS } from './yard.js';
 import { FEST, RACE, festOf, isDay } from './fest.js';
 import { weather, starry, inMonths } from './season.js';
 import { THU, CHAO } from './thu.js';
+import { Story, readStory } from './truyen.js';
 import { makeIsland, NATIVE, FAR, N, MID, key, rng, hash } from './island.js';
 
 const KEY = 'daoGioNom.v1', MIN = 60e3;
@@ -26,7 +27,7 @@ export function neat(o, has = () => true) { // ngoại hình đọc từ bản l
   for (const k in SLOTS) if (o[k] === null ? k === 'mu' || k === 'phu' : isWear(o[k]) && ITEMS[o[k]].slot === k && has(o[k])) look[k] = o[k]; return look;
 }
 const isWear = (id) => typeof id === 'string' && Object.hasOwn(ITEMS, id) && ITEMS[id].kind === 'wear', dressed = (o) => { const m = {}; o = obj(o); for (const k of ['mu', 'ao', 'phu']) if (isWear(o[k]) && ITEMS[o[k]].slot === k) m[k] = o[k]; return m; };
-const KEEP = ['coins', 'bag', 'book', 'stat', 'folk', 'closet', 'look', 'prize', 'sound', 'music', 'name', 'xp', 'lv', 'task', 'pets', 'buddy', 'mus', 'uoc', 'vol', 'sn', 'cup'];
+const KEEP = ['coins', 'bag', 'book', 'stat', 'folk', 'closet', 'look', 'prize', 'sound', 'music', 'name', 'xp', 'lv', 'task', 'pets', 'buddy', 'mus', 'uoc', 'vol', 'sn', 'cup', 'tr'];
 const str = (v) => (typeof v === 'string' ? v.slice(0, 60) : '');
 const shop = (id) => typeof id === 'string' && Object.hasOwn(ITEMS, id) && ITEMS[id].kind !== 'wear';
 const shows = (id) => typeof id === 'string' && Object.hasOwn(ITEMS, id) && ITEMS[id].kind in SHOW;
@@ -52,7 +53,7 @@ export class Game extends Yard {
     for (const [id, n] of Object.entries(obj(o.bag))) if (Object.hasOwn(ITEMS, id) && int(n)) d.bag[id] = int(n, 999);
     d.mus = Array.isArray(o.mus) ? [...new Set(o.mus.filter(shows))] : []; d.dug = Array.isArray(o.dug) ? o.dug.slice(0, 9).map((n) => int(n)) : []; d.hit = this.isle.rocks.map((_, i) => int(o.hit?.[i], 99));
     for (const id of Object.keys(ITEMS).filter(shows)) if (Array.isArray(o.book?.[id])) d.book[id] = [int(o.book[id][0]), int(o.book[id][1])];
-    for (const g of GOALS) d.stat[g.key] = int(o.stat?.[g.key]);
+    for (const k of STATS) d.stat[k] = int(o.stat?.[k]); d.tr = readStory(o.tr, !d.met, d.prize);
     for (const f of FOLK) { const s = obj(o.folk?.[f.id]); d.folk[f.id] = { heart: int(s.heart, 99), done: str(s.done), gift: s.gift === true, pt: int(s.pt, 9999), lv: int(s.lv, RULE.levels.length - 1), chat: str(s.chat), gave: str(s.gave), saw: str(s.saw), fit: str(s.fit), le: str(s.le), mac: dressed(s.mac) }; }
     d.closet = [...new Set([...of('wear').filter((id) => ITEMS[id].own), ...(Array.isArray(o.closet) ? o.closet.filter(isWear) : [])])];
     d.look = neat(o.look, (id) => d.closet.includes(id));
@@ -83,7 +84,7 @@ export class Game extends Yard {
   }
   get trips() { return this.d.xa[0] === this.d.day ? this.d.xa[1] : 0; } // hôm nay đi mấy chuyến rồi
   get fare() { return this.trips ? RULE.fare : 0; } // chuyến đầu mỗi ngày miễn phí
-  depart() { if (this.trips >= RULE.trips || this.d.coins < this.fare) return false; this.d.coins -= this.fare; this.d.xa = [this.d.day, this.trips + 1, 1]; this.save(); return true; }
+  depart() { if (this.trips >= RULE.trips || this.d.coins < this.fare) return false; this.d.coins -= this.fare; this.d.xa = [this.d.day, this.trips + 1, 1]; this.tick('xa'); this.save(); return true; }
   voyage() { // mỗi vé một chuyến, mỗi chuyến một hòn đảo hoang khác nhau
     const x = this.d.xa; if (!x[2]) return null; x[2] = 0; this.save();
     const seed = 1 + (hash(`xa${x[0]}${x[1]}${this.d.seed}`) % 1e9), q = rng(seed), hoang = 1 + Math.floor(q() * 3), isle = makeIsland(seed, hoang), one = (a) => a[Math.floor(q() * a.length)], far = one(NATIVE.filter((n) => n !== this.isle.native)), odd = one(FAR), rare = of('flower').filter((id) => ITEMS[id].mix), plain = of('flower').filter((id) => !ITEMS[id].mix);
@@ -97,7 +98,7 @@ export class Game extends Yard {
     away.dressUp(obj(w).macs); return away;
   }
   dressUp(macs) { this.macs = Object.fromEntries(FOLK.map((v) => [v.id, dressed(obj(macs)[v.id])])); }
-  mac(vid) { return this.macs?.[vid] ?? this.d.folk[vid].mac; }
+  mac(vid) { return this.macs?.[vid] ?? this.d.folk[vid]?.mac ?? {}; }
   apply(o, boss) { // việc người khác vừa làm trên cùng hòn đảo; boss: do chủ đảo làm, khách không được trồng hay nhổ
     const p = Number.isInteger(o.x) && Number.isInteger(o.y) ? this.taken.get(key(o.x, o.y)) : null;
     if (o.k === 'shake' && p && isTree(p) && this.stage(p) === 3) p.s = this.now();
@@ -139,7 +140,7 @@ export class Game extends Yard {
   ev(k, n = 1) { const q = this.d.task.list.find((e) => e.k === k); if (q) q.c = Math.min(q.n, Math.max(0, q.c + n)); if (n > 0) this.d.xp += (XP[k] ?? 0) * n; }
   room4(k) { // hôm nay còn làm được tối đa bao nhiêu lần, để không giao việc bất khả thi
     const { d } = this, L = this.folks, f = (fn) => L.filter((v) => fn(d.folk[v.id])).length;
-    return { shake: () => d.plants.filter((p) => isTree(p) && this.stage(p) === 3).length, shell: () => this.shells.length, plant: () => RULE.maxPlants - d.plants.length, chat: () => f((s) => s.chat !== d.day), gift: () => f((s) => s.gave !== d.day), help: () => L.filter((v) => this.ask(v.id)).length, care: () => d.pets.filter((p) => this.hungry(p)).length, dig: () => this.marks.length, rock: () => this.isle.rocks.reduce((s, _, i) => s + this.left(i), 0), craft: () => of('furn').filter((id) => this.canMake(id)).length }[k]?.() ?? 99;
+    return { shake: () => d.plants.filter((p) => isTree(p) && this.stage(p) === 3).length, shell: () => this.shells.length, plant: () => RULE.maxPlants - d.plants.length, chat: () => f((s) => s.chat !== d.day), gift: () => f((s) => s.gave !== d.day), help: () => L.filter((v) => this.ask(v.id)).length, care: () => d.pets.filter((p) => this.hungry(p)).length, dig: () => this.marks.length, rock: () => this.isle.rocks.reduce((s, _, i) => s + this.left(i), 0), craft: () => (this.can('che') ? of('furn').filter((id) => this.canMake(id)).length : 0), dive: () => (this.can('ben') ? 99 : 0) }[k]?.() ?? 99;
   }
   refill(not = '') { const L = this.d.task.list; while (L.length < 3) { const ks = Object.keys(TASKS).filter((k) => k !== not && !L.some((e) => e.k === k) && this.room4(k) >= TASKS[k].n[0]), k = ks[Math.floor(Math.random() * ks.length)], [a, b] = TASKS[k].n; L.push({ k, n: Math.min(this.room4(k), a + Math.floor(Math.random() * (b - a + 1))), c: 0 }); } }
   get today() { return this.d.task.day === this.d.day ? this.d.task.done : 0; } // số việc đã nhận thưởng hôm nay
@@ -184,8 +185,9 @@ export class Game extends Yard {
 
   // ----- bản đồ
   isGrass(x, y) { return x >= 0 && y >= 0 && x < N && y < N && this.isle.tile[key(x, y)] === 2 && !this.isle.solid[key(x, y)] && !(this.code(x, y) > 0 && this.code(x, y) < 5); } // ô đã lát thì thôi trồng
+  get broken() { return !this.can('ben'); } // bến tàu chưa sửa: chỉ còn một khúc đầu
   open(x, y) { // đi vào được
-    if (x < 0 || y < 0 || x >= N || y >= N) return false;
+    if (x === this.isle.dock.x && y > this.isle.dock.y0 + 1 && this.broken) return false; if (x < 0 || y < 0 || x >= N || y >= N) return false;
     const k = key(x, y), p = this.taken.get(k);
     return this.isle.tile[k] > 0 && !this.isle.solid[k] && !this.blk.has(k) && !(p && isTree(p));
   }
@@ -195,8 +197,7 @@ export class Game extends Yard {
   add(id, n = 1) { this.d.bag[id] = Math.min(999, (this.d.bag[id] ?? 0) + n); }
   has(id) { return this.d.bag[id] ?? 0; }
   take(id, n = 1) { if (n < 1 || this.has(id) < n) return false; if (!(this.d.bag[id] -= n)) delete this.d.bag[id]; return true; }
-  did(k) { this.d.stat[k]++; const all = GOALS.every((g) => this.d.stat[g.key]); if (all && !this.d.prize) { this.d.prize = true; this.d.coins += GOAL_PRIZE; this.won = true; } this.save(); }
-  get goal() { return GOALS.find((g) => !this.d.stat[g.key]) ?? null; }
+  did(k) { this.d.stat[k]++; this.save(); }
   sell(id, n = 1) { if (!this.take(id, n)) return 0; const c = this.price(id) * n; this.d.coins += c; if (id !== 'khoai') this.ev('sell', n); this.did('sell'); return c; }
   buy(id, n = 1) {
     const it = ITEMS[id], c = it?.buy && this.cost(id) * n, wear = it?.kind === 'wear'; if (!c || !(n >= 1) || this.d.coins < c || (it.kind === 'furn' && !this.stock.includes(id) && !this.stockOut.includes(id)) || (wear && (!this.wears.includes(id) || this.d.closet.includes(id))) || (!wear && this.has(id) + n > 999)) return false;
@@ -266,11 +267,11 @@ export class Game extends Yard {
   }
   left(i) { return Math.max(0, (i === this.lucky ? RULE.gold.length : RULE.rock) - this.d.hit[i]); }
   knock(i, rnd = Math.random) { // mỗi ngày một hòn đá ra xu, càng gõ càng nhiều; các hòn khác ra đá cuội
-    if (!this.left(i)) return null; const n = this.d.hit[i]++; this.ev('rock'); if (i === this.lucky) { const coins = RULE.gold[n]; this.d.coins += coins; this.save(); return { coins }; }
+    if (!this.left(i)) return null; const n = this.d.hit[i]++; this.ev('rock'); this.tick('rock'); if (i === this.lucky) { const coins = RULE.gold[n]; this.d.coins += coins; this.save(); return { coins }; }
     const id = rnd() < 0.06 ? 'thachanh' : 'dacuoi'; this.add(id); this.save(); return { id };
   }
   canMake(id) { const m = ITEMS[id]?.make; return !!m && Object.entries(m).every(([k, n]) => this.has(k) >= n); }
-  craft(id) { if (!this.canMake(id)) return false; for (const [k, n] of Object.entries(ITEMS[id].make)) this.take(k, n); this.add(id); this.ev('craft'); this.save(); return true; }
+  craft(id) { if (!this.canMake(id)) return false; for (const [k, n] of Object.entries(ITEMS[id].make)) this.take(k, n); this.add(id); this.ev('craft'); this.tick('craft'); this.save(); return true; }
   parcel(rnd = Math.random) { // quà rơi từ diều
     const r = rnd(), one = (a) => a[Math.floor(rnd() * a.length)]; let out;
     if (r < 0.4) out = { coins: 100 + 50 * Math.floor(rnd() * 7) }; else if (r < 0.6) out = { id: 'canhgo', n: 4 }; else if (r < 0.75) out = { id: one(of('seed')), n: 3 }; else if (r < 0.92) out = { id: one(of('furn').filter((id) => ITEMS[id].buy)), n: 1 }; else { const w = of('wear').filter((id) => ITEMS[id].buy && !this.d.closet.includes(id)); out = w.length ? { id: one(w), n: 1 } : { coins: 500 }; }
@@ -374,4 +375,5 @@ export class Game extends Yard {
   stow(f) { const i = this.d.room.indexOf(f); if (i < 0) return false; this.d.room.splice(i, 1); this.add(f.id); this.save(); return true; }
   roomOpen(x, y) { const q = this.rm(); return x >= 0 && y >= 0 && x < q.w && y < q.d && !this.d.room.some((f) => { if ((f.p ?? 0) !== this.at || ITEMS[f.id].flat) return false; const [w, d] = size(f); return x >= f.x && x < f.x + w && y >= f.y && y < f.y + d; }); }
 }
+Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Story));
 export { size, isTree, KEY, NATIVE };

@@ -109,3 +109,8 @@ label { display: grid; gap: 2px; font-size: 15px; text-align: left; } input { fo
 
 /* iPhone phóng to cả trang khi chạm nhanh hai cái (đọc lời thoại) hoặc khi hai ngón cùng đặt lên màn. Bảng bên phải vẫn vuốt dọc được */
 html, body, body > :not(#panel), body > :not(#panel) * { touch-action: none; } #panel, #panel * { touch-action: pan-y; }
+
+/* ----- cốt truyện và số sao */
+#goalHow { display: block; font-size: 13px; font-weight: 500; line-height: 1.2; color: var(--mo); } #goalHow:empty { display: none; } #goal:has(#goalHow:not(:empty)) { border-radius: 26px; padding-block: 7px; }
+.viec { margin: 5px 0 0; padding-left: 24px; position: relative; font-size: 15px; line-height: 1.25; } .viec::before { content: ''; position: absolute; left: 0; top: 1px; width: 15px; height: 15px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--mo); opacity: .5; } .viec.ok { color: var(--mo); } .viec.ok::before { background: var(--ngoc); box-shadow: none; opacity: 1; } .viec.now { font-weight: 700; } .viec small { display: block; font-weight: 500; }
+.sao { display: flex; align-items: center; gap: 12px; } .sao > span { font-size: 27px; letter-spacing: 1px; color: #E9A21B; } .sao s { text-decoration: none; opacity: .25; } .mat { display: grid; grid-template-columns: 7.4em 1fr 3.6em; align-items: center; gap: 10px; font-size: 15px; padding: 3px 0; } .mat i { height: 9px; border-radius: 9px; background: linear-gradient(90deg, var(--san) var(--w), var(--giay2) 0); } .mat small { text-align: right; color: var(--mo); }

@@ -46,7 +46,7 @@ export class Yard {
   reach(at = []) { // từ cửa nhà mình phải đi tới được mọi cửa, bến tàu và chỗ đang đứng
     const seen = new Uint8Array(N * N), { dock, houses } = this.isle, [a, b] = houses[0]?.door ?? [dock.x, dock.y0], q = [[a, b]]; seen[key(a, b)] = 1;
     for (let i = 0; i < q.length; i++) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = q[i][0] + dx, y = q[i][1] + dy; if (this.open(x, y) && !seen[key(x, y)]) { seen[key(x, y)] = 1; q.push([x, y]); } }
-    return [...houses.map((h) => h.door), ...this.lots.map((f) => [f.x, f.y + 2]), [this.isle.dock.x, this.isle.dock.y1 - 1], ...at].every(([x, y]) => seen[key(x, y)]);
+    return [...houses.map((h) => h.door), ...this.lots.map((f) => [f.x, f.y + 2]), [this.isle.dock.x, this.broken ? this.isle.dock.y0 : this.isle.dock.y1 - 1], ...at].every(([x, y]) => seen[key(x, y)]);
   }
   brush(x, y, c, stand = []) { // quệt một ô; trả về câu báo nếu không làm được, null nếu xong, '' nếu ô đó vốn đã vậy
     if (!inside(x, y)) return 'Ra ngoài rìa đảo rồi.'; const k = key(x, y), old = this.d.dat[k] ?? 0, p = this.taken.get(k), on = stand.some((s) => s[0] === x && s[1] === y); let to = c;

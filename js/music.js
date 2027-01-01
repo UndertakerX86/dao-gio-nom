@@ -11,7 +11,8 @@ const SONGS = [
     tune: "3---5---|6-5-3---|2---3---|5-------|3---5---|1'-6-5---|3-2-1-2-|1-------|6---1'---|7-6-5---|4---6---|5-3-----|6---1'---|2'-1'-6---|5-3-2---|1-------", chords: '1425165143214251' },
 ].map((s) => ({ ...s, tune: s.tune.split('|').map((b) => b.match(/\d'?|-/g)) }));
 SONGS.push({ ...SONGS[0], until: 24 });
-export const songAt = (hour) => SONGS.find((s) => hour < s.until) ?? SONGS[0];
+const HOI = { bpm: 92, key: 60, tune: "1-3-5---|6-5-3---|4-6-1'---|7-6-5---|6-1'-6-5-|3-5-3---|2-3-4-2-|5-------|1'---7-6-|5-3-5---|6---5-4-|3-------|4-6-5-3-|2-3-1---|2---5---|1-------".split('|').map((b) => b.match(/\d'?|-/g)), chords: '1645625116464251' }; // bài Cicada hát đêm hội
+export const songAt = (hour) => hour === 'hoi' ? HOI : SONGS.find((s) => hour < s.until) ?? SONGS[0];
 const MAJOR = [0, 2, 4, 5, 7, 9, 11], pitch = (key, deg) => 440 * 2 ** ((key + MAJOR[(deg - 1) % 7] + 12 * Math.floor((deg - 1) / 7) - 69) / 12);
 
 function note(ctx, out, f, t, len, vol, kind) {

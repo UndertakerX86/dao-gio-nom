@@ -11,6 +11,7 @@ export const FEST = {
   hoatrang: { name: 'Đêm hoá trang', on: (d) => d.getMonth() === 9 && d.getDate() === 31, gifts: ['bingo'], deco: 'bingo', hi: ['Hù! Giật mình chưa? Chưa hả… thôi cho quả bí nè.', 'Cho quà hay bị ghẹo? Thôi, cho quà trước cho chắc!', 'Đêm nay ai cũng giả làm ma, mà dễ thương quá trời.'] },
   noel: { name: 'Giáng Sinh', on: (d) => d.getMonth() === 11 && (d.getDate() === 24 || d.getDate() === 25), gifts: ['caythong', 'hopqua', 'nguoituyet'], deco: 'caythong', hi: ['Giáng Sinh ấm áp nha! Quà này để dưới gốc cây đó.', 'Đảo mình không có tuyết, nên tụi này làm người tuyết bằng bông.', 'Nghe tiếng chuông chưa? Ai ngoan là có quà liền!'] },
   sn: { name: 'Sinh nhật bạn', gifts: ['banhkem', 'hopqua', 'bongbay'], deco: 'bongbay', hi: ['Chúc mừng sinh nhật! Cả đảo nhớ ngày này từ lâu rồi.', 'Sinh nhật vui vẻ! Ước gì đi rồi hãy thổi nến nha.', 'Thêm một tuổi, thêm một năm vui. Quà của bạn nè!'] },
+  hoi: { name: 'Đêm hội gió nồm', deco: 'longden', fire: true }, // đêm hội trong cốt truyện, không theo ngày nào
   thica: { name: 'Hội thi câu', on: (d) => nth(d, 6, 2), race: 'fish', cup: 'cupca' },
   thibo: { name: 'Hội bắt bọ', on: (d) => nth(d, 6, 4), race: 'bug', cup: 'cupbo' },
 };

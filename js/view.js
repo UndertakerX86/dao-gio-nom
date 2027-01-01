@@ -2,7 +2,7 @@ import {
   PCFShadowMap, WebGLRenderer, PerspectiveCamera, OrthographicCamera, Scene, Group, Mesh, InstancedMesh, MeshLambertMaterial, MeshBasicMaterial, BufferGeometry, Float32BufferAttribute,
   DataTexture, LinearFilter, DirectionalLight, HemisphereLight, Color, Vector3, DynamicDrawUsage, NoToneMapping,
 } from '../vendor/three.min.js';
-import { O, workshop, BLOCK, DECO, FOLKS, TREES, NATURE, FLOWERS, FISH, BUILD, DOCK, MISC, FURN, CRITTERS, make } from './models.js';
+import { O, workshop, BLOCK, DECO, FOLKS, GUESTS, TREES, NATURE, FLOWERS, FISH, BUILD, DOCK, MISC, FURN, CRITTERS, make } from './models.js';
 import { BUGS, SEA, RELICS, MATS, CRAFT, TOOLS, PLACES } from './finds.js';
 import { GOODS2 } from './goods.js';
 import { ITEMS } from './data.js';
@@ -561,7 +561,7 @@ export class View {
     this.ghost=soft(new MeshBasicMaterial({color:'#FFF6D8',transparent:true,opacity:.5,depthWrite:false,depthFunc:6,stencilWrite:true,stencilRef:2,stencilFunc:517,stencilZPass:7681})); // khuất sau cây, sau nhà thì hiện bóng mờ
     this.pl = new Group(); this.dress(this.g.d.look); const pl = this.pl; this.crew = new Map();
     this.out.add(pl); this.folk={};
-    this.hire = (id) => { const parts = FOLKS[id];
+    this.hire = (id) => { const parts = FOLKS[id] ?? GUESTS[id];
       const pivot=id==='co'?.255:.138;
       const feet=[[],[]],body=[];
       for(const part of parts.flat(Infinity)){
@@ -767,7 +767,7 @@ export class View {
       if(!item.off&&near(x,z,r*k,h*k))D[key].put(x,y,z,k,yaw);
     }
     const pier=this.dock;
-    if(near(pier.x+2,pier.y1-1,2.5,1.6)){
+    if(!g.broken&&near(pier.x+2,pier.y1-1,2.5,1.6)){
       this.ao.put(pier.x+2.19,-.174,pier.y1-1,2.04,-.35,1,0,.78);
       D.boat.put(pier.x+2.19,-.143+Math.sin(t*1.67)*.035,pier.y1-1,1.45,-.35,1.45,Math.sin(t*1.27)*.045);
       if(night>.01)this.glow.put(pier.x+3.18,.79,pier.y1-.77,.98);
@@ -822,7 +822,7 @@ export class View {
     for (const h of g.marks) if (near(h.x, h.y)) { (h.gold ? this.gold : this.mark).put(h.x, g.high(h.x, h.y), h.y, 1); if (h.gold && night > .01) this.glow.put(h.x, .2, h.y, .7); }
     this.drawBugs(s.bugs, s.calm); for (const [m, q] of [[this.kite, s.kite], [this.box, s.box]]) if (m.visible = !!q && near(q.x, q.z, 1, 4)) { m.position.set(q.x, q.y + sink(q.z), q.z); m.rotation.set(0, 0, m === this.kite ? Math.sin(t * 1.3) * .12 : 0); ao(q.x, q.z, m === this.box ? .5 : .3); } if (s.kite) { this.box.visible = this.box.visible || near(s.kite.x, s.kite.z, 1, 4); if (!s.box) this.box.position.set(s.kite.x, s.kite.y - .42 + sink(s.kite.z), s.kite.z); }
     for (const h of g.shells) if (near(h.x, h.y)) this.nat[h.id].put(h.x, 0, h.y, 1.25, h.n);
-    for (let y = this.dock.y0 - 1; y <= this.dock.y1; y++) if (near(this.dock.x, y)) { this.plank.put(this.dock.x, 0.02, y); if ((y - this.dock.y1) % 3 === 0) for (const q of [-0.66, 0.66]) this.post.put(this.dock.x + q, 0, y + 0.3); }
+    const cut = g.broken ? this.dock.y0 + 1 : 99; for (let y = this.dock.y0 - 1; y <= this.dock.y1; y++) if (near(this.dock.x, y)) { if (y > cut + 1) { if (y % 2) this.post.put(this.dock.x + .66, -.12, y, .8 + y % 3 * .1); continue; } this.plank.put(this.dock.x + (y > cut ? .16 : 0), y > cut ? -.05 : 0.02, y, 1, y > cut ? .3 : 0); if ((y - this.dock.y1) % 3 === 0) for (const q of [-0.66, 0.66]) this.post.put(this.dock.x + q, 0, y + 0.3); }
     for(const {b,m,w,x,z} of this.build){
       m.visible=w.visible=near(x,z,b.w/2+1.4,3.7);
       if(!m.visible)continue;

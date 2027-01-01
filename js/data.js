@@ -168,6 +168,7 @@ const list = {
   banhkem: { name: 'Bánh kem ba tầng', kind: 'furn', s: [1, 1], price: 300 },
   cupca: { name: 'Cúp thi câu', kind: 'furn', s: [1, 1], price: 800 },
   cupbo: { name: 'Cúp bắt bọ', kind: 'furn', s: [1, 1], price: 800 },
+  cupdao: { name: 'Cúp đảo gió nồm', kind: 'furn', s: [1, 1], price: 5000 },
   bantrang: { name: 'Bàn trang điểm', kind: 'furn', s: [2, 1], buy: 1400 },
   dan: { name: 'Đàn tranh', kind: 'furn', s: [2, 1], buy: 1700 },
   duongcam: { name: 'Đàn dương cầm', kind: 'furn', s: [2, 1], buy: 5200 },
@@ -299,20 +300,7 @@ export const FOLK = [
     ask: 'Sếp ơi, em hứa với tụi nhỏ một {x} mà kiếm hoài không ra. Sếp cứu em với!' },
 ];
 
-export const GOALS = [
-  { key: 'shake', text: 'Rung một cây ăn quả' },
-  { key: 'fish', text: 'Câu một con cá ở ao hoặc biển' },
-  { key: 'sell', text: 'Đem đồ bán cho Granny Heron ở tiệm mái xanh' },
-  { key: 'plant', text: 'Trồng một trái cây hoặc hạt giống từ túi đồ' },
-  { key: 'buy', text: 'Mua một món đồ gỗ ở tiệm' },
-  { key: 'place', text: 'Vào nhà mái đỏ, đặt món đồ vừa mua' },
-  { key: 'chat', text: 'Trò chuyện với một người trên đảo' },
-  { key: 'dress', text: 'Mua một món đồ mặc ở sạp vải Miss Velvet' },
-  { key: 'net', text: 'Lại gần từ từ, bắt một con bọ' },
-  { key: 'dig', text: 'Đào chỗ đất có dấu chéo' },
-  { key: 'mus', text: 'Tặng một món cho thuyền bảo tàng ở cầu tàu' },
-];
-export const GOAL_PRIZE = 500;
+export const STATS = ['shake', 'fish', 'sell', 'plant', 'buy', 'place', 'chat', 'dress', 'net', 'dig', 'mus']; // những việc đếm xem đã làm mấy lần
 
 // Biểu cảm: face là bong bóng trên đầu, t là số giây (0: giữ tới khi bước đi), re là dân đảo đứng gần đáp lại
 export const EMOTES = {
