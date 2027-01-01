@@ -4,13 +4,16 @@ import {
 } from '../vendor/three.min.js';
 import { workshop, BLOCK, DECO, FOLKS, TREES, NATURE, FLOWERS, FISH, BUILD, DOCK, MISC, FURN, CRITTERS, make } from './models.js';
 import { BUGS, RELICS, MATS, CRAFT, TOOLS, PLACES } from './finds.js';
+import { GOODS2 } from './goods.js';
 import { ITEMS } from './data.js';
-const GOODS = { ...FISH, ...FLOWERS, ...NATURE, ...BUGS, ...RELICS, ...MATS, ...FURN, ...CRAFT };
+const GOODS = { ...FISH, ...FLOWERS, ...NATURE, ...BUGS, ...RELICS, ...MATS, ...FURN, ...CRAFT, ...GOODS2 };
+const LAMP = { longden: [1.18, 1.4, .39], dentrang: [.69, 1.4, .39], densao: [.95, 1.4, .39], dendom: [.6, 1.2, .2], dencay: [1.45, 1.6, .3], dendg: [2.2, 2.2, .3], bepcui: [.4, 1.7, .3] }; // món phát sáng: [cao, rộng, nhích ra trước]
 import { ICONS } from './icons.js'; // tấm ảnh nhỏ của mọi món nằm sẵn ở icons/do.webp, xếp theo đúng thứ tự này; thêm món thì nướng lại bằng View.bake()
 const ROWS = Math.ceil(ICONS.length / 8);
 import { N, HOUSES, rng } from './island.js';
 import { dress, piece, outfit } from './wear.js';
 import { ROOM, size, isTree } from './game.js';
+import { STEP } from './yard.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, k) => a + (b - a) * k;
 const ease = (dt, tau) => 1 - Math.exp(-dt / tau);
@@ -156,6 +159,7 @@ function soft(m, { sway = false, ground = null, skin=false, fit=skin } = {}) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U, ground ?? {});
     s.vertexShader = 'uniform vec3 uBend; uniform float uTime; varying vec3 vW;\n' + s.vertexShader.replace('#include <project_vertex>', BEND);
+    if (ground) s.vertexShader = 'varying float vUp;\n' + s.vertexShader.replace('#include <begin_vertex>', 'vUp = normal.y;\n#include <begin_vertex>');
     if (sway) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       float sw = max(0.0, transformed.y - 0.25); transformed.x += sin(uTime * 1.5 + instanceMatrix[3].x * 1.7 + instanceMatrix[3].z) * 0.028 * sw; transformed.z += cos(uTime * 1.2 + instanceMatrix[3].x) * 0.016 * sw;`);
     if (!ground && m.isMeshLambertMaterial) {
@@ -171,7 +175,7 @@ function soft(m, { sway = false, ground = null, skin=false, fit=skin } = {}) {
 }
 // Soi gương: đêm hay chiều thì người vẫn hiện đúng màu da, mắt, vải đang chọn
 const FIT = 'outgoingLight=mix(outgoingLight,albedo*(.80+.30*sunward)+vec3(.012),.88*uFit);';
-const GROUND_HEAD = `uniform sampler2D uMap,uNoise; uniform float uTime, uNight; uniform vec3 uLamp[${HOUSES.length}]; varying vec3 vW;
+const GROUND_HEAD = `uniform sampler2D uMap,uNoise,uPave; varying float vUp; uniform float uTime, uNight; uniform vec3 uLamp[${HOUSES.length}]; varying vec3 vW;
 vec3 hex(int h) { vec3 c = vec3(float((h >> 16) & 255), float((h >> 8) & 255), float(h & 255)) / 255.0; return pow(c, vec3(2.2)); }
 float hsh(vec2 p) { vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float pebble(vec2 p) { vec2 c = floor(p); float r = hsh(c); vec2 o = vec2(hsh(c + 3.1), hsh(c + 7.7)) * 0.5 + 0.25; return step(0.45, r) * (1.-smoothstep(0.12, 0.17, length((fract(p) - o) * vec2(1.0, 1.5)))); }
@@ -210,6 +214,25 @@ const GROUND = `
   vec3 c=mix(sand,grass*vec3(.72,.69,.76),cov(coast+.105,px+.04));
   c=mix(c,grass,cov(coast,px+.03));
   c=mix(c,dirt,cov(track,px+.037)*smoothstep(.55,1.9,land));
+  float steep=smoothstep(.998,.93,vUp); // sườn đồi: cỏ sẫm dần, chỗ dốc lộ chút đất
+  c=mix(c,grass*vec3(.74,.80,.70)+vec3(.045,.02,0.)*brush,steep*.72);
+  vec4 pv=texture2D(uPave,(w+.5)/${N}.);
+  if(pv.r+pv.g+pv.b+pv.a>.02){ // đường người chơi tự lát
+    float s1=smoothstep(.38,.62,pv.r+jitter*3.),s2=cov(pv.g-.5+jitter*.5,.035),s3=cov(pv.b-.5+jitter*.5,.035),s4=cov(pv.a-.5,.03),all=max(max(pv.g,pv.b),pv.a);
+    c=mix(c,vec3(.34,.27,.17),.55*smoothstep(.36,.5,all));
+    c=mix(c,dirt,s1);
+    vec2 bq=w*vec2(2.,4.);bq.x+=.5*mod(floor(bq.y),2.);vec2 bf=abs(fract(bq)-.5);
+    vec3 brick=mix(hex(0xC9694B),hex(0xE58F68),hsh(floor(bq)))*(.94+.14*grain);
+    brick=mix(hex(0xE7C9A2),brick,(1.-smoothstep(.43,.47,bf.x))*(1.-smoothstep(.38,.45,bf.y)));
+    c=mix(c,brick,s2);
+    vec2 sq=w*1.55+vec2(.5*mod(floor(w.y*1.55),2.),0.);vec2 sc=floor(sq),sf=fract(sq)-.5;float sr=hsh(sc+4.);
+    vec3 slab=mix(hex(0xB4BDBA),hex(0xDDE2D8),sr)*(.93+.15*grain);
+    slab=mix(hex(0x86A37B),slab,1.-smoothstep(.36,.44,length(max(abs(sf)-.17,0.))+.17+.03*(sr-.5)));
+    c=mix(c,slab,s3);
+    float wz=w.y*4.;vec3 wood=mix(hex(0xC58A55),hex(0xDDA56B),hsh(vec2(floor(wz),floor(w.x*.5+.37*floor(wz)))))*(.95+.10*noise2(vec2(w.x*5.,wz*9.)));
+    wood*=.62+.38*(1.-smoothstep(.40,.47,abs(fract(wz)-.5)));
+    c=mix(c,wood,s4);
+  }
   float bank=pond+jitter*.5;
   c=mix(c,hex(0x458753),cov(bank+.51,px+.08));
   c=mix(c,hex(0xC68551),cov(bank+.35,px+.02));
@@ -322,20 +345,21 @@ export class View {
   outdoor() {
     const { land, pond, path, dock } = this.g.isle, R = 4, W = N * R, data = new Uint8Array(W * W * 4), enc = (v) => Math.round(clamp((v + 4) / 8, 0, 1) * 255);
     for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const x = (i + 0.5) / R - 0.5, z = (j + 0.5) / R - 0.5, k = (j * W + i) * 4; data[k] = enc(land(x, z)); data[k + 1] = enc(pond(x, z)); data[k + 2] = enc(path(x, z)); data[k + 3] = 255; }
-    const map = new DataTexture(data, W, W); map.minFilter = map.magFilter = LinearFilter; map.needsUpdate = true;
-    const axis = []; for (let v = -34; v < 0; v += 2) axis.push(v); for (let v = 0; v < N; v += v>25&&v<35?.28:.87) axis.push(v); for (let v = N; v <= N + 34; v += 2) axis.push(v);
+    this.base = Uint8Array.from(data); this.texels = data; const map = this.map = new DataTexture(data, W, W); map.minFilter = map.magFilter = LinearFilter; map.needsUpdate = true;
+    const axis = []; for (let v = -34; v < 0; v += 2) axis.push(v); for (let v = 0; v < N; v += v>=25&&v<35?1/3:1) axis.push(Math.round(v*3)/3); // lưới đi qua đúng tâm ô để đồi núi khớp với chân người for (let v = N; v <= N + 34; v += 2) axis.push(v);
     const p = [], idx = [], xs = [-34,...Array.from({length:49},(_,i)=>i),...Array.from({length:22},(_,i)=>14+Math.floor(i/2)+(i%2+1)/3),N+34].sort((a,b)=>a-b), A = xs.length;
     for (const z of axis) for (const x of xs) { const l = land(x, z), q = pond(x, z); p.push(x, q > -.7 ? -.21 * clamp((q + .7) / .84, 0, 1) : -0.20 * clamp((0.9 - l) / 0.9, 0, 1), z); }
     for (let j = 0; j < axis.length - 1; j++) for (let i = 0; i < A - 1; i++) { const a = j * A + i; idx.push(a, a + A, a + 1, a + 1, a + A, a + A + 1); }
     const geo = new BufferGeometry(); geo.setAttribute('position', new Float32BufferAttribute(p, 3)); geo.setAttribute('normal', new Float32BufferAttribute(p.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); geo.setIndex(idx);
+    this.geo = geo; this.flatY = Float32Array.from(p); this.pave = new DataTexture(new Uint8Array(W * W * 4), W, W); this.pave.minFilter = this.pave.magFilter = LinearFilter; this.pave.needsUpdate = true; this.was = {};
     const seed = rng(5), noise = new DataTexture(Uint8Array.from({ length: 128 * 128 * 4 }, () => seed() * 256), 128, 128); noise.wrapS = noise.wrapT = 1000; noise.minFilter = noise.magFilter = LinearFilter; noise.needsUpdate = true; U.uNoise.value = noise;
-    const ground = new Mesh(geo, soft(new MeshLambertMaterial({ color: '#FFFFFF' }), { ground: { uMap: { value: map } } })); ground.receiveShadow=true; ground.frustumCulled = false; this.out.add(ground);
+    const ground = new Mesh(geo, soft(new MeshLambertMaterial({ color: '#FFFFFF' }), { ground: { uMap: { value: map }, uPave: { value: this.pave } } })); ground.receiveShadow=true; ground.frustumCulled = false; this.out.add(ground);
 
     this.out.add(this.rain = rainMesh()); this.wet = this.gloom = this.toWet = this.toGloom = 0; this.meteor = null;
     this.sky = new Mesh(quad(), skyMaterial()); this.sky.renderOrder = -10; this.sky.frustumCulled = false; this.cam.add(this.sky); this.out.add(this.cam);
-    this.ao=this.batch([patch],700,{mat:contactMaterial(),shadow:false});
+    this.ao=this.batch([patch],900,{mat:contactMaterial(),shadow:false});
     this.glowMaterial=glowMaterial();
-    this.glow=this.batch([card],128,{shadow:false,mat:this.glowMaterial});
+    this.glow=this.batch([card],240,{shadow:false,mat:this.glowMaterial});
     this.smoke=this.batch(MISC.puff,15,{shadow:false,mat:soft(new MeshBasicMaterial({color:'#FFF3D1',transparent:true,opacity:.22,depthWrite:false}))});
     this.deco={};
     for(const [key,parts] of Object.entries(DECO)){
@@ -348,7 +372,7 @@ export class View {
     this.fruit = Object.fromEntries(['xoai', 'cam', 'thanhlong'].map((k) => [k, this.batch(NATURE[k], 420, { shadow: false })]));
     this.flower = Object.fromEntries(Object.entries(FLOWERS).map(([k, v]) => [k, this.batch(v, 140, { mat: this.leafy,shadow:false })]));
     this.nat = Object.fromEntries(['palm', 'rock', 'tuft', 'oc', 'so', 'sao'].map((k) => [k, this.batch(NATURE[k], k === 'tuft' ? 610 : 150, { mat: k === 'palm' || k === 'tuft' ? this.leafy : this.mat, shadow: k === 'rock', shaded: k !== 'palm' })]));
-    this.plank = this.batch(DOCK.plank, 10); this.post = this.batch(DOCK.post, 8);
+    this.plank = this.batch(DOCK.plank, 70); this.post = this.batch(DOCK.post, 60); this.yard = {};
     this.puff = this.batch(MISC.puff, 90, { shadow: false }); this.ring = this.batch(MISC.ring, 12, { shadow: false, mat: this.white });
     this.build = HOUSES.map(b=>{
       const [x,z]=mid(b), model=BUILD[b.id];
@@ -368,7 +392,7 @@ export class View {
       if(far<=0||Math.abs(x-this.focus.x-e.mx*q)>q+r*1.15)return false;
       return Y*e.c-Z*e.s-r*.6<(1-e.my)*far && (Y+h)*e.c-Z*e.s+r*.6>(-1-e.my)*(far-h*e.s*e.t);
     };
-    this.contact=(x,z,w,d=w)=>this.ao.put(x,.016,z,w,0,1,0,d);
+    this.contact=(x,z,w,d=w,y=0)=>this.ao.put(x,.016+y,z,w,0,1,0,d);
     this.lean=(x,z,k=1,y=0)=>{this.ao.put(x,.016+y,z,.46*k,0,1,0,.40*k);this.ao.put(x+.34*k,.018+y,z-.20*k,.74*k,.54,1,0,.37*k);}; // vệt bóng đổ theo hướng nắng
     const r = rng(this.g.d.seed + 5); this.tufts = [];
     for (let i = 0; i < 900 && this.tufts.length < 82; i++) { const x = r() * N, z = r() * N; if (land(x, z) > 2.9 && path(x, z) < -0.25 && pond(x, z) < -0.6 && this.g.isGrass(Math.round(x), Math.round(z))) this.tufts.push([x, z, r() * 6, 0.72 + r() * .38]); }
@@ -414,12 +438,35 @@ export class View {
       else if(this.tufts.length<225)this.tufts.push([x,z,r()*6,.66+r()*.45]);
     }
 
+    for (const t of this.trim) t.y0 = t.y; this.tuft0 = this.tufts; this.relief();
+    this.pick = this.mesh([{p:[-.5,0,-.5,-.5,0,.5,.5,0,.5,.5,0,-.5],n:card.n,k:card.k,i:card.i}], this.out, { mat: soft(new MeshBasicMaterial({ color: '#FFF091', transparent: true, opacity: .6, depthWrite: false })), shadow: false }); this.pick.visible = false; // ô đang chọn khi trang trí ngoài vườn
     this.mark = this.batch(PLACES.mark, 8, { shadow: false }); this.gold = this.batch(PLACES.gold, 2, { shadow: false }); this.bugMesh = new Map(); this.bugGeo = {};
     this.kite = this.mesh(PLACES.kite, this.out); this.box = this.mesh(PLACES.box, this.out); this.kite.visible = this.box.visible = false;
     this.dock = dock; this.arrow = this.mesh(MISC.arrow, this.out, { shadow: false });
     this.bob = this.mesh(MISC.bob, this.out, { shadow: false }); this.line = this.mesh(MISC.line, this.out, { shadow: false, mat: this.white });
   }
 
+
+  relief() { // vẽ lại mặt đất ở những ô vừa sửa: ảnh bờ nước, đường lát, độ cao và cỏ cây trang trí
+    const g = this.g, { dat, san } = g.d, { pond } = g.isle, R = 4, W = N * R, dirty = new Set(), pv = this.pave.image.data; this.rev = g.rev;
+    for (const k of new Set([...Object.keys(dat), ...Object.keys(this.was)])) if (dat[k] !== this.was[k]) for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) dirty.add(+k + i + j * N); this.was = { ...dat };
+    for (const t of dirty) { const x0 = t % N, y0 = (t / N) | 0; if (y0 < 0 || y0 >= N) continue; for (let b = 0; b < R; b++) for (let a = 0; a < R; a++) {
+      const k = ((y0 * R + b) * W + x0 * R + a) * 4, x = x0 + (a + .5) / R - .5, z = y0 + (b + .5) / R - .5; this.texels[k + 1] = Math.max(this.base[k + 1], Math.round(clamp((pond(x, z) + 4) / 8, 0, 1) * 255));
+      const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, s = u * u * (3 - 2 * u), q = v * v * (3 - 2 * v); for (let c = 1; c < 5; c++) pv[k + c - 1] = 255 * ((g.code(i, j) === c) * (1 - s) * (1 - q) + (g.code(i + 1, j) === c) * s * (1 - q) + (g.code(i, j + 1) === c) * (1 - s) * q + (g.code(i + 1, j + 1) === c) * s * q); } }
+    if (dirty.size) { this.map.needsUpdate = this.pave.needsUpdate = true; const P = this.geo.attributes.position, M = this.geo.attributes.normal, E = .25;
+      for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), q = g.dug(x, z), h = g.high(x, z), nx = h ? (g.high(x - E, z) - g.high(x + E, z)) / E / 2 : 0, nz = h ? (g.high(x, z - E) - g.high(x, z + E)) / E / 2 : 0, l = Math.hypot(nx, 1, nz); P.setY(i, Math.min(this.flatY[i * 3 + 1], q > -.7 ? -.21 * clamp((q + .7) / .84, 0, 1) : 0) + h); M.setXYZ(i, nx / l, 1 / l, nz / l); } P.needsUpdate = M.needsUpdate = true; }
+    const gone = (x, z) => { const a = Math.round(x), b = Math.round(z), c = g.code(a, b); return (c > 0 && c < 7) || san.some((f) => !ITEMS[f.id].pass && g.covers(f, a, b)); };
+    for (const t of this.trim) { t.off = !['lotus', 'reeds'].includes(t.key) && gone(t.x, t.z); t.y = t.y0 + g.high(t.x, t.z); } this.tufts = this.tuft0.filter(([x, z]) => !gone(x, z)); for (const t of this.tufts) t[4] = g.high(t[0], t[1]);
+    this.bridges = Object.keys(dat).filter((k) => dat[k] === 6).map((k) => { const x = k % N, y = (k / N) | 0, on = (a, b) => g.isle.tile[b * N + a] > 0, turn = on(x - 1, y) && on(x + 1, y) && !(on(x, y - 1) && on(x, y + 1)); return [x, y, turn ? Math.PI / 2 : 0, [-1, 1].filter((s) => (turn ? g.code(x, y + s) : g.code(x + s, y)) !== 6)]; });
+  }
+  drawYard(night, t) { // đồ người chơi bày ngoài vườn: mỗi loại một khối dùng chung cho mọi bản
+    for (const f of this.g.d.san) { const [w, d] = size(f), x = f.x + (w - 1) / 2, z = f.y + (d - 1) / 2, far = Math.max(w, d) * .6; if (!this.near(x, z, far + .9, 3)) continue; const it = ITEMS[f.id], h = this.g.level(f.x, f.y) * STEP + (f === this.holding ? .12 : it.flat ? .012 : 0);
+      (this.yard[f.id] ??= this.batch([GOODS[f.id]], 200)).put(x, h, z, 1, -f.r * Math.PI / 2); if (!it.flat && !it.pass) this.ao.put(x, .016 + h, z, w * .86, 0, 1, 0, d * .8);
+      const l = LAMP[f.id]; if (l && (night > .01 || f.id === 'bepcui')) { const k = f.id === 'bepcui' ? 1 + .09 * Math.sin(t * 9 + x) : 1; this.glow.put(x, h + l[0], z + l[2], l[1] * .8 * k); if (night > .01) this.glow.put(x, h + .12, z + .2, l[1] * 1.2 * k); }
+      if (f.id === 'daiphun') for (let i = 0; i < 6; i++) { const q = (t * .9 + i / 6) % 1, a = i * 1.047 + .5; this.puff.put(x + Math.cos(a) * q * .5, h + 1.25 + .5 * q - 1.35 * q * q, z + Math.sin(a) * q * .5, .05); } }
+    for (const [x, y, yaw, rails] of this.bridges) if (this.near(x, y, 1, 1)) { this.plank.put(x, .02, y, 1, yaw); for (const s of rails) for (const e of [-.4, .4]) yaw ? this.post.put(x + e, 0, y + s * .6, .8) : this.post.put(x + s * .6, 0, y + e, .8); }
+  }
+  aim(x, y, w = 1, d = 1) { this.pick.visible = x !== undefined; if (this.pick.visible) { this.pick.scale.set(w, 1, d); this.pick.position.set(x + (w - 1) / 2, this.g.level(x, y) * STEP + .05, y + (d - 1) / 2); } }
 
   indoor() {
     this.window=[new MeshBasicMaterial()]; this.shells={}; this.shell(ROOM);
@@ -443,8 +490,8 @@ export class View {
     if (this.hall.visible) { for (const [x, z] of HALL.slice(0, this.shown)) ao.put(x, .013, z, .62); ao.put(...GUIDE.slice(0, 1), .013, GUIDE[1], .5); } else for(const [f,m] of this.furn){
       if(!m.visible)continue; const {x,z}=m.position;
       if(!ITEMS[f.id].flat)ao.put(x,.013,z,m.userData.w*.89,0,1,0,m.userData.d*.86);
-      if(f.id==='longden'||f.id==='dentrang'||f.id==='densao'){
-        light.put(x,f.id==='longden'?1.18:f.id==='densao'?.95:.69,z+.39,1.4);
+      const l=LAMP[f.id]; if(l){
+        light.put(x,l[0],z+l[2],l[1]);
         light.put(x,.08,z+.05,1.8);
       }
     }
@@ -461,8 +508,8 @@ export class View {
     for (const [b, m] of this.bugMesh) if (!list.includes(b)) { this.out.remove(m); this.bugMesh.delete(b); }
     const t = U.uTime.value; for (const b of list) {
       let m = this.bugMesh.get(b); if (!m) { m = new Mesh(this.bugGeo[b.id] ??= make([BUGS[b.id]]), this.mat); m.frustumCulled = false; this.out.add(m); this.bugMesh.set(b, m); }
-      if (!(m.visible = this.near(b.x, b.z, .5, b.y + .8))) continue; const f = ITEMS[b.id].fly && !calm ? Math.sin(t * (b.id === 'chuonot' ? 60 : 17) + b.x) : 0; m.position.set(b.x, b.y + sink(b.z) + f * .02, b.z); m.rotation.set(b.tilt ?? 0, b.yaw, 0); const k = 1.25 * (b.size ?? 1); m.scale.set(k * (.8 + .2 * f), k, k);
-      if (b.y < 1.5) this.ao.put(b.x, .016, b.z, .2 * k); if (b.id === 'domdom') this.glow.put(b.x, b.y + .08, b.z, .30 + .12 * Math.sin(t * 3 + b.x * 5));
+      if (!(m.visible = this.near(b.x, b.z, .5, b.y + .8))) continue; const f = ITEMS[b.id].fly && !calm ? Math.sin(t * (b.id === 'chuonot' ? 60 : 17) + b.x) : 0; const up = this.g.high(b.x, b.z); m.position.set(b.x, b.y + up + sink(b.z) + f * .02, b.z); m.rotation.set(b.tilt ?? 0, b.yaw, 0); const k = 1.25 * (b.size ?? 1); m.scale.set(k * (.8 + .2 * f), k, k);
+      if (b.y < 1.5) this.ao.put(b.x, .016 + up, b.z, .2 * k); if (b.id === 'domdom') this.glow.put(b.x, b.y + .08, b.z, .30 + .12 * Math.sin(t * 3 + b.x * 5));
     }
   }
 
@@ -535,7 +582,7 @@ export class View {
     const sc = inside ? this.in : this.out, t = U.uTime.value;
     for (const p of list) {
       let m = this.pets.get(p.key); if (!m) this.pets.set(p.key, m = this.pet(p.id)); if (m.parent !== sc) sc.add(m);
-      if (!(m.visible = inside || this.near(p.x, p.z, .4, .7))) continue; if (inside) this.roomAO.put(p.x, .013, p.z, .34, p.yaw, 1, 0, .40); else this.lean(p.x, p.z, .55);
+      if (!(m.visible = inside || this.near(p.x, p.z, .4, .7))) continue; if (inside) this.roomAO.put(p.x, .013, p.z, .34, p.yaw, 1, 0, .40); else this.lean(p.x, p.z, .55, p.y);
       const two = m.legs.length === 2, slow = p.id === 'rua', amp = p.sleep ? 0 : clamp(p.speed / 2, 0, 1), sw = Math.sin((p.step ?? 0) * (slow ? 5 : two ? 13 : 11)) * amp, bob = calm ? 0 : slow ? 0 : Math.abs(sw), low = p.sleep ? m.legs[0].y - .035 : 0, breath = calm ? 0 : Math.sin(t * (p.sleep ? 1.5 : 2.4) + p.x) * (p.sleep ? .022 : .010), jump = p.hop > 0 && !calm ? Math.sin((1 - p.hop) * Math.PI) * .24 : 0;
       m.position.set(p.x, (inside ? 0 : sink(p.z)) + (p.y ?? 0) + jump, p.z); m.rotation.y = p.yaw; m.body.position.y = bob * (two ? .018 : .045) - low;
       m.body.rotation.set(two || slow || calm ? 0 : sw * .07, slow ? sw * .10 : 0, two && !calm ? sw * .16 : 0); m.body.scale.set(1 - breath * .5, 1 + breath, 1 - breath * .5);
@@ -559,13 +606,16 @@ export class View {
   }
   fall() { this.meteor = { t: 0, x: -.2 + Math.random() * 1.5 }; }
   season(k) { U.uLeaf.value.set(...LEAF[k]); }
-  burst(x, y, z, n, { up = 2, size = 0.10, life = 0.5, spread = 1 } = {}) { for (let i = 0; i < n; i++) { const a = Math.PI * 2 * (i + Math.random()) / n, s = (0.5 + Math.random()) * spread; this.bits.push({ x, y, z, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: up * (0.6 + Math.random() * 0.6), life, max: life, size: size * (0.7 + Math.random() * 0.7) }); } }
+  burst(x, y, z, n, { up = 2, size = 0.10, life = 0.5, spread = 1 } = {}) { if (this.place === 'out') y += this.g.high(x, z); for (let i = 0; i < n; i++) { const a = Math.PI * 2 * (i + Math.random()) / n, s = (0.5 + Math.random()) * spread; this.bits.push({ x, y, z, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: up * (0.6 + Math.random() * 0.6), life, max: life, size: size * (0.7 + Math.random() * 0.7) }); } }
   shake(p) { this.shaken.set(p, 0.7); }
 
   // Chiếu điểm trong cảnh ra toạ độ màn hình (px), có tính độ cong mặt đất
-  screen(x, y, z) { const b = this.place === 'in' ? 0 : U.uBend.value.y, q = z - U.uBend.value.x, v = V3.set(x, y - b * q * q, z).project(this.cam); return [(v.x + 1) / 2 * this.w, (1 - v.y) / 2 * this.h]; }
-  ground(sx, sy) { // ngược lại: điểm chạm trên màn rơi vào đâu trên mặt đất
-    const o = this.cam.position, d = V3.set(sx / this.w * 2 - 1, 1 - sy / this.h * 2, 0.5).unproject(this.cam).sub(o).normalize(), k = this.place === 'in' ? 0 : U.uBend.value.y; if (d.y > -0.02 && !k) return null;
+  screen(x, y, z) { if (this.place === 'out' && this.g.hills) y += this.g.high(x, z); const b = this.place === 'in' ? 0 : U.uBend.value.y, q = z - U.uBend.value.x, v = V3.set(x, y - b * q * q, z).project(this.cam); return [(v.x + 1) / 2 * this.w, (1 - v.y) / 2 * this.h]; }
+  ground(sx, sy) { // ngược lại: điểm chạm trên màn rơi vào đâu trên mặt đất, có đồi thì dò dần tới đúng độ cao
+    let p = this.hit(sx, sy, 0); if (this.place === 'out' && this.g.hills) for (let i = 0; i < 5 && p; i++) p = this.hit(sx, sy, this.g.high(p[0], p[1])); return p;
+  }
+  hit(sx, sy, lift) {
+    const o = V4.copy(this.cam.position); o.y -= lift; const d = V3.set(sx / this.w * 2 - 1, 1 - sy / this.h * 2, 0.5).unproject(this.cam).sub(this.cam.position).normalize(), k = this.place === 'in' ? 0 : U.uBend.value.y; if (d.y > -0.02 && !k) return null;
     // Intersect the camera ray with y = -k (z - focusZ)^2, taking the near root.
     const dz=o.z-U.uBend.value.x, a=k*d.z*d.z, b=d.y+2*k*dz*d.z, c=o.y+k*dz*dz;
     const disc=b*b-4*a*c;
@@ -595,7 +645,7 @@ export class View {
     const k = this.jump ? 1 : ease(dt, 0.16); this.side = this.jump && !this.toSide ? 0 : lerp(this.side, this.toSide, ease(dt, 0.12)); this.zoom = lerp(this.zoom, this.toZoom, ease(dt, 0.2)); const n = this.close = this.jump ? this.toClose : lerp(this.close, this.toClose, ease(dt, 0.14));
     const aspect = this.w / this.h, free = aspect * (1 - this.side), tan = Math.tan(11 * Math.PI / 180);
     let tall, tx, ty, tz, pitch;
-    if (inside) { const q = this.size; tall = Math.max(7.64 + (q.d - 5) * .78, (q.w + 2.3) / free); tx = (q.w - 1) / 2; ty = .49; tz = (q.d - 1) / 2 + 0.1; pitch = 40; } else { tall = Math.max(6.65, 8.5 / free) * this.zoom; tx = pl.x; ty = 1.10; tz = pl.z - .45; pitch = 34; }
+    if (inside) { const q = this.size; tall = Math.max(7.64 + (q.d - 5) * .78, (q.w + 2.3) / free); tx = (q.w - 1) / 2; ty = .49; tz = (q.d - 1) / 2 + 0.1; pitch = 40; } else { tall = Math.max(6.65, 8.5 / free) * this.zoom; tx = pl.x; ty = 1.10 + (this.rise = this.jump ? pl.y ?? 0 : lerp(this.rise ?? 0, pl.y ?? 0, ease(dt, .25))); tz = pl.z - .45; pitch = 34; }
     if (n > .001) { tall = lerp(tall, 2.75, n); tx = lerp(tx, pl.x, n); ty = lerp(ty, .84, n); tz = lerp(tz, pl.z, n); pitch = lerp(pitch, 20, n); } // soi đồ mặc: lại gần, thấp xuống
     // đúng công thức bám theo, nên lỡ một khung hay đổi từ 120Hz xuống 60Hz người cũng không giật lùi
     for (const [a, to] of [['x', tx], ['z', tz]]) { const q = 'to' + a, v = this.jump || !dt ? 0 : (to - (this.focus[q] ?? to)) / dt * .16; this.focus[a] = this.jump ? to : to - v + (this.focus[a] - (this.focus[q] ?? to) + v) * (1 - k); this.focus[q] = to; } this.tall = this.jump ? tall : lerp(this.tall, tall, ease(dt, 0.2)); const dist = this.tall / 2 / tan, a = pitch * Math.PI / 180; this.jump = false;
@@ -673,9 +723,10 @@ export class View {
         if(near(x,z))this.glow.put(x,.58+.41*Math.sin(a*.75),z,.14+.116*Math.sin(a*2.45));
       }
     }
+    if (this.rev !== g.rev) this.relief(); this.drawYard(night, t);
     for(const item of this.trim){
       const {key,x,y,z,k,yaw}=item,[r,h]=SIZE[key];
-      if(near(x,z,r*k,h*k))D[key].put(x,y,z,k,yaw);
+      if(!item.off&&near(x,z,r*k,h*k))D[key].put(x,y,z,k,yaw);
     }
     const pier=this.dock;
     if(near(pier.x+2,pier.y1-1,2.5,1.6)){
@@ -701,21 +752,21 @@ export class View {
 
     let markerHeight=0;
     for(const p of g.d.plants){ // mỗi loại chỉ một mẫu, xa gần như nhau, nên không bao giờ thấy cây đổi hình
-      const st=g.stage(p), tree=isTree(p);
+      const st=g.stage(p), tree=isTree(p), up=g.hills?g.high(p.x,p.y):0;
       if(!tree||st<2){
         if(!near(p.x,p.y,.8,1))continue;
-        ao(p.x,p.y,.36);
-        if(!st)D.shoot.put(p.x,0,p.y,tree?1.7:1); else if(tree)D.grove.put(p.x,0,p.y,.36); else this.flower[p.id].put(p.x,0,p.y,1.16,(p.x*7+p.y)%6);
+        ao(p.x,p.y,.36,.36,up);
+        if(!st)D.shoot.put(p.x,up,p.y,tree?1.7:1); else if(tree)D.grove.put(p.x,up,p.y,.36); else this.flower[p.id].put(p.x,up,p.y,1.16,(p.x*7+p.y)%6);
         continue;
       }
       const grow=.99+((p.x*13+p.y*7)%7)*.042;
-      if(near(p.x,p.y,4,3.4))this.treeShadow.put(p.x,1.59*grow,p.y,2.1*grow,0,1.65*grow); // cây ngoài màn vẫn đổ bóng vào trong
+      if(near(p.x,p.y,4,3.4))this.treeShadow.put(p.x,1.59*grow+up,p.y,2.1*grow,0,1.65*grow); // cây ngoài màn vẫn đổ bóng vào trong
       if(!near(p.x,p.y,1.6,3.4))continue;
-      ao(p.x,p.y,.77);
+      ao(p.x,p.y,.77,.77,up);
       const q=this.shaken.get(p)??0, tilt=q&&!s.calm?Math.sin(q*34)*.10*q:0;
-      if(s.mark && p.x===s.mark[0] && p.y===s.mark[1])markerHeight=2.72*grow;
-      this.tree.put(p.x,0,p.y,grow,Math.sin(p.x*3+p.y*5)*.43,grow,tilt);
-      if(st===3)for(const [a,h,d] of FRUIT)this.fruit[p.id].put(p.x+(a+tilt*h)*grow,h*grow,p.y+d*grow,1.52*grow);
+      if(s.mark && p.x===s.mark[0] && p.y===s.mark[1])markerHeight=2.72*grow+up;
+      this.tree.put(p.x,up,p.y,grow,Math.sin(p.x*3+p.y*5)*.43,grow,tilt);
+      if(st===3)for(const [a,h,d] of FRUIT)this.fruit[p.id].put(p.x+(a+tilt*h)*grow,h*grow+up,p.y+d*grow,1.52*grow);
     }
     for (const [p, q] of this.shaken) q - dt > 0 ? this.shaken.set(p, q - dt) : this.shaken.delete(p);
     for(const [x,z] of g.isle.palms){
@@ -728,8 +779,8 @@ export class View {
       ao(x,z,.88);
       this.nat.rock.put(x,0,z,1,(x+z*3)%6);
     }
-    for (const [x, z, r, k] of this.tufts) if (near(x,z,.2,.25)) this.nat.tuft.put(x, 0, z, k, r);
-    for (const h of g.marks) if (near(h.x, h.y)) { (h.gold ? this.gold : this.mark).put(h.x, 0, h.y, 1); if (h.gold && night > .01) this.glow.put(h.x, .2, h.y, .7); }
+    for (const [x, z, r, k, y] of this.tufts) if (near(x,z,.2,.25)) this.nat.tuft.put(x, y, z, k, r);
+    for (const h of g.marks) if (near(h.x, h.y)) { (h.gold ? this.gold : this.mark).put(h.x, g.high(h.x, h.y), h.y, 1); if (h.gold && night > .01) this.glow.put(h.x, .2, h.y, .7); }
     this.drawBugs(s.bugs, s.calm); for (const [m, q] of [[this.kite, s.kite], [this.box, s.box]]) if (m.visible = !!q && near(q.x, q.z, 1, 4)) { m.position.set(q.x, q.y + sink(q.z), q.z); m.rotation.set(0, 0, m === this.kite ? Math.sin(t * 1.3) * .12 : 0); ao(q.x, q.z, m === this.box ? .5 : .3); } if (s.kite) { this.box.visible = this.box.visible || near(s.kite.x, s.kite.z, 1, 4); if (!s.box) this.box.position.set(s.kite.x, s.kite.y - .42 + sink(s.kite.z), s.kite.z); }
     for (const h of g.shells) if (near(h.x, h.y)) this.nat[h.id].put(h.x, 0, h.y, 1.25, h.n);
     for (let y = this.dock.y0 - 1; y <= this.dock.y1; y++) if (near(this.dock.x, y)) { this.plank.put(this.dock.x, 0.02, y); if ((y - this.dock.y1) % 3 === 0) for (const q of [-0.66, 0.66]) this.post.put(this.dock.x + q, 0, y + 0.3); }
@@ -739,8 +790,8 @@ export class View {
       m.position.y=w.position.y=sink(z); if(b.id==='home')m.scale.y=w.scale.y=1+.045*g.d.nha; // nhà lên bậc thì cao thêm
       ao(x,z,b.w*.81,b.h*.85);
     }
-    for (const p of s.crew ?? []) if (!p.in && near(p.x, p.z)) this.lean(p.x, p.z);
-    for (const v of s.folk) { const m = this.folk[v.id], on = near(v.x, v.z, .8, 2) && !(this.close > .4 && Math.hypot(v.x - s.pl.x, v.z - s.pl.z) < 2.4); m.visible = on;  if (!on) continue; this.lean(v.x,v.z,.95); const b = !s.calm && v.speed > 0.05 ? Math.sin(v.step * 9) : 0; m.position.set(v.x, sink(v.z) + Math.abs(b) * 0.06 + (v.hop > 0 && !s.calm ? Math.sin((1 - v.hop) * Math.PI) * 0.28 : 0), v.z); m.rotation.set(0, v.yaw, b * 0.07); const phase=U.uTime.value, squash=s.calm?0:Math.sin(phase*2+v.x)*.016+(v.talk?Math.sin(phase*17)*.031:0)+Math.abs(b)*.037;
+    for (const p of s.crew ?? []) if (!p.in && near(p.x, p.z)) this.lean(p.x, p.z, 1, p.y);
+    for (const v of s.folk) { const m = this.folk[v.id], on = near(v.x, v.z, .8, 2) && !(this.close > .4 && Math.hypot(v.x - s.pl.x, v.z - s.pl.z) < 2.4); m.visible = on;  if (!on) continue; const up=g.high(v.x,v.z); this.lean(v.x,v.z,.95,up); const b = !s.calm && v.speed > 0.05 ? Math.sin(v.step * 9) : 0; m.position.set(v.x, up + sink(v.z) + Math.abs(b) * 0.06 + (v.hop > 0 && !s.calm ? Math.sin((1 - v.hop) * Math.PI) * 0.28 : 0), v.z); m.rotation.set(0, v.yaw, b * 0.07); const phase=U.uTime.value, squash=s.calm?0:Math.sin(phase*2+v.x)*.016+(v.talk?Math.sin(phase*17)*.031:0)+Math.abs(b)*.037;
       m.feet[0].rotation.x=b*.66;m.feet[1].rotation.x=-b*.66;
       shut(m.eyes,blink(phase+(v.id==='meo'?1.6:v.id==='co'?2.2:.9)));
       m.scale.set(1.22-squash*.5,1.22+squash,1.22-squash*.5); }

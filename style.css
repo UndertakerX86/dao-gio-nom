@@ -30,7 +30,7 @@ button.main, #start, #upright button, .oops button { background: var(--ngoc); co
 #goalArrow::after { content: ''; border: 6px solid transparent; border-bottom: 11px solid #fff; border-top: 0; margin-top: -2px; }
 .keys { position: absolute; right: 0; bottom: 0; display: flex; align-items: flex-end; gap: 12px; }
 .keys button { pointer-events: auto; background: var(--giay); }
-#bag, #edit { height: 54px; padding: 0 20px 0 14px; display: flex; align-items: center; gap: 8px; font-size: 17px; } #edit { padding: 0 20px; background: var(--xoai); }
+#bag, #edit { height: 54px; padding: 0 20px 0 14px; display: flex; align-items: center; gap: 8px; font-size: 17px; } #edit { padding: 0 20px; background: var(--xoai); } #edit.vuon { width: 54px; padding: 0; justify-content: center; } #edit .ico { width: 44px; }
 #bag i { width: 24px; height: 22px; border-radius: 6px 6px 9px 9px; background: linear-gradient(#C56A3C 0 38%, #A9532B 38% 46%, #D9824F 46%); position: relative; margin-top: 5px; } #bag i::before { content: ''; position: absolute; left: 6px; top: -7px; width: 12px; height: 9px; border: 3px solid #A9532B; border-bottom: 0; border-radius: 8px 8px 0 0; box-sizing: border-box; }
 #act { width: 94px; height: 94px; border-radius: 50%; padding: 6px; font-size: 18px; line-height: 1.1; font-weight: 800; background: var(--ngoc); color: #fff; box-shadow: 0 0 0 5px #ffffff59; touch-action: none; }
 #act[hidden] { display: block !important; visibility: hidden; } /* giữ chỗ để nút Túi không nhảy vào dưới ngón tay */

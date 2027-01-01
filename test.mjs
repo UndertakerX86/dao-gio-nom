@@ -34,7 +34,7 @@ const p = g.plant(fruit, ...spot); assert(p); assert(!g.open(...spot), 'cây ch�
 assert.equal(g.stage(p), 0); t += RULE.sprout; assert.equal(g.stage(p), 1); t += RULE.grown; assert.equal(g.stage(p), 3); assert.equal(g.pull(p), null, 'cây lớn không nhổ được');
 g.d.coins = 5000; assert(g.buy('hatdo')); let fs; for (let x = 0; x < N * N && !fs; x++) if (g.canPlant('hatdo', x % N, (x / N) | 0)) fs = [x % N, (x / N) | 0];
 const fl = g.plant('hatdo', ...fs); assert.equal(fl.id, 'hoado'); assert(g.open(...fs)); t += RULE.bloom; assert.equal(g.pull(fl), 'hoado');
-assert(!g.buy('goimeo'), 'quà không bán'); const no = of('furn').find((id) => ITEMS[id].buy && !g.stock.includes(id)); assert(!g.buy(no), 'hôm nay không bày');
+assert(!g.buy('goimeo'), 'quà không bán'); const no = of('furn').find((id) => ITEMS[id].buy && !g.stock.includes(id) && !g.stockOut.includes(id)); assert(!g.buy(no), 'hôm nay không bày');
 for (let h = 0; h < 24; h++) { t = new Date(2027, 0, 5, h).getTime(); for (const at of ['pond', 'sea']) for (let r = 0; r < 1; r += 0.01) { const f = ITEMS[g.bite(at, () => r)]; assert(f.at === at || f.at === 'both'); } }
 const c = g.land('cachep', () => 0.5); assert(c.first && c.cm > 25); assert(!g.land('cachep', () => 0.1).best);
 const v = 'meo', want = g.ask(v); g.d.bag = {}; assert.equal(g.give(v), null); 
@@ -127,4 +127,15 @@ console.log(`OK · ${seeds} đảo đều đi được hết, ít nhất ${fewes
   let q = new Game(store); assert.equal(q.d.room[0].p, 0); assert(q.expand() && !q.expand()); assert.equal(q.d.no, 9800); assert.equal(q.pay(5e5), 1000); assert.equal(q.d.coins, 0); assert.equal(q.pay(10), 0); q = new Game(store); assert.deepEqual([q.d.nha, q.d.no, q.rm().w, q.rm().door], [1, 8800, 10, [4, 5]]);
   for (const k of [2, 3, 4]) { q.d.coins = 2e5; q.pay(2e5); if (k === 3) { const f = { id: 'tu', x: 11, y: 6, r: 0, p: 0 }; assert(q.fits(f)); q.d.room.push(f); } assert(q.expand()); assert.equal(q.d.nha, k); } assert.equal(q.has('tu'), 4, 'đồ chắn lối sang phòng bên được trả về túi'); q.d.coins = 2e5; q.pay(2e5); assert(!q.expand());
   for (let p = 0; p < 3; p++) { q.at = p; for (let i = 0; i < 40 && q.put('ghe'); i++); const m = q.rm(); assert(q.roomOpen(...m.door) && (!m.next || q.roomOpen(...m.next)), 'lối đi luôn trống'); } const n = q.d.room.length; q.save(); assert.equal(new Game(store).d.room.length, n); assert.equal(new Game(store).visit(q.world).d.room.length, n); assert(NHA[4].rooms.length === 3);
+}
+{ // vườn: lát, đào, cầu, đồi, đồ ngoài trời
+  const st = mem(), g = new Game(st, () => t); g.d.coins = 1e5; g.d.plants = []; g.taken.clear(); g.marks = []; const all = [], wide = (x, y) => [-2, -1, 0, 1, 2].every((j) => [-2, -1, 0, 1, 2].every((i) => g.ground(x + i, y + j, 7)));
+  for (let y = 3; y < 47; y++) for (let x = 3; x < 47; x++) if (wide(x, y)) all.push([x, y]); const [x, y] = all[0], put = (i, j, c) => g.brush(x + i, y + j, c, []);
+  assert.equal(put(0, 0, 2), null); assert(!g.isGrass(x, y)); assert.equal(put(0, 0, 2), ''); assert.equal(put(0, 0, 0), null); assert.equal(g.d.coins, 1e5 - 20);
+  assert.equal(put(0, 0, 5), null); assert(!g.open(x, y)); assert.equal(g.water(x, y), 'pond'); assert.equal(put(0, 0, 6), null); assert(g.open(x, y)); assert(put(1, 0, 7), 'đồi không được sát nước'); put(0, 0, 0); assert.equal(g.code(x, y), 5); put(0, 0, 0); assert.equal(g.water(x, y), null);
+  assert.equal(put(0, 0, 7), null); assert.equal(put(0, 0, 7), null); assert(put(0, 0, 7), 'đỉnh cao cần chân rộng'); assert(Math.abs(g.high(x, y) - 0.84) < 1e-9 && Math.abs(g.high(x + 0.5, y) - 0.42) < 1e-9 && !g.high(x + 1, y)); put(0, 0, 0); put(0, 0, 0); assert.equal(g.hills, 0);
+  g.add('tuongda', 200); const door = g.isle && [HOUSES[0].door[0], HOUSES[0].door[1]]; g.add('gieng'); const f = g.putOut('gieng', x, y, [door]); assert(f && !g.open(f.x, f.y)); assert(!g.canPlant('hathong', f.x, f.y)); assert(put(f.x - x, f.y - y, 5), 'không đào dưới đồ');
+  let walls = 0; for (let n = 0; n < 199; n++) if (g.putOut('tuongda', door[0], door[1] + 2, [door])) walls++; assert(g.reach([door]), 'rào không bao giờ bít lối'); assert(walls > 30); g.save();
+  const h = new Game(st, () => t); assert.deepEqual([h.d.san, h.d.dat], [g.d.san, g.d.dat]); h.load({ ...JSON.parse(st.getItem()), dat: { 5: 99, 60: 'x', 99999: 2, [-4]: 1 }, san: [{ id: 'cam', x: 1, y: 1 }, null, { id: 'gieng', x: 1e9, y: 0 }] }); assert.deepEqual([h.d.san, h.d.dat], [[], {}]);
+  const v = new Game(mem(), () => t).visit(JSON.parse(JSON.stringify(g.world))); assert.deepEqual([v.d.san, v.d.dat], [g.d.san, g.d.dat], 'khách thấy đúng vườn của chủ');
 }
