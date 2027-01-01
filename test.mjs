@@ -122,3 +122,9 @@ console.log(`OK · ${seeds} đảo đều đi được hết, ít nhất ${fewes
   t = new Date(2027, 2, 10, 21).getTime(); q.rollDay(); let n = 0; while (q.wish()) n++; assert(n === RULE.wish && q.has('manhsao') === n); t += 864e5; q.rollDay(); assert(q.wish());
   assert.deepEqual(ICONS, [...Object.keys(ITEMS), ...Object.keys(PETS).map((id) => 'pet:' + id)], 'thêm món mới thì nướng lại icons/do.webp');
 }
+{ // nâng cấp nhà: nới phòng, vay, trả dần, thêm phòng
+  const { NHA } = await import('./js/game.js'); let saved = null; const store = { getItem: () => saved, setItem: (_, v) => { saved = v; } }; saved = JSON.stringify({ seed: 777, coins: 1000, bag: { ghe: 200, tham: 9, tu: 3 }, room: [{ id: 'ghe', x: 7, y: 4, r: 0 }] });
+  let q = new Game(store); assert.equal(q.d.room[0].p, 0); assert(q.expand() && !q.expand()); assert.equal(q.d.no, 9800); assert.equal(q.pay(5e5), 1000); assert.equal(q.d.coins, 0); assert.equal(q.pay(10), 0); q = new Game(store); assert.deepEqual([q.d.nha, q.d.no, q.rm().w, q.rm().door], [1, 8800, 10, [4, 5]]);
+  for (const k of [2, 3, 4]) { q.d.coins = 2e5; q.pay(2e5); if (k === 3) { const f = { id: 'tu', x: 11, y: 6, r: 0, p: 0 }; assert(q.fits(f)); q.d.room.push(f); } assert(q.expand()); assert.equal(q.d.nha, k); } assert.equal(q.has('tu'), 4, 'đồ chắn lối sang phòng bên được trả về túi'); q.d.coins = 2e5; q.pay(2e5); assert(!q.expand());
+  for (let p = 0; p < 3; p++) { q.at = p; for (let i = 0; i < 40 && q.put('ghe'); i++); const m = q.rm(); assert(q.roomOpen(...m.door) && (!m.next || q.roomOpen(...m.next)), 'lối đi luôn trống'); } const n = q.d.room.length; q.save(); assert.equal(new Game(store).d.room.length, n); assert.equal(new Game(store).visit(q.world).d.room.length, n); assert(NHA[4].rooms.length === 3);
+}

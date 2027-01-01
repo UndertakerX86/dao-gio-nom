@@ -66,11 +66,11 @@ const GRADE = `
     outgoingLight+=uNight*paper*vec3(1.,.14,.014);
     outgoingLight = mix(outgoingLight, uMist, haze);
   } else if(uRoom>.5){
-    float wall=min(vW.z+.5,4.-abs(vW.x-3.5));
+    float wall=min(vW.z+.5,uRoom-abs(vW.x-uRoom+.5));
     outgoingLight*=.69+.31*smoothstep(.0,.91,wall+vW.y*.31);
-    vec2 q=vec2(abs(vW.x-3.5)-3.47,vW.z);
+    vec2 q=vec2(abs(vW.x-uRoom+.5)-uRoom+.53,vW.z);
     outgoingLight+=vec3(1.,.42,.09)*(.15+albedo)*exp(-.61*(dot(q,q)+pow(abs(vW.y-2.18),2.)));
-    float pane=abs(abs(vW.x-3.5-vW.z*.32)-2.);
+    float pane=abs(abs(vW.x-uRoom+.5-vW.z*.32)-2.);
     float bands=smoothstep(.0,.08,pane)*(1.-smoothstep(.66,.94,pane));
     float ray=bands*smoothstep(-.4,.39,vW.z)*(1.-smoothstep(.72,3.95,vW.z+vW.y));
     outgoingLight+=ray*mix(vec3(.5,.32,.127),vec3(.053,.089,.17),uNight)*(albedo+.26);
@@ -422,10 +422,8 @@ export class View {
 
 
   indoor() {
-    const {pieces,panes}=workshop(ROOM.w,ROOM.d);
-    this.mesh(pieces,this.in,{shadow:false});
-    const windowMat=new MeshBasicMaterial();
-    this.mesh(panes,this.in,{shadow:false,mat:windowMat});this.window=[windowMat];
+    this.window=[new MeshBasicMaterial()]; this.shells={}; this.shell(ROOM);
+    this.way=this.mesh(MISC.arrow,this.in,{shadow:false}); this.way.rotation.z=Math.PI/2; this.way.visible=false; // lối sang phòng bên
     this.roomGlow=this.batch([card],48,{mat:glowMaterial(),shadow:false,room:true});
     this.roomAO=this.batch([patch],48,{mat:contactMaterial(),shadow:false,room:true});
     this.cursor=this.mesh([{p:[-.5,0,-.5,-.5,0,.5,.5,0,.5,.5,0,-.5],n:card.n,k:card.k,i:card.i}],this.in,
@@ -433,12 +431,17 @@ export class View {
     this.cursor.visible=false;
     this.furn=new Map();this.furnGeo={}; this.hall = new Group(); this.hall.visible = false; this.in.add(this.hall); this.stand = make(PLACES.stand); this.dark = new MeshBasicMaterial({ color: '#4B4358' });
   }
+  shell(q){ // vỏ căn phòng, mỗi cỡ dựng một lần rồi giữ lại
+    const k=q.w+'x'+q.d; if(!this.shells[k]){const {pieces,panes}=workshop(q.w,q.d),g=this.shells[k]=new Group();this.in.add(g);g.add(this.mesh(pieces,this.in,{shadow:false}),this.mesh(panes,this.in,{shadow:false,mat:this.window[0]}));}
+    for(const i in this.shells)this.shells[i].visible=i===k; this.size=q; if(this.place==='in')U.uRoom.value=q.w/2;
+    if(this.way){this.way.visible=!!q.next;if(q.next)this.way.position.set(q.next[0],.5,q.next[1]);}
+  }
   roomLight(pl){
     const ao=this.roomAO,light=this.roomGlow;
-    light.put(.02,2.18,.31,1.1);light.put(6.98,2.18,.31,1.1);
+    light.put(.02,2.18,.31,1.1);light.put(this.size.w-1.02,2.18,.31,1.1);
     ao.put(pl.x,.013,pl.z,.61);
     if (this.hall.visible) { for (const [x, z] of HALL.slice(0, this.shown)) ao.put(x, .013, z, .62); ao.put(...GUIDE.slice(0, 1), .013, GUIDE[1], .5); } else for(const [f,m] of this.furn){
-      const {x,z}=m.position;
+      if(!m.visible)continue; const {x,z}=m.position;
       if(!ITEMS[f.id].flat)ao.put(x,.013,z,m.userData.w*.89,0,1,0,m.userData.d*.86);
       if(f.id==='longden'||f.id==='dentrang'||f.id==='densao'){
         light.put(x,f.id==='longden'?1.18:f.id==='densao'?.95:.69,z+.39,1.4);
@@ -449,7 +452,7 @@ export class View {
   }
 
   showHall(list) { // phòng trưng bày: list là [mã món, đã có chưa]; null là về lại căn nhà của mình
-    this.hall.clear(); this.hall.visible = !!list; for (const m of this.furn.values()) m.visible = m.userData.shadow.visible = !list; if (!list) return; this.shown = list.length; this.cursor.visible = false;
+    this.hall.clear(); this.hall.visible = !!list; for (const m of this.furn.values()) m.visible = m.userData.shadow.visible = !list; if (!list) return; this.shown = list.length; this.shell(ROOM); this.cursor.visible = false;
     const put = (geo, mat, x, y, z, k = 1, yaw = 0) => { const m = new Mesh(geo, mat); m.position.set(x, y, z); m.scale.setScalar(k); m.rotation.y = yaw; this.hall.add(m); return m; };
     list.forEach(([id, has], i) => { const [x, z] = HALL[i], geo = this.furnGeo[id] ??= make([GOODS[id]]); if (!geo.boundingSphere) geo.computeBoundingSphere(); const { center: c, radius: r } = geo.boundingSphere, k = .36 / r, q = put(geo, has ? this.mat : this.dark, x, .76, z, k); q.geometry = geo; q.position.y -= c.y * k; if (ITEMS[id].kind === 'bug') q.rotation.y = .6; put(this.stand, this.mat, x, 0, z); });
     const t = this.pet('rua'); t.position.set(GUIDE[0], 0, GUIDE[1]); t.scale.setScalar(1.75); this.hall.add(t); const a = put(this.arrow.geometry, this.mat, NEXT[0], .55, NEXT[1], 1); a.rotation.set(0, 0, Math.PI / 2);
@@ -464,11 +467,12 @@ export class View {
   }
 
   refreshRoom(held = null) {
+    this.shell(this.g.rm());
     for (const [f, m] of this.furn) if (!this.g.d.room.includes(f)) { this.in.remove(m, m.userData.shadow); this.furn.delete(f); }
     for (const f of this.g.d.room) {
       let m = this.furn.get(f);
       if (!m) { const geo = this.furnGeo[f.id] ??= make([GOODS[f.id]]); m = new Mesh(geo, this.mat); const s = new Mesh(geo, this.shade); s.matrixAutoUpdate = false; s.renderOrder = 2; m.userData.shadow = s; s.frustumCulled = m.frustumCulled = false; this.in.add(m, s); this.furn.set(f, m); }
-      const [w, d] = size(f); m.userData.w=w;m.userData.d=d; m.position.set(f.x + (w - 1) / 2, ITEMS[f.id].flat ? 0.012 : f === held ? 0.12 : 0.03, f.y + (d - 1) / 2); m.rotation.y = -f.r * Math.PI / 2; this.cast(m);
+      const [w, d] = size(f); m.userData.w=w;m.userData.d=d; m.visible = (f.p ?? 0) === this.g.at; m.position.set(f.x + (w - 1) / 2, ITEMS[f.id].flat ? 0.012 : f === held ? 0.12 : 0.03, f.y + (d - 1) / 2); m.rotation.y = -f.r * Math.PI / 2; this.cast(m);
     }
     this.cursor.visible = !!held; if (held) { const [w, d] = size(held); this.cursor.scale.set(w, 1, d); this.cursor.position.set(held.x + (w - 1) / 2, 0.05, held.y + (d - 1) / 2); }
   }
@@ -496,7 +500,7 @@ export class View {
     }
     this.tools = Object.fromEntries(Object.entries(TOOLS).map(([k, p]) => { const m = this.mesh(p, this.pl, { mat: this.skin, shadow: false }); m.visible = false; m.userData.keep = true; m.renderOrder = 1; return [k, m]; })); this.held = {}; this.pop = 0; this.pets = new Map(); this.petGeo = {};
   }
-  setPlace(place) { this.place = place; U.uRoom.value=+(place==="in"); const s = place === 'in' ? this.in : this.out; s.add(this.pl, this.cam); this.sky.visible = place !== 'in';  this.jump = true; }
+  setPlace(place) { this.place = place; U.uRoom.value=place==="in"?this.size.w/2:0; const s = place === 'in' ? this.in : this.out; s.add(this.pl, this.cam); this.sky.visible = place !== 'in';  this.jump = true; }
   hold(id) { // giơ con cá hay món đồ vừa kiếm được lên đầu
     if (this.heldMesh) { this.heldMesh.visible = false; this.heldMesh = null; } if (!id) return;
     const m = this.held[id] ??= this.mesh([this.model(id)], this.out, { shadow: false }); (this.place === 'in' ? this.in : this.out).add(m); m.visible = true; this.heldMesh = m; this.pop = 0;
@@ -591,7 +595,7 @@ export class View {
     const k = this.jump ? 1 : ease(dt, 0.16); this.side = this.jump && !this.toSide ? 0 : lerp(this.side, this.toSide, ease(dt, 0.12)); this.zoom = lerp(this.zoom, this.toZoom, ease(dt, 0.2)); const n = this.close = this.jump ? this.toClose : lerp(this.close, this.toClose, ease(dt, 0.14));
     const aspect = this.w / this.h, free = aspect * (1 - this.side), tan = Math.tan(11 * Math.PI / 180);
     let tall, tx, ty, tz, pitch;
-    if (inside) { tall = Math.max(7.64, (ROOM.w + 2.3) / free); tx = (ROOM.w - 1) / 2; ty = .49; tz = (ROOM.d - 1) / 2 + 0.1; pitch = 40; } else { tall = Math.max(6.65, 8.5 / free) * this.zoom; tx = pl.x; ty = 1.10; tz = pl.z - .45; pitch = 34; }
+    if (inside) { const q = this.size; tall = Math.max(7.64 + (q.d - 5) * .78, (q.w + 2.3) / free); tx = (q.w - 1) / 2; ty = .49; tz = (q.d - 1) / 2 + 0.1; pitch = 40; } else { tall = Math.max(6.65, 8.5 / free) * this.zoom; tx = pl.x; ty = 1.10; tz = pl.z - .45; pitch = 34; }
     if (n > .001) { tall = lerp(tall, 2.75, n); tx = lerp(tx, pl.x, n); ty = lerp(ty, .84, n); tz = lerp(tz, pl.z, n); pitch = lerp(pitch, 20, n); } // soi đồ mặc: lại gần, thấp xuống
     // đúng công thức bám theo, nên lỡ một khung hay đổi từ 120Hz xuống 60Hz người cũng không giật lùi
     for (const [a, to] of [['x', tx], ['z', tz]]) { const q = 'to' + a, v = this.jump || !dt ? 0 : (to - (this.focus[q] ?? to)) / dt * .16; this.focus[a] = this.jump ? to : to - v + (this.focus[a] - (this.focus[q] ?? to) + v) * (1 - k); this.focus[q] = to; } this.tall = this.jump ? tall : lerp(this.tall, tall, ease(dt, 0.2)); const dist = this.tall / 2 / tan, a = pitch * Math.PI / 180; this.jump = false;
@@ -612,7 +616,7 @@ export class View {
     this.drawPerson(this.pl, pl, dt, s.fish, !!this.heldMesh, s.calm);
     for (const p of s.crew ?? []) { // bạn cùng chơi
       let m = this.crew.get(p.id); if (!m) this.crew.set(p.id, m = new Group()); this.dress(p.look, m); const sc = inside ? this.in : this.out; if (m.parent !== sc) sc.add(m);
-      m.visible = p.in === inside && (inside || this.near(p.x, p.z, .8, 2)); if (m.visible) this.drawPerson(m, p, dt, p.fishing ? STILL : null, false, s.calm);
+      m.visible = p.in === (inside ? 1 + this.g.at : 0) && (inside || this.near(p.x, p.z, .8, 2)); if (m.visible) this.drawPerson(m, p, dt, p.fishing ? STILL : null, false, s.calm);
     }
     if (this.heldMesh) { this.pop = s.calm?1:Math.min(1, this.pop + dt * 4); const e = 1 + 0.35 * Math.sin(this.pop * Math.PI), id = ITEMS[s.held], q = id?.kind === 'fish' ? 1 : id?.kind === 'furn' ? 0.55 : 1.3; this.heldMesh.position.set(pl.x, 2.07, pl.z + 0.06); this.heldMesh.scale.setScalar(this.pop * e * q); this.heldMesh.rotation.set(0, Math.sin(U.uTime.value * 1.6) * 0.35, 0); }
     this.drawPets(s.pets ?? [], inside, s.calm);
@@ -732,7 +736,7 @@ export class View {
     for(const {b,m,w,x,z} of this.build){
       m.visible=w.visible=near(x,z,b.w/2+1.4,3.7);
       if(!m.visible)continue;
-      m.position.y=w.position.y=sink(z);
+      m.position.y=w.position.y=sink(z); if(b.id==='home')m.scale.y=w.scale.y=1+.045*g.d.nha; // nhà lên bậc thì cao thêm
       ao(x,z,b.w*.81,b.h*.85);
     }
     for (const p of s.crew ?? []) if (!p.in && near(p.x, p.z)) this.lean(p.x, p.z);

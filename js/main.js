@@ -1,6 +1,6 @@
 import { ITEMS, FOLK, GOAL_PRIZE, SLOTS, EMOTES, PHRASES, PETS, TASKS, SHOW, of } from './data.js';
 import { HOUSES, findPath, key } from './island.js';
-import { Game, ROOM, KEY, isTree, size, RULE, nick, neat } from './game.js';
+import { Game, ROOM, NHA, KEY, isTree, size, RULE, nick, neat } from './game.js';
 import { TALK, LEVEL, PAIR } from './talk.js';
 import { SKIN, HAIR, EYES, HAIRS } from './wear.js';
 import { View, turnTo, HALL, GUIDE, NEXT } from './view.js';
@@ -33,7 +33,7 @@ g.now = () => Date.now() + clockShift;
 // ----- chơi chung. Chủ đảo giữ hòn đảo và chuyển lời giữa các khách; mọi thứ nhận từ máy khác đều phải kiểm lại
 const petOf = (m) => (typeof m.pet === 'string' && Object.hasOwn(PETS, m.pet) ? m.pet : '');
 const crew = new Map(), num = (v, a, b) => (Number.isFinite(v) ? clamp(v, a, b) : 0), dec = (v) => Math.round(v * 100) / 100;
-function person(id, m) { return { id, name: nick(m.name) || 'Bạn', look: neat(m.look), pet: petOf(m), x: START[0], z: START[1], yaw: 0, speed: 0, in: false, fishing: false, at: [START[0], START[1], 0], emo: '', emoT: 0, emote: null }; }
+function person(id, m) { return { id, name: nick(m.name) || 'Bạn', look: neat(m.look), pet: petOf(m), x: START[0], z: START[1], yaw: 0, speed: 0, in: 0, fishing: false, at: [START[0], START[1], 0], emo: '', emoT: 0, emote: null }; }
 async function travel(code) { // màn sang đảo bạn: chờ nối xong mới dựng cảnh, vì đảo là của bạn
   const f = $('go'), note = $('goNote'); $('start').hidden = $('toFriend').hidden = $('acc').hidden = true; f.hidden = false; $('goName').value = mine.d.name; $('goCode').value = code; $('goHome').onclick = goHome; document.body.classList.add('empty');
   for (;;) {
@@ -56,7 +56,7 @@ function shutGate() { net?.close(); net = null; for (const id of [...crew.keys()
 function hello(c) { play('win'); toast(`${c.name} vừa tới đảo!`); if (panel === 'friend') drawPanel(); }
 function bye(id, quiet) { const c = crew.get(id); if (!c) return; c.tag?.remove(); c.b?.remove(); crew.delete(id); view.leave(id); if (!quiet) toast(`${c.name} về nhà rồi.`); if (panel === 'friend') drawPanel(); }
 function hear(m, l) { // l: khách gửi tới (khi mình là chủ); khách thì chỉ nghe chủ đảo
-  const boss = !l, c = crew.get(boss ? m.id : l.id), pass = (o) => { if (!boss) net.send({ ...o, id: l.id }, l); }, spot = (c, a) => { if (!Array.isArray(a)) return; c.at = [num(a[0], -5, 55), num(a[1], -5, 55), num(a[2], -7, 7)]; const inside = !!a[3]; if (c.in !== inside || Math.hypot(c.at[0] - c.x, c.at[1] - c.z) > 5) [c.x, c.z, c.yaw] = c.at; c.in = inside; c.fishing = !!a[4]; };
+  const boss = !l, c = crew.get(boss ? m.id : l.id), pass = (o) => { if (!boss) net.send({ ...o, id: l.id }, l); }, spot = (c, a) => { if (!Array.isArray(a)) return; c.at = [num(a[0], -5, 55), num(a[1], -5, 55), num(a[2], -7, 7)]; const inside = num(a[3], 0, 3) | 0; if (c.in !== inside || Math.hypot(c.at[0] - c.x, c.at[1] - c.z) > 5) [c.x, c.z, c.yaw] = c.at; c.in = inside; c.fishing = !!a[4]; };
   if (m.t === 'p' && !boss) spot(c, m.a);
   else if (m.t === 'ps' && boss && Array.isArray(m.a)) { for (const a of m.a) if (Array.isArray(a) && crew.has(a[0])) spot(crew.get(a[0]), a.slice(1)); if (Array.isArray(m.f)) folk.forEach((v, i) => { const a = m.f[i]; if (Array.isArray(a)) v.to = [num(a[0], 0, 50), num(a[1], 0, 50), num(a[2], -7, 7)]; }); }
   else if (m.t === 'who' && boss && Number.isInteger(m.id) && crew.size < 8 && m.id !== net.world.id) { const n = person(m.id, m); if (c) { c.look = n.look; c.name = n.name; c.pet = n.pet; } else { crew.set(m.id, n); hello(n); } }
@@ -66,16 +66,16 @@ function hear(m, l) { // l: khách gửi tới (khi mình là chủ); khách th�
   else if (m.t === 'e') { const e = Object.hasOwn(EMOTES, m.e) ? m.e : null; feel(c, e); pass({ t: 'e', e }); }
   else if (m.t === 's' && PHRASES[m.n]) { emote(c, PHRASES[m.n], 3.4); play('talk', [1.2, 70 + m.n]); pass({ t: 's', n: m.n }); }
   else if (m.t === 'op' && m.o && typeof m.o === 'object') {
-    const o = m.o; if (boss && o.k === 'room') { g.furnish(o.room); if (place === 'in') view.refreshRoom(); return; } if (boss && o.k === 'macs') { g.dressUp(o.macs); for (const v of folk) view.suit(v.id); return; }
+    const o = m.o; if (boss && o.k === 'room') { g.d.nha = num(o.nha, 0, 4) | 0; g.furnish(o.room); if (place === 'in') view.refreshRoom(); return; } if (boss && o.k === 'macs') { g.dressUp(o.macs); for (const v of folk) view.suit(v.id); return; }
     const p = g.taken.get(key(o.x, o.y)); if (!g.apply(o, boss)) return; if (o.k === 'shake') { view.shake(p); if (Math.hypot(p.x - pl.x, p.y - pl.z) < 9) play('shake'); view.burst(p.x, 1.4, p.y + 0.4, 7, { up: 0.6, size: 0.09, life: 0.6 }); } if (!boss) net.send({ t: 'op', o }, l);
   }
 }
 const share = (o) => net?.send({ t: 'op', o }), seen = {};
 function sync(k, v, send) { const j = JSON.stringify(v); if (seen[k] === undefined || seen[k] !== j) { if (seen[k] !== undefined) send(v); seen[k] = j; } } // chỉ gửi khi có thay đổi
 setInterval(() => { // tám lần mỗi giây; máy bên kia tự nối các điểm lại cho mượt
-  if (!net || mode !== 'play') return; const me = hall ? [0, 55, 0, 1, 0] : [dec(pl.x), dec(pl.z), dec(pl.yaw), +(place === 'in'), +!!fish];
+  if (!net || mode !== 'play') return; const me = hall ? [0, 55, 0, 1, 0] : [dec(pl.x), dec(pl.z), dec(pl.yaw), here(), +!!fish];
   if (guest) net.send({ t: 'p', a: me }); else if (crew.size) net.send({ t: 'ps', a: [[0, ...me], ...[...crew.values()].map((c) => [c.id, ...c.at.map(dec), +c.in, +c.fishing])], f: folk.map((v) => [dec(v.x), dec(v.z), dec(v.yaw)]) });
-  sync('look', [g.d.look, g.d.buddy], ([look, pet]) => net.send(guest ? { t: 'look', look, pet } : { t: 'who', id: 0, name: g.d.name || 'Chủ đảo', look, pet })); if (!guest) { if (!edit) sync('room', g.d.room, (room) => share({ k: 'room', room })); sync('macs', g.world.macs, (macs) => share({ k: 'macs', macs })); }
+  sync('look', [g.d.look, g.d.buddy], ([look, pet]) => net.send(guest ? { t: 'look', look, pet } : { t: 'who', id: 0, name: g.d.name || 'Chủ đảo', look, pet })); if (!guest) { if (!edit) sync('room', [g.d.room, g.d.nha], ([room, nha]) => share({ k: 'room', room, nha })); sync('macs', g.world.macs, (macs) => share({ k: 'macs', macs })); }
 }, 125);
 function follow(c, dt) { // đi mượt tới vị trí mới nhất nhận được
   const [x, z, yaw] = c.at, dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz), s = d < 0.02 ? 0 : Math.min(d / 0.16, 6), k = d ? Math.min(1, s * dt / d) : 0; c.x += dx * k; c.z += dz * k; c.speed += (s - c.speed) * (1 - Math.exp(-dt / 0.08)); c.yaw = turnTo(c.yaw, yaw, 1 - Math.exp(-dt / 0.08));
@@ -91,6 +91,7 @@ function express(id) {
 function speak(n) { emote(pl, PHRASES[n], 3.4); play('talk', [1.2, 70 + n]); net?.send({ t: 's', n }); }
 
 // ----- đi lại
+const here = () => (hall ? 9 : place === 'in' ? 1 + g.at : 0); // 0: ngoài trời, 1 trở lên: phòng trong nhà, 9: bảo tàng
 const inOpen = (a, b) => (hall ? a >= 0 && b >= 0 && a < ROOM.w && b < ROOM.d && ![...HALL, GUIDE, NEXT].some(([x, y]) => x === a && y === b) : g.roomOpen(a, b));
 function free(x, z) { const o = place === 'in' ? inOpen : (a, b) => g.open(a, b); for (const i of [-0.24, 0.24]) for (const j of [-0.24, 0.24]) if (!o(Math.round(x + i), Math.round(z + j))) return false; return true; }
 function clear(ax, az, bx, bz) { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.2); for (let i = 1; i <= n; i++) if (!free(ax + (bx - ax) * i / n, az + (bz - az) * i / n)) return false; return true; }
@@ -154,14 +155,14 @@ function tail(p, who, dt) { // đi đúng vết chân chủ nên không bao gi�
 }
 function petStep(dt) {
   const live = new Set(), night = hourNow() >= 21 || hourNow() < 6; 
-  for (const q of g.d.pets) { const mate = q.id === g.d.buddy; if (!mate && (place === 'in' || guest)) continue; live.add(q.id); const p = petAt(q.id, q.id, mate ? pl.x : home.door[0] + 1 + Math.random(), mate ? pl.z : home.door[1] + 1 + Math.random()); p.pet = q; p.sleep = !mate && night && !p.path.length; p.in = place === 'in';
+  for (const q of g.d.pets) { const mate = q.id === g.d.buddy; if (!mate && (place === 'in' || guest)) continue; live.add(q.id); const p = petAt(q.id, q.id, mate ? pl.x : home.door[0] + 1 + Math.random(), mate ? pl.z : home.door[1] + 1 + Math.random()); p.pet = q; p.sleep = !mate && night && !p.path.length; p.in = here();
     if (mate) { if (p.wasIn !== p.in) { p.wasIn = p.in; const s = [0.75, -0.75].find((s) => free(pl.x + s, pl.z)) ?? 0; p.x = pl.x + s; p.z = pl.z + (s ? 0 : 0.5); p.trail = []; } p.path = []; tail(p, pl, dt); }
     else if (p.path.length) { const [tx, tz] = p.path[0], dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz), s = 1.3; p.toYaw = Math.atan2(dx, dz); p.speed = s; if (d < s * dt + 0.02) { p.x = tx; p.z = tz; p.path.shift(); } else { p.x += dx / d * s * dt; p.z += dz / d * s * dt; } }
     else { p.speed = 0; p.trail = []; const sx = Math.round(p.x), sy = Math.round(p.z), lost = Math.hypot(sx - home.door[0], sy - home.door[1]) > 9; if (lost && Math.hypot(p.x - pl.x, p.z - pl.z) > 12) { p.x = home.door[0] + 1; p.z = home.door[1] + 1; } else if ((!night || lost) && (p.rest -= dt) < 0) { p.rest = 2 + Math.random() * 6; const x = Math.round(home.door[0] + (Math.random() - 0.5) * 7), y = Math.round(home.door[1] + 1 + Math.random() * 3); if (g.open(x, y)) p.path = findPath((a, b) => (a === sx && b === sy) || g.open(a, b), sx, sy, (a, b) => a === x && b === y, 400) ?? []; } } }
   for (const c of crew.values()) if (c.pet) { const k = 'c' + c.id; live.add(k); const p = petAt(k, c.pet, c.x, c.z); p.in = c.in; tail(p, c, dt); }
   for (const [k, p] of pets) { if (!live.has(k)) { p.b?.remove(); pets.delete(k); continue; } p.hop = Math.max(0, p.hop - dt * 2); p.emoT = Math.max(0, p.emoT - dt); if (p.speed > 0.1) p.step += dt; p.yaw = turnTo(p.yaw, p.toYaw ?? 0, 1 - Math.exp(-dt / 0.1)); p.y = !p.in && g.isle.tile[key(Math.round(p.x), Math.round(p.z))] === 3 ? 0.03 : 0; }
 }
-const petsHere = () => [...pets.values()].filter((p) => !!p.in === (place === 'in'));
+const petsHere = () => [...pets.values()].filter((p) => p.in === here());
 function joy(id) { const p = pets.get(id), P = PETS[id]; play('talk', [{ rua: 0.7, heo: 0.9, cho: 1.1 }[id] ?? 1.9, 97 + id.length * 7]); if (!p) return; p.hop = 1; emote(p, P.cry === '…' ? '♥\uFE0E' : P.cry, 2); if (!p.in) view.burst(p.x, 0.7, p.z, 8, { up: 1.1, size: 0.06 }); }
 async function petPlay(q) {
   joy(q.id); g.hug(q); pl.reach = 0.3; if (gather(q)) return prize(); if (!g.hungry(q)) return;
@@ -182,9 +183,9 @@ function put(b, text, x, y, z) { // không đọc innerWidth ở đây: mỗi l�
 function drawEmotes() { // bong bóng trên đầu: "!" là đang có chuyện nhờ mình; bạn cùng chơi thì có thêm tên
   const off = mode !== 'play' || panel || busy || hall, inside = place === 'in';
   for (const v of folk) put(bub(v, 'b'), inside || off || Math.hypot(v.x - pl.x, v.z - pl.z) > 9 ? '' : v.emoT > 0 ? v.emo : g.ask(v.id) && v.told !== g.d.day ? '!' : '', v.x, v.id === 'tam' ? 2.05 : 1.75, v.z);
-  for (const p of pets.values()) put(bub(p, 'b', 'say'), off || !!p.in !== inside ? '' : p.emoT > 0 ? p.emo : p.sleep ? 'z z' : p.pet && g.ready(p.pet) && Math.hypot(p.x - pl.x, p.z - pl.z) < 9 ? '♥\uFE0E' : '', p.x, 0.85, p.z);
+  for (const p of pets.values()) put(bub(p, 'b', 'say'), off || p.in !== here() ? '' : p.emoT > 0 ? p.emo : p.sleep ? 'z z' : p.pet && g.ready(p.pet) && Math.hypot(p.x - pl.x, p.z - pl.z) < 9 ? '♥\uFE0E' : '', p.x, 0.85, p.z);
   put(bub(pl, 'b', 'say'), !off && pl.emoT > 0 ? pl.emo : '', pl.x, 1.95, pl.z);
-  for (const c of crew.values()) { const here = !off && c.in === inside, talk = here && c.emoT > 0; put(bub(c, 'b', 'say'), talk ? c.emo : '', c.x, 1.95, c.z); put(bub(c, 'tag', 'tag'), here && !talk ? c.name : '', c.x, 1.95, c.z); }
+  for (const c of crew.values()) { const near = !off && c.in === here(), talk = near && c.emoT > 0; put(bub(c, 'b', 'say'), talk ? c.emo : '', c.x, 1.95, c.z); put(bub(c, 'tag', 'tag'), near && !talk ? c.name : '', c.x, 1.95, c.z); }
 }
 
 // ----- những thứ chạm vào được. h: chiều cao điểm để ngắm khi chạm, r: đứng cách bao xa thì với tới
@@ -194,7 +195,10 @@ function things() {
     hall.ids.forEach((id, i) => out.push({ x: HALL[i][0], z: HALL[i][1], h: 0.9, r: 1.3, label: 'Ngắm', act: () => admire(id) }));
     out.push({ x: GUIDE[0], z: GUIDE[1], h: 0.5, r: 1.5, label: 'Nói chuyện', act: turtle, who: RUA }, { x: NEXT[0], z: NEXT[1], h: 0.5, r: 1.3, label: 'Phòng kế', act: nextHall });
   }
-  if (place === 'in') { out.push({ x: ROOM.door[0], z: ROOM.door[1] + 0.3, h: 0, r: 0.8, label: 'Ra ngoài', act: leaveHome }); return out; }
+  if (place === 'in') {
+    const q = hall ? ROOM : g.rm(), back = !hall && g.at; out.push({ x: q.door[0], z: q.door[1] + 0.3, h: 0, r: 0.8, label: back ? 'Phòng trước' : 'Ra ngoài', act: back ? () => goRoom(g.at - 1) : leaveHome });
+    if (q.next) out.push({ x: q.next[0], z: q.next[1], h: 0.5, r: 1.2, label: 'Phòng bên', act: () => goRoom(g.at + 1) }); return out;
+  }
   for (const p of g.d.plants) {
     if (Math.abs(p.x - pl.x) > 13 || Math.abs(p.y - pl.z) > 13) continue; const st = g.stage(p), tree = isTree(p);
     if (tree && st === 3) out.push({ x: p.x, z: p.y, h: 1.0, r: 1.45, label: 'Rung cây', act: () => shakeTree(p) });
@@ -427,13 +431,15 @@ let showing = null;
 
 // ----- vào nhà, trang trí
 async function fade(fn) { busy = true; $('fade').classList.add('on'); play('door'); await wait(230); fn(); await wait(60); $('fade').classList.remove('on'); busy = false; }
-function enterHome() { fade(() => { place = 'in'; hall = null; view.showHall(null); pl.x = ROOM.door[0]; pl.z = ROOM.door[1]; pl.yaw = pl.toYaw = Math.PI; stop(); view.setPlace('in'); view.refreshRoom(); hud(); }); }
+function atDoor() { const [x, z] = g.rm().door; pl.x = x; pl.z = z; pl.yaw = pl.toYaw = Math.PI; stop(); }
+function enterHome() { fade(() => { place = 'in'; hall = null; g.at = 0; view.showHall(null); atDoor(); view.refreshRoom(); view.setPlace('in'); hud(); }); }
+function goRoom(p) { const back = p < g.at; fade(() => { g.at = p; atDoor(); if (back) { [pl.x, pl.z] = g.rm().next; pl.yaw = pl.toYaw = -Math.PI / 2; } view.refreshRoom(); view.jump = true; }); }
 function leaveHome() { fade(() => { place = 'out'; [pl.x, pl.z] = hall ? [g.isle.dock.x, g.isle.dock.y1 - 1] : [home.door[0], home.door[1] + 0.2]; hall = null; view.showHall(null); pl.yaw = pl.toYaw = 0; stop(); view.setPlace('out'); hud(); }); }
-function startEdit() { stop(); pl.x = ROOM.door[0]; pl.z = ROOM.door[1]; pl.yaw = pl.toYaw = Math.PI; edit = { f: null, drag: null }; openPanel('edit'); }
+function startEdit() { atDoor(); edit = { f: null, drag: null }; openPanel('edit'); }
 function selectF(f) { edit.f = f; view.refreshRoom(f); drawPanel(); }
 function furnAt(sx, sy) {
   const p = view.ground(sx, sy); let best = null, bd = 44;
-  for (const f of g.d.room) { const [w, d] = size(f), cx = f.x + (w - 1) / 2, cz = f.y + (d - 1) / 2, flat = ITEMS[f.id].flat, [x, y] = view.screen(cx, flat ? 0 : 0.5, cz), on = p && Math.abs(p[0] - cx) < w / 2 && Math.abs(p[1] - cz) < d / 2, s = (on ? 0 : Math.hypot(x - sx, y - sy)) + (flat ? 30 : 0); if (s < bd) { bd = s; best = f; } }
+  for (const f of g.d.room) { if (f.p !== g.at) continue; const [w, d] = size(f), cx = f.x + (w - 1) / 2, cz = f.y + (d - 1) / 2, flat = ITEMS[f.id].flat, [x, y] = view.screen(cx, flat ? 0 : 0.5, cz), on = p && Math.abs(p[0] - cx) < w / 2 && Math.abs(p[1] - cz) < d / 2, s = (on ? 0 : Math.hypot(x - sx, y - sy)) + (flat ? 30 : 0); if (s < bd) { bd = s; best = f; } }
   return best;
 }
 
@@ -451,7 +457,7 @@ const tabs = (list) => `<nav>${list.map(([k, t]) => `<button data-tab="${k}" ari
 const hours = ([a, b]) => (b - a === 24 ? 'cả ngày' : `${a} giờ đến ${b} giờ`);
 function drawPanel() {
   const p = $('panel'), y = p.querySelector('.scroll')?.scrollTop ?? 0; let head = '', body = '', foot = ''; if (sel && !(['buy', 'book', 'try', 'craft'].includes(panel) ? ITEMS[sel] : g.has(sel) || (panel === 'gift' && clothes(giftTo).includes(sel)))) sel = null; const it = sel && ITEMS[sel];
-  if (['bag', 'wear', 'book', 'pals'].includes(panel)) head = tabs([['bag', 'Túi'], ['wear', 'Tủ đồ'], ['book', 'Sổ'], ['pals', 'Bạn bè']]); else if (panel === 'set') head = '<h2>Cài đặt</h2>'; else if (['sell', 'buy'].includes(panel)) head = tabs([['sell', 'Bán'], ['buy', 'Mua']]); else if (panel === 'try') head = tabs([['try', 'Hàng mới'], ['wear', 'Tủ đồ của con']]); else if (panel === 'gift') head = `<h2>Tặng ${giftTo.name}</h2>`; else if (['task', 'pet'].includes(panel)) head = tabs([['task', 'Nhiệm vụ'], ['pet', 'Thú nuôi']]); else if (panel === 'craft') head = tabs([['bag', 'Túi'], ['craft', 'Chế đồ']]); else if (panel === 'mus') head = '<h2>Tặng bảo tàng</h2>'; else if (panel === 'emote') head = '<h2>Biểu cảm</h2>'; else if (panel === 'friend') head = '<h2>Chơi cùng bạn</h2>'; else head = '<h2>Trang trí nhà</h2>';
+  if (['bag', 'wear', 'book', 'pals'].includes(panel)) head = tabs([['bag', 'Túi'], ['wear', 'Tủ đồ'], ['book', 'Sổ'], ['pals', 'Bạn bè']]); else if (panel === 'set') head = '<h2>Cài đặt</h2>'; else if (['sell', 'buy', 'nha'].includes(panel)) head = tabs([['sell', 'Bán'], ['buy', 'Mua'], ...(guest ? [] : [['nha', 'Xây nhà']])]); else if (panel === 'try') head = tabs([['try', 'Hàng mới'], ['wear', 'Tủ đồ của con']]); else if (panel === 'gift') head = `<h2>Tặng ${giftTo.name}</h2>`; else if (['task', 'pet'].includes(panel)) head = tabs([['task', 'Nhiệm vụ'], ['pet', 'Thú nuôi']]); else if (panel === 'craft') head = tabs([['bag', 'Túi'], ['craft', 'Chế đồ']]); else if (panel === 'mus') head = '<h2>Tặng bảo tàng</h2>'; else if (panel === 'emote') head = '<h2>Biểu cảm</h2>'; else if (panel === 'friend') head = '<h2>Chơi cùng bạn</h2>'; else head = '<h2>Trang trí nhà</h2>';
   if (panel === 'bag') {
     const ids = sorted(); body = `<div class="chips"><button data-tab="craft">Chế đồ${of('furn').some((id) => g.canMake(id)) ? ' ●' : ''}</button></div>${ids.length ? grid(ids) : none('Túi còn trống. Rung cây, câu cá, bắt bọ hoặc nhặt vỏ sò ngoài bãi nhé.')}`;
     if (it) foot = info(sel, it.kind === 'furn' ? (place === 'in' ? 'Bấm “Trang trí” để đặt món này.' : 'Vào nhà mái đỏ rồi bấm “Trang trí” để đặt.') : `Bán được ${g.price(sel)} xu${it.kind === 'mat' ? ', hoặc để chế đồ' : it.kind in SHOW && !g.d.mus.includes(sel) ? ', bảo tàng chưa có' : ''}`, ['fruit', 'seed'].includes(it.kind) ? '<button class="main" data-do="plant">Trồng</button>' : '');
@@ -508,6 +514,11 @@ function drawPanel() {
   } else if (panel === 'sell') {
     const ids = sorted(); body = `<p class="hint hot">${icon(g.hot)}<span>Bữa nay bà mua <b>${low(g.hot)}</b> giá gấp đôi!</span></p>${ids.length ? grid(ids) : none('Không còn gì để bán. Đi dạo một vòng rồi quay lại nhé con.')}`;
     if (it) { const n = g.has(sel); const c = g.price(sel); foot = info(sel, `${c} xu một món${sel === g.hot ? ', gấp đôi' : ''}`, `<button data-do="sell1">Bán 1</button>${n > 1 ? `<button class="main" data-do="sellall">Bán ${n} · ${c * n} xu</button>` : ''}`); }
+  } else if (panel === 'nha') {
+    const { nha, no } = g.d, now = NHA[nha], up = NHA[nha + 1]; body = `<h3>${now.name}, ${now.rooms.map(([w, d]) => `${w} × ${d} ô`).join(' và ')}</h3>`;
+    if (no) { body += `<div class="job"><div><b>Còn nợ bà ${vnd(no)} xu</b><i style="--w:${Math.round((1 - no / now.cost) * 100)}%"></i><small>Trả lúc nào cũng được, bà không tính lời. Trả hết thì xây tiếp.</small></div></div>`; foot = `<div><b>Trả tiền nhà</b><small>Bạn có ${vnd(g.d.coins)} xu</small></div><div class="do">${[1000, 10000].filter((n) => n < no && n <= g.d.coins).map((n) => `<button data-pay="${n}">${vnd(n)}</button>`).join('')}<button class="main" data-pay="${no}" ${g.d.coins ? '' : 'disabled'}>${g.d.coins < no ? 'Trả hết túi' : 'Trả hết nợ'}</button></div>`; }
+    else if (up) { body += `<div class="job"><div><b>${up.name}</b><small>${up.text}. Bà cho nợ hết, xây xong rồi trả dần.</small></div></div>`; foot = `<div><b>${up.name}</b><small>${vnd(up.cost)} xu, trả dần</small></div><div class="do"><button class="main" data-do="build">Xây luôn</button></div>`; }
+    else body += none('Nhà to nhất đảo rồi đó con. Giờ lo trang trí thôi!');
   } else if (panel === 'buy') {
     const cost = (id) => g.cost(id), k = g.market(), y1 = g.market(1); body = `<h3>Hàng hôm nay</h3>${grid(g.stock, cost)}<h3>Khoai mật: qua ${y1}, nay ${k} xu ${k > y1 ? '▲' : k < y1 ? '▼' : ''}</h3>${grid(['khoai'], cost)}<h3>Hạt giống</h3>${grid(of('seed'), cost)}`;
     if (it) { const c = cost(sel); foot = info(sel, `${c} xu${g.has(sel) ? `, trong túi có ${g.has(sel)}` : ''}`, `${sel === 'khoai' && g.d.coins >= c * 10 ? '<button data-do="buy10">Mua 10</button>' : ''}<button class="main" data-do="buy" ${g.d.coins < c ? 'disabled' : ''}>${g.d.coins < c ? 'Chưa đủ xu' : 'Mua'}</button>`); }
@@ -518,6 +529,7 @@ function drawPanel() {
   p.innerHTML = `<header>${head}<button class="x" data-do="close" aria-label="Đóng">${panel === 'edit' ? 'Xong' : '✕'}</button></header><div class="scroll">${body}</div>${foot ? `<footer>${foot}</footer>` : ''}`; p.querySelector('.scroll').scrollTop = y;
 }
 const info = (id, note, buttons = '', name = ITEMS[id].name) => `<div><b>${name}</b><small>${note}</small></div><div class="do">${buttons}</div>`;
+const vnd = (n) => n.toLocaleString('vi-VN');
 const job = (q) => TASKS[q.k].text.replace('{n}', q.n);
 const DO = {
   adopt: () => { const p = g.adopt(petSel); if (p) { petStep(0); joy(p.id); play('win'); hud(true); toast(`${p.name} về nhà với bạn rồi!`, 'pet:' + p.id); } }, gather: () => gather(g.pet(petSel)), buddy: () => { g.d.buddy = g.d.buddy === petSel ? '' : petSel; g.save(); play('pick'); },
@@ -525,6 +537,7 @@ const DO = {
   donate: () => { const id = sel, r = g.donate(id); if (!r) return; hall = HALLS.find((h) => h.ids.includes(id)); view.showHall(shelf()); play(r.big ? 'win' : 'coin'); hud(true); toast(r.big ? `Đủ ${r.n} hiện vật! Cụ Rùa thưởng ${r.coins.toLocaleString('vi-VN')} xu` : `Đã tặng ${low(id)}, +${r.coins} xu`, id); },
   close: closePanel, plant: () => startPlant(sel),
   sound: () => { g.d.sound = sound.on = !g.d.sound; sound.on ? unlock() : hush(); g.save(); }, full: () => { full = !document.fullscreenElement; full ? wide() : document.exitFullscreen(); }, app: howTo, meter, hinh: () => { may.m = (may.m + 1) % 3; may.r = may.s = 0; setHinh(); keepPace(); },
+  build: () => { if (!g.expand()) return; play('win'); hud(true); toast(`Xây xong ${NHA[g.d.nha].name.toLowerCase()} rồi, vào coi đi con!`); },
   sell1: () => paid(g.sell(sel, 1)), sellall: () => paid(g.sell(sel, g.has(sel))),
   buy: () => bought(1), buy10: () => bought(10), gift: () => { const v = giftTo, id = sel; closePanel(); (ITEMS[id].kind === 'wear' ? wearIt : gave)(v, id).then(prize); },
   vol: () => { volume(g.d.vol = g.d.vol % 3 + 1); g.save(); play('coin'); }, music: () => { g.d.music = sound.music = !g.d.music; g.save(); }, friend: () => { panel = 'friend'; }, home: goHome, acc: () => { location.hash = 'tk'; location.reload(); }, visit: () => { net?.close(); location.hash = 'sang'; location.reload(); }, shut: shutGate,
@@ -538,6 +551,7 @@ $('panel').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return; const { id, tab } = b.dataset, act = b.dataset.do;
   if (act) { DO[act](); if (panel) drawPanel(); return; }
   if (b.dataset.emote) { closePanel(); return express(b.dataset.emote); } if (b.dataset.say) { closePanel(); return speak(+b.dataset.say); }
+  if (b.dataset.pay) { const n = g.pay(+b.dataset.pay); if (n) { play('coin'); hud(true); toast(g.d.no ? `Đã trả ${vnd(n)} xu` : 'Trả hết nợ rồi! Con giỏi ghê.'); } return drawPanel(); }
   if (b.dataset.claim) { const r = g.claim(b.dataset.claim); if (r) { play('coin'); hud(true); toast(r.streak ? `+${r.coins} xu, thêm ${r.extra} xu vì đủ 3 việc hôm nay!` : `+${r.coins} xu`); } return drawPanel(); }
   if (b.dataset.feed) { const q = g.pet(petSel); if (g.feed(q, b.dataset.feed)) { joy(q.id); hud(); toast(`${q.name} ăn ngon lành!`, b.dataset.feed); } return drawPanel(); }
   if (b.dataset.page) { play('tap'); page = b.dataset.page; sel = null; return drawPanel(); }

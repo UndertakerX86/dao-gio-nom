@@ -522,13 +522,13 @@ export const BLOCK=[plank('go',3.64,1.64,2.5,0,.82,0),roof('go',4.35,1.32,3.51,1
 
 // Room shell in a single batch. Floor boards stop at the inside of the sill.
 export function workshop(w,d){
-  const cx=(w-1)/2, cz=(d-1)/2;
+  const cx=(w-1)/2, cz=(d-1)/2, cua=(w>>1)-1; // cua: tấm thảm đặt trước cửa
   const pieces=[plank('#A26343',w+.48,.26,d+.24,cx,-.14,cz-.12),plank('god',w+.48,.21,.105,cx,-.125,d-.5),
     plank('#FFE6BF',w+.45,2.93,.22,cx,1.43,-.62),
     plank('ngocd',w,.95,.11,cx,.47,-.47),plank('god',w+.45,.17,.33,cx,2.93,-.62),
     plank('gos',w,.105,.13,cx,1,-.41),plank('god',w,.14,.155,cx,.07,-.39),
-    loop(32,i=>plank(i%2?'#3D8E82':'#368477',.237,.8,.04,-.37+i*.25,.52,-.41)),
-    loop(16,i=>loop(4,j=>{
+    loop(w*4,i=>plank(i%2?'#3D8E82':'#368477',.237,.8,.04,-.37+i*.25,.52,-.41)),
+    loop(w*2,i=>loop(4,j=>{
       const x=i*.5-.25+(j%2)*.24,y=1.32+j*.44;
       return [plank('#F0B774',.13,.13,.02,x,y,-.502,[0,0,.785]),plank('kem',.07,.07,.02,x,y,-.486,[0,0,.785])];
     }))];
@@ -547,7 +547,7 @@ export function workshop(w,d){
     const a=cx+s*(w/2+.111),x=cx+s*2;
     pieces.push(plank('#F6CC8A',.22,2.92,d,a,1.43,cz),plank('ngocd',.27,1,d,a,.5,cz),
       plank('gos',.33,.115,d,a,.99,cz),plank('god',.35,.17,d+.17,a,2.93,cz),two(k=>plank('god',.33,2.98,.29,a,1.44,cz+k*(d/2-.079))),
-      loop(17,i=>plank('gos',.29,.94,.022,a,.47,-.45+i*.3)),
+      loop(Math.ceil((d-.1)/.3),i=>plank('gos',.29,.94,.022,a,.47,-.45+i*.3)),
       plank('god',1.89,1.47,.13,x,1.874,-.398),
       plank('cua',.066,1.29,.08,x,1.89,-.239),plank('cua',1.66,.058,.078,x,1.89,-.232),
       plank('gos',2.04,.118,.38,x,1.162,-.27),
@@ -556,7 +556,7 @@ export function workshop(w,d){
         loop(3,j=>O(j%2?'ngoc':'ngocd',.179,1.33,.166,x+k*(.78+j*.092),1.91,-.197,[0,0,-k*.076],.64,8,5)),
         plank('rom',.346,.075,.197,x+k*.865,1.66,-.197)]),
       K('ngoi',.102,.15,.201,x+s*.48,1.21,-.21,null,10),spray(x+s*.48,1.39,-.21,.302,11,.38),
-      lantern(cx+s*3.48,2.18,.06),K('god',.014,.014,.69,cx+s*3.48,2.23,.06,null,5),
+      lantern(cx+s*(w/2-.52),2.18,.06),K('god',.014,.014,.69,cx+s*(w/2-.52),2.23,.06,null,5),
       loop(4,i=>plank('romd',.063,.063,1.02,a-s*.162,2.45-i*.28,1.23)));
     panes.push(plank('trang',1.71,1.28,.045,x,1.89,-.3));
   }
@@ -564,8 +564,8 @@ export function workshop(w,d){
     K('kem',.474,.474,.105,cx,1.96,-.281,[1.571,0,0],32),
     loop(12,(i,a)=>bead('gos',.055,.055,.028,cx+.398*Math.sin(a),1.96+.398*Math.cos(a),-.21)),
     plank('toc',.037,.306,.04,cx+.066,2.084,-.195,[0,0,-.48]),plank('toc',.23,.043,.045,cx-.095,2.016,-.195,[0,0,-.53]),bead('ngoi',.091,.091,.046,cx,1.96,-.148),
-    B('khan',1.39,.024,.64,3,.004,d-.82),plank('rom',1.24,.019,.51,3,.029,d-.82),plank('ngoi',1.13,.02,.411,3,.041,d-.82),
-    two(s=>plank('kem',.235,.024,.06,3+s*.072,.056,d-.82,[0,s*.63,0])));
+    B('khan',1.39,.024,.64,cua,.004,d-.82),plank('rom',1.24,.019,.51,cua,.029,d-.82),plank('ngoi',1.13,.02,.411,cua,.041,d-.82),
+    two(s=>plank('kem',.235,.024,.06,cua+s*.072,.056,d-.82,[0,s*.63,0])));
   return {pieces,panes};
 }
 FURN.tham.push(two(s=>loop(16,i=>plank('rom',.12,.022,.045,s*1.448,.013,-.85+i*.113))),
