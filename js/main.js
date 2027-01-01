@@ -212,10 +212,10 @@ function things() {
   if (pl.swim) return out.concat(subs.map((b) => ({ x: b.x, z: b.z, h: 0, r: 1.1, label: 'Lặn bắt', act: () => plunge(b) })));
   for (const p of g.d.plants) {
     if (Math.abs(p.x - pl.x) > 13 || Math.abs(p.y - pl.z) > 13) continue; const st = g.stage(p), tree = isTree(p);
-    if (tree && st === 3) out.push({ x: p.x, z: p.y, h: 1.0, r: 1.45, label: 'Rung cây', act: () => shakeTree(p) });
+    if (tree && st === 3) out.push({ x: p.x, z: p.y, h: 1.0, top: 2.4, r: 1.45, label: 'Rung cây', act: () => shakeTree(p) });
     else if (guest && !tree) continue; // hoa trong vườn là của chủ đảo
     else if (!tree && st === 3) out.push({ x: p.x, z: p.y, h: 0.2, r: 0.9, label: 'Hái hoa', act: () => pullPlant(p) });
-    else out.push({ x: p.x, z: p.y, h: tree && st === 2 ? 1.0 : 0.2, r: tree ? 1.45 : 0.9, label: 'Xem cây', act: () => lookPlant(p), low: true });
+    else out.push({ x: p.x, z: p.y, h: tree && st === 2 ? 1.0 : 0.2, top: tree && st === 2 && 2.4, r: tree ? 1.45 : 0.9, label: 'Xem cây', act: () => lookPlant(p), low: true });
   }
   for (const s of g.shells) out.push({ x: s.x, z: s.y, h: 0, r: 0.8, label: 'Nhặt', act: () => takeShell(s) });
   for (const b of bugs) if (!b.flee) out.push({ x: b.x, z: b.z, h: b.y + 0.15, r: 1.9, label: 'Vụt vợt', act: () => swing(b), bug: true });
@@ -247,7 +247,16 @@ function tapAt(sx, sy) {
   if (yard) { const p = view.ground(sx, sy); if (p && goTo(...p, 0.2)) ping(...p); return; }
   if (fish) return pull(); if (mode !== 'play' || busy || panel) return;
   if (kite) { const [x, y] = view.screen(kite.x, kite.y + 0.5, kite.z); if (Math.hypot(x - sx, y - sy) < 70) return popKite(); }
-  let best = null, bd = 46; for (const t of things()) { const [x, y] = view.screen(t.x, t.h, t.z), d = Math.hypot(x - sx, y - sy) * (t.tight ? 2 : t.low ? 1.4 : 1); if (d < bd) { bd = d; best = t; } }
+  let best = null, bd = 46, veil = -99; const hits = [];
+  for (const t of things()) {
+    const [x, y] = view.screen(t.x, t.h, t.z), near = Math.hypot(t.x - pl.x, t.z - pl.z) <= t.r + 0.15; let d = Math.hypot(x - sx, y - sy) * (t.tight ? 2 : t.low ? 1.4 : 1);
+    if (t.top) { // chạm vào tán lá cũng là chạm vào cây. k: lệch mấy ô so với cây; tán rộng, gốc hẹp
+      const top = view.screen(t.x, t.top, t.z)[1], k = Math.min(Math.hypot(x - sx, y - sy) / 42, Math.hypot(x - sx, sy - clamp(sy, top, top + (y - top) * 0.6)) / ((y - top) / (t.top - t.h))); if (k < 0.9) veil = Math.max(veil, t.z);
+      if (near || !t.low) d = k > 1.1 ? 99 : near ? 12 + 16 * k : 30 + 14 * k;
+    }
+    hits.push([d, t]);
+  }
+  for (const [d, t] of hits) if (d < bd && t.z >= veil) { bd = d; best = t; } // khuất sau tán cây, mắt không thấy thì thôi
   if (best) { ping(best.x, best.z); if (!goTo(best.x, best.z, best.r, best.act)) toast('Chưa tới chỗ đó được.'); pl.slow = !!best.bug; return; }
   const p = view.ground(sx, sy); if (!p) return; const [x, z] = p;
   if (place === 'out' && !pl.swim && g.water(x, z)) { if (goTo(x, z, 2.7, () => { const d = Math.hypot(x - pl.x, z - pl.z), k = clamp(d, 1.7, 2.8) / d, wx = pl.x + (x - pl.x) * k, wz = pl.z + (z - pl.z) * k, at = g.water(wx, wz), w = at ? { x: wx, z: wz, at } : waterNear(pl.x, pl.z); w ? castAt(w) : 0; })) ping(x, z); else toast('Nước ở đó xa quá, lại gần bờ hơn nhé.'); return; }
@@ -726,7 +735,10 @@ canvas.addEventListener('pointermove', (e) => {
   if (!stick.on && d > 12) { stick.on = true; const s = $('stick'); s.hidden = false; s.style.translate = `${stick.ox}px ${stick.oy}px`; }
   if (stick.on) { if (d > R) { const over = d - R; stick.ox += dx / d * over; stick.oy += dy / d * over; dx *= R / d; dy *= R / d; $('stick').style.translate = `${stick.ox}px ${stick.oy}px`; } stick.x = dx / R; stick.y = dy / R; $('knob').style.translate = `${dx}px ${dy}px`; }
 });
-const lift = (e) => { if (yard?.drag?.id === e.pointerId) return yardUp(); if (edit?.drag?.id === e.pointerId) edit.drag = null; if (e.pointerId !== stick.id) return; const tap = !stick.on && e.type === 'pointerup' && performance.now() - stick.t < 600; dropStick(); if (tap && !shoot) tapAt(e.clientX, e.clientY); };
+const lift = (e) => { if (yard?.drag?.id === e.pointerId) return yardUp(); if (edit?.drag?.id === e.pointerId) edit.drag = null; if (e.pointerId !== stick.id) return; const tap = !stick.on && e.type === 'pointerup' && performance.now() - stick.t < 600; dropStick(); if (!tap || shoot) return;
+  const b = !panel && [...document.querySelectorAll('.keys button')].find((b) => { const r = b.getBoundingClientRect(); return r.width && e.clientX > r.left - 12 && e.clientX < r.right + 12 && e.clientY > r.top - 12 && e.clientY < r.bottom + 12; }); // bấm hụt mép nút, hay nút làm xong vừa biến mất: đừng hiểu là bảo đi tới đó
+  if (!b) tapAt(e.clientX, e.clientY); else if (b.id === 'act') useTarget();
+};
 function dropStick() { Object.assign(stick, { x: 0, y: 0, id: null, on: false }); $('stick').hidden = true; }
 canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
 const MAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
@@ -795,7 +807,7 @@ for (const k of ['gesturestart', 'dblclick']) document.addEventListener(k, (e) =
 
 // ----- vòng lặp
 let last = 0, label = '', hot = false;
-let stats = null; const pace = new Pace(), steps = [], jolts = [], MAY = 'daoGioNom.may', BAN = 31, HINH = ['Tự động', 'Nét nhất', 'Nhẹ máy']; let began = 0, may = {}; // may: mức hình hợp với chính máy này, lần sau vào khỏi phải dò lại
+let stats = null; const pace = new Pace(), steps = [], jolts = [], MAY = 'daoGioNom.may', BAN = 32, HINH = ['Tự động', 'Nét nhất', 'Nhẹ máy']; let began = 0, may = {}; // may: mức hình hợp với chính máy này, lần sau vào khỏi phải dò lại
 try { may = JSON.parse(store.getItem(MAY)) ?? {}; } catch { /* chưa có thì dò từ đầu */ } may = { m: [1, 2].includes(may.m) ? may.m : 0, f: may.f === 1 ? 1 : 0, v: BAN, ...(may.v === BAN ? { r: [1, 2, 3, 4, 5, 6].includes(may.r) ? may.r : 0, s: may.s > 4 && may.s < 40 ? may.s : 0 } : { r: 0, s: 0 }) }; // f: 1 là chỉ vẽ 60 khung; v: bản này nhẹ hơn nên mức đã nhớ từ bản cũ thì bỏ, dò lại
 function keepPace() { may.r = pace.rung; may.s = Math.round(pace.step * 10) / 10; try { store.setItem(MAY, JSON.stringify(may)); } catch { /* bị chặn lưu thì thôi */ } }
 function setHinh() { Object.assign(pace, { cap: may.f === 1, fixed: may.m - 1 < 0 ? -1 : (may.m - 1) * 2, step: may.s, div: 1, level: 0, rung: 0, late: 0, trial: 0, back: 0, calm: 0 }); pace.w.length = 0; if (pace.fixed >= 0) pace.level = pace.fixed; else if (may.r > (pace.fast ? 3 : 1)) pace.go(Math.min(may.r - 1, pace.rungs.length - 1)); view.ease(pace.level); }
