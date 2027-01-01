@@ -121,6 +121,9 @@ function goTo(x, z, reach, then = null) {
 function arrive() { if (pl.face) pl.toYaw = Math.atan2(pl.face[0] - pl.x, pl.face[1] - pl.z); const t = pl.then; pl.then = null; pl.face = null; t?.(); }
 const stop = () => { pl.path = []; pl.then = null; pl.speed = 0; };
 
+function nudge(dt) { // đang lấn vào cây vừa trồng hay góc nhà thì nhích ra chỗ trống gần nhất, không thì hướng nào cũng bị chặn
+  for (let r = 0.04; r < 3; r += 0.04) for (let a = 0; a < 16; a++) { const dx = r * Math.sin(a * Math.PI / 8), dz = r * Math.cos(a * Math.PI / 8); if (!free(pl.x + dx, pl.z + dz)) continue; const k = Math.min(1, 4 * dt / r); pl.x += dx * k; pl.z += dz * k; return; }
+}
 function walk(dt) {
   let vx = 0, vz = 0; const locked = mode !== 'play' || busy || (panel && panel !== 'yard') || (fish && fish.state !== 'wait' && fish.state !== 'cast') || edit;
   if (!locked) {
@@ -136,7 +139,7 @@ function walk(dt) {
   if (pl.slide) { const q = pl.slide, dx = q.x - pl.x, dz = q.z - pl.z, d = Math.hypot(dx, dz), s = Math.min(3.6, d / dt); if ((q.t -= dt) < 0 || d < 0.03) { pl.slide = null; pl.toYaw = q.yaw; } else { vx = dx / d * s; vz = dz / d * s; } }
   pl.emoT = Math.max(0, (pl.emoT ?? 0) - dt); if (pl.emote && (Math.hypot(vx, vz) > 0.1 || (busy && !show) || fish || (pl.emote.t -= dt) < 0)) { if (pl.emote.t > 1e9) pl.emoT = 0; pl.emote = null; net?.send({ t: 'e', e: null }); }
   const auto = pl.path.length > 0, ox = pl.x, oz = pl.z;
-  if (auto) { pl.x += vx * dt; pl.z += vz * dt; } else { if (free(pl.x + vx * dt, pl.z)) pl.x += vx * dt; if (free(pl.x, pl.z + vz * dt)) pl.z += vz * dt; }
+  if (auto) { pl.x += vx * dt; pl.z += vz * dt; } else if (!free(pl.x, pl.z)) nudge(dt); else { if (free(pl.x + vx * dt, pl.z)) pl.x += vx * dt; if (free(pl.x, pl.z + vz * dt)) pl.z += vz * dt; }
   if (g.d.tr.c === 1 && !g.d.tr.n.di && !guest && (pl.far = (pl.far ?? 0) + Math.hypot(pl.x - ox, pl.z - oz)) > 4) { g.tick('di'); prize(); }
   const real = Math.hypot(pl.x - ox, pl.z - oz) / Math.max(dt, 1e-4), want = Math.hypot(vx, vz); pl.speed += ((want > 0.1 ? Math.max(real, 0.6) : 0) - pl.speed) * (1 - Math.exp(-dt / 0.05));
   if (want > 0.1) pl.toYaw = Math.atan2(vx, vz); if (pl.toYaw !== undefined) pl.yaw = turnTo(pl.yaw, pl.toYaw, 1 - Math.exp(-dt / 0.06));
@@ -960,7 +963,7 @@ for (const k of ['gesturestart', 'dblclick']) document.addEventListener(k, (e) =
 
 // ----- vòng lặp
 let last = 0, label = '', hot = false;
-let stats = null; const pace = new Pace(), steps = [], jolts = [], MAY = 'daoGioNom.may', BAN = 38, HINH = ['Tự động', 'Nét nhất', 'Nhẹ máy']; let began = 0, may = {}; // may: mức hình hợp với chính máy này, lần sau vào khỏi phải dò lại
+let stats = null; const pace = new Pace(), steps = [], jolts = [], MAY = 'daoGioNom.may', BAN = 39, HINH = ['Tự động', 'Nét nhất', 'Nhẹ máy']; let began = 0, may = {}; // may: mức hình hợp với chính máy này, lần sau vào khỏi phải dò lại
 try { may = JSON.parse(store.getItem(MAY)) ?? {}; } catch { /* chưa có thì dò từ đầu */ } may = { m: [1, 2].includes(may.m) ? may.m : 0, f: may.f === 1 ? 1 : 0, v: BAN, ...(may.v === BAN ? { r: [1, 2, 3, 4, 5, 6].includes(may.r) ? may.r : 0, s: may.s > 4 && may.s < 40 ? may.s : 0 } : { r: 0, s: 0 }) }; // f: 1 là chỉ vẽ 60 khung; v: bản này nhẹ hơn nên mức đã nhớ từ bản cũ thì bỏ, dò lại
 function keepPace() { may.r = pace.rung; may.s = Math.round(pace.step * 10) / 10; try { store.setItem(MAY, JSON.stringify(may)); } catch { /* bị chặn lưu thì thôi */ } }
 function setHinh() { Object.assign(pace, { cap: may.f === 1, fixed: may.m - 1 < 0 ? -1 : (may.m - 1) * 2, step: may.s, div: 1, level: 0, rung: 0, late: 0, trial: 0, back: 0, calm: 0 }); pace.w.length = 0; if (pace.fixed >= 0) pace.level = pace.fixed; else if (may.r > (pace.fast ? 3 : 1)) pace.go(Math.min(may.r - 1, pace.rungs.length - 1)); view.ease(pace.level); }
@@ -991,7 +994,7 @@ setHinh(); sound.on = g.d.sound; sound.music = g.d.music; sound.vol = g.d.vol; v
 if (guest) { const w = net.world; crew.set(0, person(0, w)); if (Array.isArray(w.crew)) for (const c of w.crew.slice(0, 6)) if (c && Number.isInteger(c.id)) crew.set(c.id, person(c.id, c)); pl.x += num(w.id, 0, 9) % 3 * 0.7; if (!free(pl.x, pl.z)) pl.x = START[0]; view.toZoom = view.zoom = 1; start(); }
 if (guest) g.marks = []; if (!guest && !wild) settleIn(); for (let i = 0; i < 24 && bugs.length < 5; i++) spawnBug();
 requestAnimationFrame((t) => { last = t; frame(t); });
-if (location.search.includes('test')) window.__t = { g, camera, readMail, mine, wild, swim, subs, plunge, harbour, view, pl, folk, pets, stick, crew, guest, express, speak, get net() { return net; }, get fish() { return fish; }, get target() { return target; }, get mode() { return mode; }, get place() { return place; }, get panel() { return panel; }, get busy() { return busy; }, shift(ms) { clockShift += ms; view.hour = -1; g.rollDay(); }, things, bugs, spawnBug, bugNow: bugStep, enterHall, get hall() { return hall; }, get kite() { return kite; }, get box() { return box; }, kiteNow() { kiteT = 0; }, starNow() { starT = 0; }, get star() { return star; }, goTo, openPanel, closePanel, get yard() { return yard; }, get race() { return race; }, startRace, talk, census, morning, settleIn, invite, get khach() { return khach; }, bell() { bellT = 0; }, usher, castAt, waterNear, callers, callIn, meet, popBottle, learned };
+if (location.search.includes('test')) window.__t = { g, camera, readMail, mine, wild, swim, subs, plunge, harbour, view, pl, folk, pets, stick, crew, guest, express, speak, get net() { return net; }, get fish() { return fish; }, get target() { return target; }, get mode() { return mode; }, get place() { return place; }, get panel() { return panel; }, get busy() { return busy; }, shift(ms) { clockShift += ms; view.hour = -1; g.rollDay(); }, things, bugs, spawnBug, bugNow: bugStep, enterHall, get hall() { return hall; }, get kite() { return kite; }, get box() { return box; }, kiteNow() { kiteT = 0; }, starNow() { starT = 0; }, get star() { return star; }, goTo, free, openPanel, closePanel, get yard() { return yard; }, get race() { return race; }, startRace, talk, census, morning, settleIn, invite, get khach() { return khach; }, bell() { bellT = 0; }, usher, castAt, waterNear, callers, callIn, meet, popBottle, learned };
 if ('serviceWorker' in navigator && isSecureContext) { // có bản mới: đang ở trang chủ thì lên luôn, đang chơi thì chỉ nhắc
   const sw = navigator.serviceWorker; sw.register('sw.js').then((reg) => document.addEventListener('visibilitychange', () => { if (!document.hidden) reg?.update().catch(() => {}); })).catch(() => {});
   if (sw.controller) sw.addEventListener('controllerchange', () => { if (mode === 'title' && $('tk').hidden && !guest) location.reload(); else toast('Có bản mới rồi! Vào Cài đặt, bấm Về trang chủ là lên.'); });

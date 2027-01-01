@@ -113,6 +113,14 @@ for (const a of [...Array(30)].map(() => Math.random() * N | 0)) assert.equal(fi
   drop = 2; await assert.rejects(c.enter('Bé Mận', 'matkhau1', true), /Chưa nối được/); await c.enter('Bé Mận', 'matkhau1', true); assert.equal(c.me.uid, 'beman'); store.removeItem('daoGioNom.tk');
   await assert.rejects(c.enter('Gia Linh', 'matkhau2', true), /người dùng rồi/); assert.equal(c.me, null);
 }
+{ // khoá máy giữa lúc gửi: đảo tới nơi mà máy không nghe trả lời, gửi lại vẫn nhận ra là của mình; máy khác chơi thật thì vẫn báo
+  const { Cloud } = await import('./js/cloud.js'), box = new Map([['daoGioNom.tk', JSON.stringify({ uid: 'u', name: 'U', rt: 'm', ban: 'a', h: 0, next: null })]]), store = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v) }, sv = { ban: 'a', save: null }; let fate = [];
+  const go = async (u, { body }) => { const q = JSON.parse(body), f = fate.shift(); let r = sv.ban ? { ...sv } : {}; if (f === 'mất') throw new TypeError('Load failed'); if (u.endsWith('luu')) { r = { ok: q.p_cu === sv.ban }; if (r.ok) Object.assign(sv, { ban: q.p_ban, save: q.p_save }); } if (f === 'rớt') throw new TypeError('Load failed'); return { ok: true, json: async () => r }; };
+  const c = new Cloud({ url: 'x', key: 'k' }, store, 'dao', go), put = (n) => store.setItem('dao', JSON.stringify({ met: 1, n }));
+  put(1); fate = ['rớt']; await assert.rejects(c.push()); put(2); fate = ['mất']; await assert.rejects(c.push()); put(3); await c.push(); assert.equal(sv.save.n, 3, 'lần gửi lại phải đưa bản mới nhất lên'); assert(!c.dirty() && c.me.next === null);
+  put(4); fate = ['rớt']; await assert.rejects(c.push()); put(5); fate = ['mất']; await assert.rejects(c.push()); assert.equal(c.what(await c.pull()), 'gui', 'mở lại game không được hỏi chọn đảo');
+  sv.ban = 'may-khac'; await assert.rejects(c.push(), (e) => e.clash); assert.equal(c.what(await c.pull()), 'hoi');
+}
 { // bắt bọ, đào, gõ đá, chế đồ, bảo tàng
   let raw = null, t = new Date(2026, 5, 10, 10).getTime(); const store = { getItem: () => raw, setItem: (_, v) => { raw = v; } }, q = new Game(store, () => t), again = () => new Game(store, () => t);
   for (let h = 0; h < 24; h++) { t = new Date(2026, 5, 10, h).getTime(); let any = 0; for (const at of ['flower', 'tree', 'pond', 'grass', 'sand']) { const id = q.bug(at); if (id) { any++; assert(ITEMS[id].at === at); } } assert(any >= 2, `${h} giờ quá ít bọ`); }

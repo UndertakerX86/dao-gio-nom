@@ -31,8 +31,9 @@ export class Cloud {
     const { rt } = this.me ?? {}, j = rt ? await this.rpc(name, { p_ma: rt, ...body }, keepalive) : { loi: 'phien' }; if (j?.loi) { if (this.me?.rt === rt) this.patch({ rt: '' }); throw oops(WHY.phien, { out: true }); } return j;
   }
 
+  get sent() { return [].concat(this.me?.next ?? []); } // những lần gửi chưa nghe trả lời: khoá máy giữa chừng thì có khi đã tới nơi mà không hay
   async pull() { // dòng trên máy chủ; nếu là lần gửi của chính máy này mà chưa kịp nghe trả lời thì nhận luôn
-    const got = await this.mineRpc('dgn_lay'), row = got.ban ? got : null, { next } = this.me; if (row && next && row.ban === next.ban) this.patch({ ban: next.ban, h: next.h, next: null }); return row;
+    const got = await this.mineRpc('dgn_lay'), row = got.ban ? got : null, sent = this.sent.find((n) => n.ban === row?.ban); if (sent) this.patch({ ...sent, next: null }); return row;
   }
   dirty(raw = this.raw()) { return !!this.me && hash(raw) !== this.me.h; }
   what(row, raw = this.raw()) { // gui: gửi lên; lay: tải về; hoi: hai nơi đều đã chơi, để người chơi chọn; yen: giống nhau
@@ -41,9 +42,9 @@ export class Cloud {
   push(keepalive = false) { return this.pushing ??= this.send(keepalive).finally(() => { this.pushing = null; }); }
   async send(keepalive) {
     const raw = this.raw(), me = this.me; if (!raw || !me || !this.dirty(raw)) return true;
-    const next = { ban: crypto.randomUUID(), h: hash(raw) }; this.patch({ next });
+    const next = { ban: crypto.randomUUID(), h: hash(raw) }; this.patch({ next: [...this.sent, next].slice(-8) });
     const { ok } = await this.mineRpc('dgn_luu', { p_save: JSON.parse(raw), p_ban: next.ban, p_cu: me.ban }, keepalive);
-    if (!ok) { const row = await this.pull(); if (row?.ban !== this.me.ban) throw oops('Đảo này vừa được chơi ở máy khác.', { clash: true }); return true; }
+    if (!ok) { const row = await this.pull(); if (row?.ban !== this.me.ban) throw oops('Đảo này vừa được chơi ở máy khác.', { clash: true }); return this.send(keepalive); }
     this.patch({ ban: next.ban, h: next.h, next: null }); return true;
   }
   swap(save) { // thay đảo trên máy, đảo cũ cất riêng một bản phòng khi chọn nhầm
