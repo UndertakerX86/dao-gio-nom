@@ -53,6 +53,18 @@ const list = {
   ocsen: { name: 'Ốc sên', kind: 'bug', at: 'grass', h: [0, 24], rain: true, w: 60, price: 250, cm: [3, 9] },
   ghecon: { name: 'Ghẹ con', kind: 'bug', at: 'sand', h: [0, 24], m: [10, 4], w: 16, price: 300, cm: [4, 9] },
 
+  // Dưới đáy biển: chỉ gặp khi lặn
+  rongnho: { name: 'Rong nho', kind: 'lan', at: 'deep', h: [0, 24], w: 30, price: 90, cm: [8, 30] },
+  haiquy: { name: 'Hải quỳ', kind: 'lan', at: 'deep', h: [0, 24], w: 24, price: 150, cm: [10, 35] },
+  nhumbien: { name: 'Nhum biển', kind: 'lan', at: 'deep', h: [0, 24], m: [4, 10], w: 24, price: 210, cm: [4, 11] },
+  haisam: { name: 'Hải sâm', kind: 'lan', at: 'deep', h: [0, 24], w: 20, price: 190, cm: [15, 40] },
+  suaden: { name: 'Sứa đèn', kind: 'lan', at: 'deep', h: [18, 5], m: [4, 11], w: 18, price: 380, cm: [12, 45] },
+  baongu: { name: 'Bào ngư', kind: 'lan', at: 'deep', h: [16, 9], w: 10, price: 640, cm: [7, 18] },
+  bachtuoc: { name: 'Bạch tuộc', kind: 'lan', at: 'deep', h: [0, 24], w: 8, price: 560, cm: [30, 90] },
+  tomhum: { name: 'Tôm hùm', kind: 'lan', at: 'deep', h: [0, 24], m: [10, 6], w: 6, price: 1000, cm: [25, 60] },
+  cuahd: { name: 'Cua huỳnh đế', kind: 'lan', at: 'deep', h: [4, 20], m: [9, 3], w: 4, price: 1500, cm: [15, 32] },
+  traitai: { name: 'Trai tai tượng', kind: 'lan', at: 'deep', h: [0, 24], w: 2, price: 2800, cm: [40, 110] },
+
   // Đồ cổ dưới đất: note là lời ghi trong bảo tàng
   tienxu: { name: 'Đồng tiền lỗ vuông', kind: 'relic', rare: 26, price: 180, note: 'Ngày xưa người ta xâu cả chuỗi đeo ngang lưng đi chợ.' },
   lahoa: { name: 'Lá hóa đá', kind: 'relic', rare: 24, price: 160, note: 'Chiếc lá rơi xuống bùn từ thuở đảo còn chưa có tên.' },
@@ -85,6 +97,8 @@ const list = {
   xoai: { name: 'Xoài', kind: 'fruit', price: 40 },
   cam: { name: 'Cam', kind: 'fruit', price: 55 },
   thanhlong: { name: 'Thanh long', kind: 'fruit', price: 75 },
+  mangcut: { name: 'Măng cụt', kind: 'fruit', price: 120 }, // hai loại này chỉ mọc ở đảo lạ
+  chomchom: { name: 'Chôm chôm', kind: 'fruit', price: 140 },
 
   oc: { name: 'Ốc hương', kind: 'shell', price: 60 },
   so: { name: 'Sò điệp', kind: 'shell', price: 90 },
@@ -93,9 +107,17 @@ const list = {
   hatdo: { name: 'Hạt dâm bụt', kind: 'seed', grow: 'hoado', price: 5, buy: 25 },
   hatvang: { name: 'Hạt cúc vàng', kind: 'seed', grow: 'hoavang', price: 5, buy: 25 },
   hattim: { name: 'Hạt bìm tím', kind: 'seed', grow: 'hoatim', price: 5, buy: 40 },
+  hattrang: { name: 'Hạt cúc trắng', kind: 'seed', grow: 'hoatrang', price: 5, buy: 30 },
   hoado: { name: 'Dâm bụt', kind: 'flower', price: 65 },
   hoavang: { name: 'Cúc vàng', kind: 'flower', price: 65 },
   hoatim: { name: 'Bìm tím', kind: 'flower', price: 95 },
+  hoatrang: { name: 'Cúc trắng', kind: 'flower', price: 75 },
+  // Hoa lai: hai màu trồng sát nhau thì sáng hôm sau có thể nảy ra
+  hoacam: { name: 'Dâm bụt cam', kind: 'flower', price: 190, mix: ['hoado', 'hoavang'] },
+  hoahong: { name: 'Cúc hồng', kind: 'flower', price: 190, mix: ['hoado', 'hoatrang'] },
+  hoaxanh: { name: 'Bìm lam', kind: 'flower', price: 320, mix: ['hoatim', 'hoatrang'] },
+  hoaden: { name: 'Dâm bụt nhung', kind: 'flower', price: 480, mix: ['hoado', 'hoatim'] },
+  hoakim: { name: 'Cúc ánh kim', kind: 'flower', price: 950, mix: ['hoaden', 'hoavang'] },
 
   // Đồ trong nhà: s = [rộng, sâu] theo ô; flat = trải sàn, đồ khác đặt chồng lên được
   giuong: { name: 'Giường tre', kind: 'furn', s: [2, 3], buy: 1200 },
@@ -225,7 +247,7 @@ const list = {
 for (const it of Object.values(list)) it.price ??= Math.floor((it.buy ?? 0) / 4);
 export const SLOTS = { mu: 'Nón mũ', ao: 'Áo', quan: 'Quần', phu: 'Phụ kiện' }; // mu và phu có thể để trống
 export const ITEMS = list;
-export const SHOW = { fish: 'Cá', bug: 'Bọ', relic: 'Đồ cổ' }; // những loại có trong sổ và trong bảo tàng
+export const SHOW = { fish: 'Cá', bug: 'Bọ', lan: 'Đáy biển', relic: 'Đồ cổ' }; // những loại có trong sổ và trong bảo tàng
 export const of = (kind) => Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind);
 
 export const FOLK = [
@@ -247,7 +269,7 @@ export const FOLK = [
   { id: 'tam', sn: [3, 8], name: 'Cô Mây', pitch: 1.18, shop: true, tailor: true, love: ['oc', 'hoavang', 'tham'], like: ['flower', 'shell'], wear: 'nolua',
     hi: ['Đứng yên để cô ngắm coi. Dáng này mặc gì cũng xinh!', 'Vải mới về nè con, sờ thử coi mát chưa.', 'Cô may bằng chỉ gió nồm đó, giặt mấy cũng không phai.', 'Mặc thử thoải mái, ưng rồi hẵng mua.'],
     night: ['Tối rồi mà sạp cô vẫn sáng đèn, chờ khách quen thôi.', 'Đêm yên, cô may được nhiều hơn ban ngày.'] },
-  { id: 'tep', sn: [7, 15], name: 'Tép', pitch: 1.45, wants: ['fish', 'shell'], love: ['tomcang', 'so', 'cabay', 'beca'], like: ['fish', 'shell'], wear: 'kinhlan', gift: 'chum',
+  { id: 'tep', sn: [7, 15], name: 'Tép', pitch: 1.45, wants: ['fish', 'shell'], love: ['tomcang', 'so', 'cabay', 'beca'], like: ['fish', 'shell', 'lan'], wear: 'kinhlan', gift: 'chum',
     hi: ['Nước hôm nay mát rượi! Cậu xuống chưa?', 'Tớ sưu tầm đá cuội. Cục nào cũng có tên hết đó.', 'Tớ nằm ngửa trên mặt nước mà ăn sáng được luôn.', 'Đố cậu nín thở lâu hơn tớ!'],
     night: ['Bơi đêm là thấy sao ở cả trên lẫn dưới.', 'Tớ hay nắm tay cục đá cho khỏi trôi lúc ngủ.'],
     ask: 'Tớ đang bày mâm đãi bạn mà thiếu một {x}. Cậu kiếm giúp tớ nha?' },
@@ -306,6 +328,6 @@ export const TASKS = {
   shake: { n: [2, 4], pay: 40, xp: 5, text: 'Rung {n} cây ăn quả' }, fish: { n: [2, 4], pay: 70, xp: 7, text: 'Câu {n} con cá' }, pond: { n: [1, 3], pay: 90, xp: 8, text: 'Câu {n} con cá ở ao' }, sea: { n: [1, 3], pay: 80, xp: 8, text: 'Câu {n} con cá ở biển' },
   big: { n: [1, 1], pay: 160, xp: 16, text: 'Câu một con cá dài từ 40 cm' }, shell: { n: [2, 4], pay: 60, xp: 6, text: 'Nhặt {n} vỏ sò ngoài bãi' }, plant: { n: [1, 3], pay: 60, xp: 6, text: 'Trồng {n} cây hoặc hoa' }, sell: { n: [4, 10], pay: 25, xp: 2, text: 'Bán {n} món cho Bà Tư Cò' },
   chat: { n: [1, 3], pay: 50, xp: 6, text: 'Trò chuyện với {n} người' }, gift: { n: [1, 2], pay: 90, xp: 10, text: 'Tặng quà cho {n} người' }, help: { n: [1, 1], pay: 150, xp: 18, text: 'Giúp một người có dấu “!” trên đầu' }, care: { n: [1, 2], pay: 60, xp: 8, text: 'Cho {n} bé thú nuôi ăn' },
-  bug: { n: [2, 4], pay: 70, xp: 7, text: 'Bắt {n} con bọ' }, dig: { n: [1, 3], pay: 90, xp: 9, text: 'Đào {n} chỗ có dấu chéo' }, rock: { n: [3, 6], pay: 25, xp: 3, text: 'Gõ đá {n} lần' }, craft: { n: [1, 1], pay: 160, xp: 16, text: 'Tự chế một món đồ' },
+  dive: { n: [1, 3], pay: 110, xp: 9, text: 'Lặn biển bắt {n} con' }, bug: { n: [2, 4], pay: 70, xp: 7, text: 'Bắt {n} con bọ' }, dig: { n: [1, 3], pay: 90, xp: 9, text: 'Đào {n} chỗ có dấu chéo' }, rock: { n: [3, 6], pay: 25, xp: 3, text: 'Gõ đá {n} lần' }, craft: { n: [1, 1], pay: 160, xp: 16, text: 'Tự chế một món đồ' },
 };
-export const XP = { shake: 1, fish: 4, shell: 2, chat: 3, gift: 5, help: 10, care: 4, bug: 4, dig: 5, rock: 1, craft: 6 };
+export const XP = { shake: 1, fish: 4, shell: 2, chat: 3, gift: 5, help: 10, care: 4, bug: 4, dive: 5, dig: 5, rock: 1, craft: 6 };

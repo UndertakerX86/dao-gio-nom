@@ -324,6 +324,9 @@ export const NATURE = {
   cam: [O('cam', 0.23, 0.22, 0.23,0,0,0,null,1,12,7), O('la', 0.10, 0.025, 0.06, 0.04, 0.115, 0, [0, 0, 0.3], 1, 7, 4)],
   thanhlong: [O('thanhlong', 0.21, 0.26, 0.21,0,0,0,null,1,12,7), [0, 1.3, 2.5, 3.8, 5].map((a, i) => O('tlla', 0.05, 0.12, 0.03, Math.cos(a) * 0.09, 0.02 + (i % 3 - 1) * 0.07, Math.sin(a) * 0.09, [0, -a, 0.6 * (i % 2 ? 1 : -1)], 1, 6, 4)), K('tlla', 0.04, 0.005, 0.10, 0, 0.12, 0, null, 6)],
 
+  mangcut: [O('#6B2F52', .23, .22, .23, 0, 0, 0, null, 1, 14, 9), loop(4, (i, a) => O('#9CC46B', .11, .03, .09, .05 * Math.cos(a), .10, .05 * Math.sin(a), [0, -a, .25], 1, 8, 4)), K('lad', .016, .013, .06, 0, .11, 0, null, 5)],
+  chomchom: [O('#E8484F', .20, .22, .20, 0, 0, 0, null, 1, 12, 8), loop(22, (i) => { const y = 1 - (i + .5) / 11, q = Math.sqrt(1 - y * y), a = i * 2.4; return K(i % 3 ? '#F26D5E' : '#C9D667', .012, .003, .075, .095 * q * Math.cos(a), .105 * y, .095 * q * Math.sin(a), [Math.acos(y) * Math.sin(a), 0, -Math.acos(y) * Math.cos(a)], 4); }), K('lad', .012, .01, .05, 0, .11, 0, null, 5)],
+
   palm:[loop(9,i=>K(i%3?'thans':'go',.155-i*.008,.13-i*.008,.25,i*i*.005,.12+i*.22,0,[0,0,-i*.044],9)),
     loop(2,j=>loop(j?6:8,(i,a)=>blade(j?'#83C568':i%2?'#53AC69':'#49A776',.36,2.01,0,a+j*.44,1.29-j*.46+.124*Math.sin(3*a),.288,-.58+j*.69+.126*Math.sin(a*3),.389))),
     loop(4,(i,a)=>O('dephong',.25,.29,.25,.35+.17*Math.sin(a),1.89,.17*Math.cos(a),null,1,10,6))],
@@ -338,8 +341,8 @@ const bloom=(c,heart,n,r,s)=>[spray(0,.02,0,.39,11,.26),loop(4,(i,a)=>{
   const x=.16*Math.sin(a),z=.15*Math.cos(a),y=.26+(i%3)*.095;
   return [K('lad',.014,.009,y,x,0,z,null,4),daisy(c,x,y,z,.145,true),bead(heart,.086,.065,.086,x,y+.036,z)];
 })];
-export const FLOWERS = { hoado: bloom('do', 'vang', 5, 0.062, 0.11), hoavang: bloom('vang', 'xoaid', 7, 0.058, 0.075), hoatim: bloom('tim', 'trang', 5, 0.055, 0.12) };
-for (const [k, c] of [['hatdo', 'do'], ['hatvang', 'vang'], ['hattim', 'tim']]) NATURE[k] = [B('giay', 0.30, 0.38, 0.09, 0, 0, 0, null, 0.35), O(c, 0.17, 0.17, 0.05, 0, 0.18, 0.045), O('trang', 0.06, 0.06, 0.05, 0, 0.18, 0.065), B(c, 0.31, 0.06, 0.10, 0, 0.32, 0, null, 0.35)];
+export const FLOWERS = { hoado: bloom('do', 'vang', 5, 0.062, 0.11), hoavang: bloom('vang', 'xoaid', 7, 0.058, 0.075), hoatim: bloom('tim', 'trang', 5, 0.055, 0.12), hoatrang: bloom('#FFFDF4', 'vang'), hoacam: bloom('#FF9A3D', 'vang'), hoahong: bloom('#FF9FC0', '#FFF0B8'), hoaxanh: bloom('#6FB4F2', '#FFFDF4'), hoaden: bloom('#5A2745', 'do'), hoakim: bloom('#FFD23F', '#FFFDF4') };
+for (const [k, c] of [['hatdo', 'do'], ['hatvang', 'vang'], ['hattim', 'tim'], ['hattrang', '#DCE8EE']]) NATURE[k] = [B('giay', 0.30, 0.38, 0.09, 0, 0, 0, null, 0.35), O(c, 0.17, 0.17, 0.05, 0, 0.18, 0.045), O('trang', 0.06, 0.06, 0.05, 0, 0.18, 0.065), B(c, 0.31, 0.06, 0.10, 0, 0.32, 0, null, 0.35)];
 
 const fish = (c, c2, { L = 0.62, H = 0.28, belly = 'kem', fin = c2, bars = 0, whisk = false } = {}) => [O(c, L, H, H * 0.55, 0, 0, 0), O(belly, L * 0.86, H * 0.62, H * 0.52, 0.01, -H * 0.17, 0), two((m) => O(fin, L * 0.26, H * 0.30, 0.03, -L * 0.54, m * H * 0.20, 0, [0, 0, -m * 0.7], 1, 9, 6)), O(fin, L * 0.36, H * 0.36, 0.03, -0.02, H * 0.48, 0, [0, 0, 0.15]), two((m) => [O('trang', H * 0.26, H * 0.26, 0.04, L * 0.31, H * 0.10, m * H * 0.20), O('muc', H * 0.15, H * 0.17, 0.04, L * 0.32, H * 0.10, m * (H * 0.20 + 0.015), null, 1, 7, 5), O(fin, L * 0.17, H * 0.22, 0.03, L * 0.08, -H * 0.12, m * H * 0.27, [0, 0, -0.6], 1, 8, 5)]),
   Array.from({ length: bars }, (_, i) => O(c2, L * 0.07, H * 0.62, H * 0.57, L * (0.12 - i * 0.16), H * 0.12, 0)), whisk ? two((m) => O(c2, 0.16, 0.014, 0.014, L * 0.52, -H * 0.18, m * 0.05, [0, -m * 0.5, -0.4], 1, 6, 4)) : []];

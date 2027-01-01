@@ -19,8 +19,8 @@ export class Yard {
   }
   // ----- ai đang ở đâu
   get lots() { return this.d.san.filter((f) => ITEMS[f.id].lot); }
-  get homes() { return [...PLOTS.map((k) => { const b = HOUSES.find((h) => h.id === k); return { key: k, id: this.d.dan[k], x: b.x, y: b.y, door: b.door }; }), ...this.lots.map((f) => ({ f, id: f.v, x: f.x, y: f.y, door: [f.x, f.y + 2] }))]; }
-  get folks() { const at = (id) => FOLK.find((v) => v.id === id); return [at('co'), at('tam'), ...this.homes.filter((h) => h.id).map((h) => at(h.id))]; } // dân đang ở đảo, hai chủ tiệm luôn đứng đầu
+  get homes() { if (this.camp) return []; return [...PLOTS.map((k) => { const b = HOUSES.find((h) => h.id === k); return { key: k, id: this.d.dan[k], x: b.x, y: b.y, door: b.door }; }), ...this.lots.map((f) => ({ f, id: f.v, x: f.x, y: f.y, door: [f.x, f.y + 2] }))]; }
+  get folks() { const at = (id) => FOLK.find((v) => v.id === id); if (this.camp) return [at(this.camp)]; return [at('co'), at('tam'), ...this.homes.filter((h) => h.id).map((h) => at(h.id))]; } // dân đang ở đảo, hai chủ tiệm luôn đứng đầu
   lives(id) { return Object.values(this.d.dan).includes(id) || this.d.san.some((f) => f.v === id); }
   settle(dan) { this.d.dan = {}; for (const k of PLOTS) { const id = dan?.[k]; this.d.dan[k] = MOVERS.includes(id) && !Object.values(this.d.dan).includes(id) ? id : ''; } for (const k of PLOTS) if (!this.d.dan[k]) this.d.dan[k] = [k, ...MOVERS].find((id) => !Object.values(this.d.dan).includes(id)); }
   code(x, y) { return this.d.dat[key(x, y)] ?? 0; }
@@ -36,7 +36,7 @@ export class Yard {
     if (!this.hills) return 0; const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, l = (a, b) => (a < 0 || b < 0 || a >= N || b >= N ? 0 : this.level(a, b));
     return STEP * ((l(i, j) * (1 - u) + l(i + 1, j) * u) * (1 - v) + (l(i, j + 1) * (1 - u) + l(i + 1, j + 1) * u) * v);
   }
-  keep(x, y) { return this.lots.some((f) => f.x === x && (y === f.y + 2 || y === f.y + 3)) || HOUSES.some((h) => Math.abs(h.door[0] - x) < 1 && (y === h.door[1] || y === h.door[1] + 1)) || (x === HOUSES[0].door[0] + 3 && Math.abs(y - HOUSES[0].door[1] - 1) < 2) || (x === this.isle.dock.x && y >= this.isle.dock.y0 - 2); } // trước cửa nhà, lối ra bến: luôn để trống
+  keep(x, y) { return this.lots.some((f) => f.x === x && (y === f.y + 2 || y === f.y + 3)) || this.isle.houses.some((h, i) => (Math.abs(h.door[0] - x) < 1 && (y === h.door[1] || y === h.door[1] + 1)) || (!i && x === h.door[0] + 3 && Math.abs(y - h.door[1] - 1) < 2)) || (x === this.isle.dock.x && y >= this.isle.dock.y0 - 2); } // trước cửa nhà, lối ra bến: luôn để trống
   ground(x, y, c) { // nền đất có cho làm kiểu này không, chưa xét tới đồ đạc và lối đi
     const k = key(x, y), raw = this.isle.raw[k]; if (this.isle.solid[k] || raw === 3) return false;
     if (c === 6) return this.native(x, y) || raw > 0; if (!raw) return false; if (c < 5) return !(c && this.keep(x, y) && raw !== 2);
@@ -44,9 +44,9 @@ export class Yard {
     return raw === 2 && AROUND.every(([i, j]) => { const q = key(x + i, y + j), o = this.d.dat[q]; return !this.isle.solid[q] && this.isle.raw[q] === 2 && o !== 5 && o !== 6; });
   }
   reach(at = []) { // từ cửa nhà mình phải đi tới được mọi cửa, bến tàu và chỗ đang đứng
-    const seen = new Uint8Array(N * N), [a, b] = HOUSES[0].door, q = [[a, b]]; seen[key(a, b)] = 1;
+    const seen = new Uint8Array(N * N), { dock, houses } = this.isle, [a, b] = houses[0]?.door ?? [dock.x, dock.y0], q = [[a, b]]; seen[key(a, b)] = 1;
     for (let i = 0; i < q.length; i++) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = q[i][0] + dx, y = q[i][1] + dy; if (this.open(x, y) && !seen[key(x, y)]) { seen[key(x, y)] = 1; q.push([x, y]); } }
-    return [...HOUSES.map((h) => h.door), ...this.lots.map((f) => [f.x, f.y + 2]), [this.isle.dock.x, this.isle.dock.y1 - 1], ...at].every(([x, y]) => seen[key(x, y)]);
+    return [...houses.map((h) => h.door), ...this.lots.map((f) => [f.x, f.y + 2]), [this.isle.dock.x, this.isle.dock.y1 - 1], ...at].every(([x, y]) => seen[key(x, y)]);
   }
   brush(x, y, c, stand = []) { // quệt một ô; trả về câu báo nếu không làm được, null nếu xong, '' nếu ô đó vốn đã vậy
     if (!inside(x, y)) return 'Ra ngoài rìa đảo rồi.'; const k = key(x, y), old = this.d.dat[k] ?? 0, p = this.taken.get(k), on = stand.some((s) => s[0] === x && s[1] === y); let to = c;

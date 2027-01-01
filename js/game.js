@@ -3,10 +3,10 @@ import { ITEMS, FOLK, GOALS, GOAL_PRIZE, SLOTS, PETS, TASKS, XP, SHOW, of } from
 import { Yard, size, isTree, PLOTS, MOVERS } from './yard.js';
 import { FEST, RACE, festOf, isDay } from './fest.js';
 import { weather, starry, inMonths } from './season.js';
-import { makeIsland, NATIVE, N, key, rng, hash, HOUSES } from './island.js';
+import { makeIsland, NATIVE, FAR, N, MID, key, rng, hash } from './island.js';
 
 const KEY = 'daoGioNom.v1', MIN = 60e3;
-export const RULE = { sprout: 15 * MIN, grown: 60 * MIN, refruit: 120 * MIN, bloom: 10 * MIN, perTree: 3, start: 300, heartGift: 3, giveBack: 2, maxPlants: 140, levels: [0, 20, 60, 130, 220], chat: 4, help: 12, gift: [3, 6, 10], daily: 3, top: 50, make: 120 * MIN, hearts: [0, 10, 30, 70, 140], museum: { 3: 400, 8: 1000, 15: 2000, 25: 4000, 36: 10000, 50: 15000, 58: 20000 }, wish: 5, rock: 3, gold: [20, 40, 60, 80, 100, 150, 200, 300] };
+export const RULE = { sprout: 15 * MIN, grown: 60 * MIN, refruit: 120 * MIN, bloom: 10 * MIN, perTree: 3, start: 300, heartGift: 3, giveBack: 2, maxPlants: 140, levels: [0, 20, 60, 130, 220], chat: 4, help: 12, gift: [3, 6, 10], daily: 3, top: 50, make: 120 * MIN, hearts: [0, 10, 30, 70, 140], museum: { 3: 400, 8: 1000, 15: 2000, 25: 4000, 36: 10000, 50: 15000, 58: 20000, 68: 30000 }, wish: 5, rock: 3, fare: 500, trips: 3, breed: 0.2, newborn: 6, gold: [20, 40, 60, 80, 100, 150, 200, 300] };
 export const need = (lv) => 30 + 20 * lv; // điểm để từ cấp lv lên cấp kế
 export const LOOKS = { da: 5, toc: 5, mau: 8, mat: 4 }; // số lựa chọn: màu da, kiểu tóc, màu tóc, màu mắt
 const FIRST = { da: 1, toc: 0, mau: 0, mat: 0, mu: 'nonla', ao: 'aoba', quan: 'quankem', phu: 'khando' };
@@ -41,7 +41,7 @@ export class Game extends Yard {
   load(o) { // dữ liệu có thể hỏng hoặc bị sửa tay, nên chỉ nhận những gì hợp lệ
     o = obj(o); const fresh = !int(o.seed), now = this.now(), when = (t) => Math.min(int(t, 1e15), now);
     const seed = int(o.seed, 2 ** 31) || 1 + Math.floor(Math.random() * 1e9);
-    this.isle = makeIsland(seed); const { trees, flowers, native } = this.isle;
+    this.wild = int(o.hoang, 3); this.isle = makeIsland(seed, this.wild); const { trees, flowers, native } = this.isle;
     const d = this.d = {
       v: 1, seed, coins: fresh ? RULE.start : int(o.coins), bag: {}, book: {}, stat: {}, folk: {}, room: [], plants: [],
       day: typeof o.day === 'string' ? o.day : '', got: rows(o.got?.map?.((n) => ({ n })), 20).map((e) => int(e.n)), sound: o.sound !== false, music: o.music !== false, name: nick(o.name), prize: o.prize === true, met: o.met === true,
@@ -59,12 +59,12 @@ export class Game extends Yard {
     d.pets = []; for (const p of rows(o.pets, 20)) if (typeof p.id === 'string' && Object.hasOwn(PETS, p.id) && !this.pet(p.id)) d.pets.push({ id: p.id, name: nick(p.name) || PETS[p.id].call, pt: int(p.pt, 9999), fed: str(p.fed), hug: str(p.hug), at: when(p.at) });
     d.uoc = [str(o.uoc?.[0]), int(o.uoc?.[1], 99)]; d.vol = int(o.vol, 3) || 2;
     d.san = []; this.settle(obj(o.dan)); d.di = MOVERS.includes(o.di) ? o.di : ''; d.ra = MOVERS.includes(o.ra) ? o.ra : ''; d.moi = MOVERS.includes(o.moi) ? o.moi : ''; d.doi = str(o.doi); this.news = []; this.guest = o.khach === true;
-    d.sn = Array.isArray(o.sn) && o.sn.length === 2 && int(o.sn[0], 12) && int(o.sn[1], 31) ? [int(o.sn[0], 12), int(o.sn[1], 31)] : null; d.cup = { fish: int(o.cup?.fish, 9999), bug: int(o.cup?.bug, 9999) };
+    d.sn = Array.isArray(o.sn) && o.sn.length === 2 && int(o.sn[0], 12) && int(o.sn[1], 31) ? [int(o.sn[0], 12), int(o.sn[1], 31)] : null; d.cup = { fish: int(o.cup?.fish, 9999), bug: int(o.cup?.bug, 9999) }; d.xa = [str(o.xa?.[0]), int(o.xa?.[1], 99), int(o.xa?.[2], 1)];
     d.buddy = this.pet(o.buddy) ? o.buddy : '';
     this.taken = new Map(); this.marks = null; this.landscape(o.dat, null);
     const src = fresh || !Array.isArray(o.plants) ? [...trees.map(([x, y]) => ({ id: native, x, y, t: 0, s: 0 })), ...flowers.map(([x, y], i) => ({ id: of('flower')[i % 3], x, y, t: 0, s: 0 }))] : rows(o.plants, 400);
     for (const p of src) {
-      if (!isPlant(p.id) || !Number.isInteger(p.x) || !Number.isInteger(p.y) || !this.isGrass(p.x, p.y) || this.taken.has(key(p.x, p.y)) || (isTree(p) && HOUSES.some((h) => h.door[0] === p.x && h.door[1] === p.y))) continue;
+      if (!isPlant(p.id) || !Number.isInteger(p.x) || !Number.isInteger(p.y) || !this.isGrass(p.x, p.y) || this.taken.has(key(p.x, p.y)) || (isTree(p) && this.isle.houses.some((h) => h.door[0] === p.x && h.door[1] === p.y))) continue;
       const q = { id: p.id, x: p.x, y: p.y, t: when(p.t), s: when(p.s) }; d.plants.push(q); this.taken.set(key(q.x, q.y), q);
     }
     d.nha = int(o.nha, NHA.length - 1); d.no = d.nha ? int(o.no, NHA[d.nha].cost) : 0;
@@ -75,9 +75,24 @@ export class Game extends Yard {
 
   // ----- chơi chung: khách mang túi đồ của mình sang, còn đảo, cây, nhà là của chủ
   get world() { const { seed, plants, got, day, room, nha, dat, san, dan, folk } = this.d; return { seed, plants, got, day, room, nha, dat, san, dan, macs: Object.fromEntries(FOLK.map((v) => [v.id, folk[v.id].mac])) }; }
+  trip(o) { // một hòn đảo khác mang theo túi đồ của mình: kiếm được gì thì ghi về đảo nhà
+    const away = new Game({ getItem: () => JSON.stringify({ ...this.d, di: '', ra: '', moi: '', khach: true, pos: null, ...o }), setItem() {} }, this.now);
+    away.save = () => { for (const k of KEEP) this.d[k] = away.d[k]; return (away.ok = this.save()); }; return away;
+  }
+  get trips() { return this.d.xa[0] === this.d.day ? this.d.xa[1] : 0; } // hôm nay đi mấy chuyến rồi
+  get fare() { return this.trips ? RULE.fare : 0; } // chuyến đầu mỗi ngày miễn phí
+  depart() { if (this.trips >= RULE.trips || this.d.coins < this.fare) return false; this.d.coins -= this.fare; this.d.xa = [this.d.day, this.trips + 1, 1]; this.save(); return true; }
+  voyage() { // mỗi vé một chuyến, mỗi chuyến một hòn đảo hoang khác nhau
+    const x = this.d.xa; if (!x[2]) return null; x[2] = 0; this.save();
+    const seed = 1 + (hash(`xa${x[0]}${x[1]}${this.d.seed}`) % 1e9), q = rng(seed), hoang = 1 + Math.floor(q() * 3), isle = makeIsland(seed, hoang), one = (a) => a[Math.floor(q() * a.length)], far = one(NATIVE.filter((n) => n !== this.isle.native)), odd = one(FAR), rare = of('flower').filter((id) => ITEMS[id].mix), plain = of('flower').filter((id) => !ITEMS[id].mix);
+    const away = this.trip({ seed, hoang, got: [], dug: [], hit: [], day: '', room: [], dat: {}, san: [], plants: [...isle.trees.map(([x, y], i) => ({ id: i % 4 ? far : odd, x, y })), ...isle.flowers.map(([x, y]) => ({ id: q() < (hoang === 3 ? 0.2 : 0.07) ? one(rare) : one(plain), x, y }))] });
+    away.camp = one(MOVERS.filter((id) => !this.lives(id))); away.tent = [MID, isle.dock.y0 - 2]; // có người cắm trại chờ bắt chuyện
+    for (let i = 0; i < 300; i++) { const a = i * 0.7, e = 2 + i * 0.05, f = { id: 'leu', x: Math.round(MID + e * Math.cos(a)), y: Math.round(MID - 1 + e * Math.sin(a)), r: 0 }, fire = { id: 'bepcui', x: f.x + 2, y: f.y + 2, r: 0 }; if (away.open(f.x, f.y + 2) && away.fitsOut(f, null, []) && away.fitsOut(fire, null, [])) { away.landscape({}, [f, fire]); away.tent = [f.x, f.y + 2]; break; } }
+    return away;
+  }
   visit(w) {
-    const { seed, plants, got, day, room, nha, dat, san, dan } = obj(w), away = new Game({ getItem: () => JSON.stringify({ ...this.d, seed: int(seed, 2 ** 31) || 1, plants, got, day, room, nha, dat, san, dan, di: '', ra: '', moi: '', khach: true, pos: null }), setItem() {} }, this.now);
-    away.dressUp(obj(w).macs); away.save = () => { for (const k of KEEP) this.d[k] = away.d[k]; return (away.ok = this.save()); }; return away;
+    const { seed, plants, got, day, room, nha, dat, san, dan } = obj(w), away = this.trip({ seed: int(seed, 2 ** 31) || 1, plants, got, day, room, nha, dat, san, dan });
+    away.dressUp(obj(w).macs); return away;
   }
   dressUp(macs) { this.macs = Object.fromEntries(FOLK.map((v) => [v.id, dressed(obj(macs)[v.id])])); }
   mac(vid) { return this.macs?.[vid] ?? this.d.folk[vid].mac; }
@@ -92,9 +107,9 @@ export class Game extends Yard {
   furnish(room) { this.d.room = []; for (const f of rows(room, 150)) { const g = { id: f.id, x: f.x, y: f.y, r: f.r & 3, p: int(f.p, 2) }; if (Object.hasOwn(ITEMS, g.id) && ITEMS[g.id].kind === 'furn' && this.fits(g)) this.d.room.push(g); } }
 
   rollDay() { // vỏ sò, hàng ở tiệm và lời nhờ đổi theo ngày thật
-    const day = today(new Date(this.now())), d = this.d;
+    const day = today(new Date(this.now())), d = this.d; let dawn = false;
     if (day === d.day && this.shells) return false;
-    if (day !== d.day) { const first = !d.day; d.day = day; d.got = []; d.dug = []; d.hit = this.isle.rocks.map(() => 0); if (!first && !this.guest) this.moving(); }
+    if (day !== d.day) { const first = !d.day; d.day = day; d.got = []; d.dug = []; d.hit = this.isle.rocks.map(() => 0); dawn = !first && !this.guest; if (dawn) this.moving(); }
     const r = rng(hash(day + d.seed)), spots = [], kinds = of('shell');
     for (let i = 0; i < 600 && spots.length < 7; i++) {
       const x = Math.floor(r() * N), y = Math.floor(r() * N);
@@ -102,18 +117,18 @@ export class Game extends Yard {
     }
     this.shells = spots.filter((s) => !d.got.includes(s.n));
     const e = rng(hash('dao' + day + d.seed)), marks = []; // chỗ đất có dấu chéo; chỗ đầu tiên là hũ xu
-    for (let i = 0; i < 900 && marks.length < 5; i++) { const x = Math.floor(e() * N), y = Math.floor(e() * N); if (this.isGrass(x, y) && !this.code(x, y) && this.isle.path(x, y) < -0.6 && !this.taken.has(key(x, y)) && !this.d.san.some((f) => this.covers(f, x, y)) && !HOUSES.some((h) => Math.abs(h.door[0] - x) < 4 && y > h.door[1] - 8 && y < h.door[1] + 2) && !marks.some((s) => Math.hypot(s.x - x, s.y - y) < 4)) marks.push({ n: marks.length + 1, x, y, gold: !marks.length }); }
+    for (let i = 0; i < 900 && marks.length < 5; i++) { const x = Math.floor(e() * N), y = Math.floor(e() * N); if (this.isGrass(x, y) && !this.code(x, y) && this.isle.path(x, y) < -0.6 && !this.taken.has(key(x, y)) && !this.d.san.some((f) => this.covers(f, x, y)) && !this.isle.houses.some((h) => Math.abs(h.door[0] - x) < 4 && y > h.door[1] - 8 && y < h.door[1] + 2) && !marks.some((s) => Math.hypot(s.x - x, s.y - y) < 4)) marks.push({ n: marks.length + 1, x, y, gold: !marks.length }); }
     this.marks = marks.filter((s) => !d.dug.includes(s.n)); this.lucky = Math.floor(e() * this.isle.rocks.length);
     const pickN = (f, n) => { const a = []; while (a.length < n) a.push(...f.splice(Math.floor(r() * f.length), 1)); return a.sort((x, y) => ITEMS[x].buy - ITEMS[y].buy); }, wares = of('furn').filter((id) => ITEMS[id].buy);
     this.stock = pickN(wares.filter((id) => !ITEMS[id].out), 8); this.stockOut = ['hangrao', 'tuongda', 'hangcay', 'lodat', ...pickN(wares.filter((id) => ITEMS[id].out && ITEMS[id].buy > 90 && !ITEMS[id].lot), 5)]; // rào và biển mời lúc nào cũng có
     this.asks = {}; const month = new Date(this.now()).getMonth() + 1, easy = (id) => ITEMS[id].w >= 14 && !ITEMS[id].rain && inMonths(ITEMS[id].m, month);
     for (const v of FOLK) if (v.wants) { // chỉ xin thứ người chơi kiếm được trong hôm đó
-      const pool = v.wants.flatMap(of).filter((id) => (ITEMS[id].kind === 'fish' ? easy(id) : ITEMS[id].kind === 'fruit' ? id === this.isle.native : ITEMS[id].kind === 'shell' ? spots.some((s) => s.id === id) : true));
+      const pool = v.wants.flatMap(of).filter((id) => !ITEMS[id].mix && (ITEMS[id].kind === 'fish' ? easy(id) : ITEMS[id].kind === 'fruit' ? id === this.isle.native : ITEMS[id].kind === 'shell' ? spots.some((s) => s.id === id) : true));
       this.asks[v.id] = pool[Math.floor(r() * pool.length)];
     }
     const q = rng(hash('cho' + day + d.seed)), w = of('wear').filter((id) => ITEMS[id].buy); this.wears = [];
     while (this.wears.length < 8) this.wears.push(...w.splice(Math.floor(q() * w.length), 1));
-    const hot = [this.isle.native, ...of('flower'), ...kinds, ...of('fish').filter(easy)]; this.hot = hot[Math.floor(q() * hot.length)]; this.refill();
+    const hot = [this.isle.native, ...of('flower').filter((id) => !ITEMS[id].mix), ...kinds, ...of('fish').filter(easy)]; this.hot = hot[Math.floor(q() * hot.length)]; this.refill(); this.born = dawn ? this.breed() : 0;
     return true;
   }
 
@@ -151,10 +166,12 @@ export class Game extends Yard {
   collect(p) { if (!this.ready(p)) return null; p.at = 0; const id = PETS[p.id].make, n = this.hearts(p) >= 4 ? 2 : 1; this.add(id, n); this.save(); return { id, n }; }
 
   // ----- giá cả
-  market(back = 0) { // giá một củ khoai hôm nay, hoặc `back` ngày trước
-    const t = new Date(this.now()); t.setDate(t.getDate() - back); const q = rng(hash('khoai' + today(t) + this.d.seed)), r = q(), [a, b] = r < 0.08 ? [260, 420] : r < 0.3 ? [130, 200] : r < 0.75 ? [75, 125] : [40, 75];
-    return Math.round(a + (b - a) * q());
+  market(back = 0) { // giá một củ khoai buổi này, hoặc `back` buổi trước. Mỗi tuần một kiểu: lình xình, vọt lên, tuột dần, nhích nhẹ
+    const t = new Date(this.now() - back * 432e5), s = new Date(t); s.setDate(s.getDate() - s.getDay()); const i = this.half(t), q = rng(hash('tuan' + today(s) + this.d.seed)), kind = q(), base = 90 + q() * 25, k = 3 + Math.floor(q() * 7), r = rng(hash(`buoi${today(t)}${i % 2}${this.d.seed}`))();
+    const m = kind < 0.3 ? 0.75 + 0.5 * r : kind < 0.52 ? (i < k ? 0.95 - 0.05 * i : [1.4, 2.2, 3.7, 2.4, 1.5][i - k] ?? 0.5 + 0.2 * r) : kind < 0.7 ? 1 - 0.045 * i + 0.06 * r : i < k ? 0.92 - 0.04 * i : [1.1, 1.4, 1.75, 1.5, 1.2][i - k] ?? 0.6 + 0.2 * r;
+    return Math.max(40, Math.min(420, Math.round(base * m * (0.96 + 0.08 * r))));
   }
+  half(t = new Date(this.now())) { return t.getDay() * 2 + (t.getHours() >= 12); } // buổi thứ mấy trong tuần, tính từ sáng Chủ nhật
   price(id) { return id === 'khoai' ? this.market() : ITEMS[id].price * (id === this.hot ? 2 : 1); }
   cost(id) { return id === 'khoai' ? this.market() : ITEMS[id].buy; }
 
@@ -194,18 +211,24 @@ export class Game extends Yard {
   shake(p) { if (!isTree(p) || this.stage(p) !== 3) return 0; p.s = this.now(); this.add(p.id, RULE.perTree); this.add('canhgo'); this.ev('shake'); this.did('shake'); return RULE.perTree; }
   pull(p) { // hái hoa đã nở, hoặc nhổ mầm lấy lại giống
     const st = this.stage(p); if (isTree(p) && st > 1) return null;
-    const back = isTree(p) || st === 3 ? p.id : of('seed').find((s) => ITEMS[s].grow === p.id);
+    const back = isTree(p) || st === 3 ? p.id : of('seed').find((s) => ITEMS[s].grow === p.id) ?? p.id;
     this.d.plants.splice(this.d.plants.indexOf(p), 1); this.taken.delete(key(p.x, p.y)); this.add(back); if (st === 0) this.ev('plant', -1); this.save(); return back;
   }
   canPlant(id, x, y) {
     if (!this.isGrass(x, y) || this.taken.has(key(x, y)) || this.d.san.some((f) => this.covers(f, x, y)) || this.isle.path(x, y) > -0.2 || this.marks.some((s) => s.x === x && s.y === y)) return false;
-    if (ITEMS[id].kind === 'seed') return true;
+    if (ITEMS[id].kind !== 'fruit') return true;
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const p = this.taken.get(key(x + i, y + j)); if (this.isle.solid[key(x + i, y + j)] || (p && isTree(p))) return false; }
     return true;
   }
   plant(id, x, y) {
-    const kind = ITEMS[id]?.kind; if (!['fruit', 'seed'].includes(kind) || !this.canPlant(id, x, y) || this.d.plants.length >= RULE.maxPlants || !this.take(id)) return null;
-    const p = { id: kind === 'seed' ? ITEMS[id].grow : id, x, y, t: this.now(), s: 0 }; this.d.plants.push(p); this.taken.set(key(x, y), p); this.ev('plant'); this.did('plant'); return p;
+    const kind = ITEMS[id]?.kind; if (!['fruit', 'seed', 'flower'].includes(kind) || !this.canPlant(id, x, y) || this.d.plants.length >= RULE.maxPlants || !this.take(id)) return null;
+    const p = { id: kind === 'seed' ? ITEMS[id].grow : id, x, y, t: kind === 'flower' ? 0 : this.now(), s: 0 }; this.d.plants.push(p); this.taken.set(key(x, y), p); if (kind !== 'flower') { this.ev('plant'); this.did('plant'); } return p; // bụi hoa đã nở thì chỉ là dời chỗ
+  }
+  breed(rnd = Math.random) { // qua đêm, hai bụi hoa sát nhau có thể nảy mầm mới ở ô trống bên cạnh; trời mưa thì dễ gấp đôi
+    const d = this.d, F = d.plants.filter((p) => !isTree(p) && this.stage(p) === 3), luck = RULE.breed * (this.weather === 'mua' ? 2 : 1), around = (p) => { const a = []; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (i || j) a.push([p.x + i, p.y + j]); return a; }; let n = 0;
+    for (const p of F) { if (n >= RULE.newborn || d.plants.length >= RULE.maxPlants) break; if (rnd() > luck) continue; const near = around(p).map(([x, y]) => this.taken.get(key(x, y))).filter((o) => F.includes(o)), o = near[Math.floor(rnd() * near.length)], free = around(p).filter(([x, y]) => this.canPlant(p.id, x, y)), at = free[Math.floor(rnd() * free.length)]; if (!o || !at) continue;
+      const id = of('flower').find((k) => ITEMS[k].mix?.includes(p.id) && ITEMS[k].mix.includes(o.id) && p.id !== o.id) ?? p.id, q = { id, x: at[0], y: at[1], t: this.now(), s: 0 }; d.plants.push(q); this.taken.set(key(q.x, q.y), q); n++; }
+    return n;
   }
   pickShell(s) { const i = this.shells.indexOf(s); if (i < 0) return false; this.shells.splice(i, 1); this.d.got.push(s.n); this.add(s.id); this.ev('shell'); this.save(); return true; }
 
@@ -231,6 +254,9 @@ export class Game extends Yard {
   log(id, c = 1) { const b = this.d.book[id] ?? [0, 0], first = !b[0], best = c > b[1]; this.d.book[id] = [b[0] + 1, Math.max(b[1], c)]; if (first) this.d.xp += 10; return { id, cm: ITEMS[id].cm ? c : 0, first, best }; }
   bug(at, rnd = Math.random) { const wet = this.weather === 'mua', w = (id) => ITEMS[id].w * (wet && ITEMS[id].fly ? 0.2 : 1), pool = of('bug').filter((id) => ITEMS[id].at === at && this.live(id)); let r = rnd() * pool.reduce((s, id) => s + w(id), 0); return pool.find((id) => (r -= w(id)) < 0) ?? null; } // trời mưa thì bướm trốn bớt
   net(id, rnd = Math.random) { const { cm } = ITEMS[id], r = this.log(id, Math.max(1, Math.round(cm[0] + (cm[1] - cm[0]) * (rnd() + rnd()) / 2))); this.add(id); this.ev('bug'); this.did('net'); return r; }
+  sea(x, y) { const i = this.isle; return x > 1 && y > 1 && x < N - 2 && y < N - 2 && i.raw[key(x, y)] === 0 && i.land(x, y) < 0.6 && i.pond(x, y) < -1 && Math.hypot(x - MID, y - MID) < 23.4; } // chỗ bơi được
+  deep(rnd = Math.random) { const pool = of('lan').filter((id) => this.live(id)); let r = rnd() * pool.reduce((s, id) => s + ITEMS[id].w, 0); return pool.find((id) => (r -= ITEMS[id].w) < 0) ?? pool[0]; }
+  dive(id, rnd = Math.random) { const { cm } = ITEMS[id], r = this.log(id, Math.round(cm[0] + (cm[1] - cm[0]) * (rnd() + rnd()) / 2)); this.add(id); this.ev('dive'); this.save(); return r; }
   dig(s, rnd = Math.random) {
     const i = this.marks.indexOf(s); if (i < 0) return null; this.marks.splice(i, 1); this.d.dug.push(s.n); this.ev('dig');
     if (s.gold) { const coins = 300 + 50 * Math.floor(rnd() * 9); this.d.coins += coins; this.did('dig'); return { coins }; }
