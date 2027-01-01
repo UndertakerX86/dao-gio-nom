@@ -12,8 +12,9 @@ export class Pace {
     const w = this.w; if (ms > 120) { w.length = 0; return false; } if (w.push(ms) < SIZE) return false;
     if (this.fixed >= 0) return this.hold(w);
     const s = [...w].sort((a, b) => a - b), low = s[4], near = w.filter((v) => v < low * 1.4), steady = s[SIZE - 5] < low * 1.25, beat = nice(near.reduce((a, b) => a + b, 0) / near.length, steady), mean = w.reduce((a, b) => a + b * b, 0) / SIZE / (this.step * this.div || beat); w.length = 0; // bình phương để vài khung khựng lẻ cũng lộ ra, trung bình thường thì bị các khung đều che mất
-    if (!this.step || this.div < 2 && beat < this.step && near.length > 9) this.step = beat; if (this.cap && this.step < 10 && !this.rung) return this.go(1); if (this.hush) return this.hush = false; // khung ngay sau lúc đổi hay khựng, không tính
-    const goal = this.step * this.div, R = this.rungs, floor = R.length - 2, top = this.fast && this.div < 2, ok = mean <= goal * (top ? this.rung === 2 ? 1.45 : 1.15 : LATE) || top && this.rung > 0 && low < 13.6 && steady, // ở 120, 1.15 là cứ 20 khung lỡ một, 1.45 là cứ 7 khung lỡ một (chừng 105 khung): hết chỗ bớt nét rồi thì vẫn hơn hẳn 60. // iPhone có lúc chạy đều 80 nhịp: đều thì vẫn mượt hơn 60, giữ luôn
+    if (!this.step) this.step = steady ? beat : Math.max(beat, 1000 / 120); else if ((steady || beat === 1000 / 120) && this.div < 2 && beat < this.step && near.length > 9) this.step = beat; // Safari lỡ nhịp thì gọi bù ngay, khoảng cách dài ngắn xen nhau: lấy khúc ngắn làm nhịp màn hình là sai
+    if (this.cap && this.step < 10 && !this.rung) return this.go(1); if (this.hush) return this.hush = false; // khung ngay sau lúc đổi hay khựng, không tính
+    const goal = this.step * this.div, R = this.rungs, floor = R.length - 2, top = this.fast && this.div < 2, ok = mean <= goal * (top ? this.rung === 2 ? 2 : 1.15 : LATE) || top && this.rung > 0 && low < 13.6 && steady, // ở 120, 1.15 là cứ 20 khung lỡ một, 2 là cứ 3 khung lỡ một (chừng 90 khung): hết chỗ bớt nét rồi thì vẫn hơn hẳn 60. // iPhone có lúc chạy đều 80 nhịp: đều thì vẫn mượt hơn 60, giữ luôn
        drop = top ? this.rung + 1 : floor; this.load = mean / goal;
     if (this.back) { // đang thử lên lại 120: trụ được thì ở luôn, không thì về ngay chỗ cũ, lần sau đợi lâu hơn
       if (ok) { this.late = 0; if (++this.calm > 24) this.back = this.calm = 0; return false; }
@@ -24,6 +25,7 @@ export class Pace {
       if (this.rung < floor) return this.go(mean > goal * 1.8 ? drop : this.rung + 1);
       if (mean > this.trial * 0.85) { this.step = beat; this.trial = 0; this.rest = this.wait; this.wait *= 2; return this.go(Math.min(R[this.from][0], 1)); } // hạ hết mà không đỡ chút nào là do máy tự ép nhịp (tiết kiệm pin): theo nhịp đó, trả lại độ nét
     }
+    if (ok && top && this.trial && mean > goal * 1.15 && mean > this.trial * 0.85) { this.trial = this.late = 0; this.rest = this.wait; this.wait *= 2; return this.go(0); } // bớt nét mà không nhanh thêm là nghẽn chỗ khác: trả lại độ nét, vẫn chạy 120
     if (ok) { this.trial = this.late = 0; if (this.rest) this.rest--; if (this.fast && this.rung > 0 && this.rung < 4 && ++this.calm >= this.again * (top ? 3 : 1)) { this.calm = 0; this.back = this.rung; return this.go(this.rung - 1); } return false; }
     if (this.rest) { this.rest--; return false; } if (!this.trial && ++this.late < (top ? 7 * this.step / beat : 3)) return false; // ở 120 một đợt đo chỉ 1/3 giây, mở một cái bảng cũng khựng cỡ đó nên đợi chừng 2 giây rồi mới hạ
     this.late = 0; if (this.rung >= floor) { this.trial = 0; return this.rung === floor && mean > goal * 1.56 && this.go(floor + 1); }

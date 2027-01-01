@@ -625,7 +625,7 @@ const DO = {
   craft: () => { if (g.craft(sel)) { play('win'); toast(`Chế xong ${low(sel)}! Vào nhà đặt nhé.`, sel); } },
   donate: () => { const id = sel, r = g.donate(id); if (!r) return; hall = HALLS.find((h) => h.ids.includes(id)); view.showHall(shelf()); play(r.big ? 'win' : 'coin'); hud(true); toast(r.big ? `Đủ ${r.n} hiện vật! Professor Moss thưởng ${r.coins.toLocaleString('vi-VN')} xu` : `Đã tặng ${low(id)}, +${r.coins} xu`, id); },
   thuLai: () => { mailAt = null; }, anh: () => { closePanel(); camera(true); }, close: closePanel, plant: () => startPlant(sel),
-  sound: () => { g.d.sound = sound.on = !g.d.sound; sound.on ? unlock() : hush(); g.save(); }, full: () => { full = !document.fullscreenElement; full ? wide() : document.exitFullscreen(); }, app: howTo, meter, khung: () => { may.f = 1 - may.f; may.r = may.s = 0; setHinh(); keepPace(); }, hinh: () => { may.m = (may.m + 1) % 3; may.r = may.s = 0; setHinh(); keepPace(); },
+  sound: () => { g.d.sound = sound.on = !g.d.sound; sound.on ? unlock() : hush(); g.save(); }, full: () => { full = !document.fullscreenElement; full ? wide() : document.exitFullscreen(); }, app: howTo, meter, khung: () => { may.f = 1 - may.f; may.r = may.s = 0; setHinh(); wipe = true; keepPace(); }, hinh: () => { may.m = (may.m + 1) % 3; may.r = may.s = 0; setHinh(); wipe = true; keepPace(); },
   build: () => { if (!g.expand()) return; play('win'); hud(true); toast(`Xây xong ${NHA[g.d.nha].name.toLowerCase()} rồi, vào coi đi con!`); },
   less: () => { lot[sel]--; play('tap'); }, more: () => { lot[sel]++; play('tap'); }, lotAll: () => { const e = spare(), full = e.every((id) => lot[id] === g.has(id)); lot = full ? {} : { ...lot, ...Object.fromEntries(e.map((id) => [id, g.has(id)])) }; sel = null; play('tap'); },
   sellall: () => { let c = 0; for (const [id, n] of Object.entries(lot)) c += g.sell(id, n); lot = {}; sel = null; paid(c); },
@@ -792,29 +792,40 @@ for (const k of ['gesturestart', 'dblclick']) document.addEventListener(k, (e) =
 
 // ----- vòng lặp
 let last = 0, label = '', hot = false;
-let stats = null; const pace = new Pace(), steps = [], jolts = [], MAY = 'daoGioNom.may', BAN = 29, HINH = ['Tự động', 'Nét nhất', 'Nhẹ máy']; let began = 0, may = {}; // may: mức hình hợp với chính máy này, lần sau vào khỏi phải dò lại
+let stats = null; const pace = new Pace(), steps = [], jolts = [], MAY = 'daoGioNom.may', BAN = 30, HINH = ['Tự động', 'Nét nhất', 'Nhẹ máy']; let began = 0, may = {}; // may: mức hình hợp với chính máy này, lần sau vào khỏi phải dò lại
 try { may = JSON.parse(store.getItem(MAY)) ?? {}; } catch { /* chưa có thì dò từ đầu */ } may = { m: [1, 2].includes(may.m) ? may.m : 0, f: may.f === 1 ? 1 : 0, v: BAN, ...(may.v === BAN ? { r: [1, 2, 3, 4, 5, 6].includes(may.r) ? may.r : 0, s: may.s > 4 && may.s < 40 ? may.s : 0 } : { r: 0, s: 0 }) }; // f: 1 là chỉ vẽ 60 khung; v: bản này nhẹ hơn nên mức đã nhớ từ bản cũ thì bỏ, dò lại
 function keepPace() { may.r = pace.rung; may.s = Math.round(pace.step * 10) / 10; try { store.setItem(MAY, JSON.stringify(may)); } catch { /* bị chặn lưu thì thôi */ } }
 function setHinh() { Object.assign(pace, { cap: may.f === 1, fixed: may.m - 1 < 0 ? -1 : (may.m - 1) * 2, step: may.s, div: 1, level: 0, rung: 0, late: 0, trial: 0, back: 0, calm: 0 }); pace.w.length = 0; if (pace.fixed >= 0) pace.level = pace.fixed; else if (may.r > (pace.fast ? 3 : 1)) pace.go(Math.min(may.r - 1, pace.rungs.length - 1)); view.ease(pace.level); }
-const gl = view.r.getContext(), fences = []; let polled = 0, behind = 0, calls = 0;
-function glass() { // chỉ để xem trong bảng số đo, không được tự hạ khung hình: có máy lúc nào cũng nợ vài khung mà hình vẫn ra đủ. Nợ mà không trả thêm được khung nào mới là trễ
-  const owed = fences.length; while (fences.length && (!stats || gl.getSyncParameter(fences[0], gl.SYNC_STATUS) === gl.SIGNALED)) gl.deleteSync(fences.shift()); if (!stats) return;
-  polled++; if (fences.length > 1 && fences.length === owed) behind++; glass.on = true;
-}
-function tune(ms) { const l = pace.level; glass(); if (!pace.add(ms)) return; if (l !== pace.level) view.ease(pace.level); if (!may.m) keepPace(); steps.push(`${Math.round((last - began) / 1000)}s→${pace.rung}(${pace.load.toFixed(1)})`); if (steps.length > 8) steps.shift(); }
+const gl = view.r.getContext(); let calls = 0;
+function tune(ms) { const l = pace.level; if (!pace.add(ms)) return; if (l !== pace.level) view.ease(pace.level); if (!may.m) keepPace(); steps.push(`${Math.round((last - began) / 1000)}s→${pace.rung}(${pace.load.toFixed(1)})`); if (steps.length > 8) steps.shift(); }
+// Safari chờ chip hình vẽ xong rồi mới gửi khung đi, và trên iPhone khung trước chưa đi thì chưa gọi khung sau. Vẽ ngay trong nhịp là mọi thứ nối đuôi nhau trong 8 mili giây;
+// vẽ sẵn khung kế ngay sau nhịp thì chip hình làm song song, tới nhịp chỉ còn việc đưa lên. wipe: vừa đổi cỡ hình (khung bị xoá trắng) thì phải vẽ liền
+const later = new MessageChannel(); let due = 0, wipe = false, exam = null; later.port1.onmessage = () => { const t = due; due = 0; step(t); };
 function frame(t) {
-  requestAnimationFrame(frame); calls++; if (fit) { fit = false; view.resize(); } const ms = t - last; if (ms <= 0 || mode === 'play' && pace.skip(ms)) return; last = t; if (mode === 'play' && !document.hidden) { began ||= t; tune(ms); if (ms > 30 && ms < 2000 && ms > pace.step * pace.div * 1.7) { const k = (t - began) / 60000 | 0; jolts[k] = (jolts[k] ?? 0) + 1; } } const t0 = performance.now(); const dt = Math.min(0.05, pace.even(ms) / 1000); if (upright.matches) return;
+  requestAnimationFrame(frame); calls++; if (exam) examine(t); if (due) return; if (wipe || exam?.how === 'cũ') { wipe = false; return step(t); } if (exam?.how === 'không vẽ') return; due = t; later.port2.postMessage(0);
+}
+const EXAM = [['mới', 0], ['cũ', 0], ['bớt nét', 3], ['không nút', 0], ['không vẽ', 0]]; // bật số đo thì thử từng cách vẽ vài giây, để biết máy này nghẽn ở đâu
+function examine(t) {
+  const e = exam; if (mode !== 'play' || panel || shoot || document.hidden) { if (e.how && !shoot) document.body.classList.remove('chup'); e.how = ''; return; }
+  if (!e.how) { const [how, level] = EXAM[e.i]; Object.assign(e, { how, t, n: 0, at: 0 }); view.ease(level); wipe = true; document.body.classList.toggle('chup', how === 'không nút'); return; }
+  if (t - e.t < 700) return; if (!e.at) { e.at = t; return; } e.n++; if (t - e.at < 2000) return;
+  e.out.push(`${e.how} ${Math.round(e.n / (t - e.at) * 1000)}`); e.how = ''; document.body.classList.remove('chup'); if (++e.i < EXAM.length) return;
+  tried = e.out.join(' · '); exam = null; view.ease(pace.level); wipe = true; pace.w.length = 0;
+}
+let tried = '';
+function step(t) {
+  if (fit) { fit = false; view.resize(); } const ms = t - last; if (ms <= 0 || mode === 'play' && !exam?.how && pace.skip(ms)) return; last = t; if (mode === 'play' && !document.hidden && !exam?.how) { began ||= t; tune(ms); if (ms > 30 && ms < 2000 && ms > pace.step * pace.div * 1.7) { const k = (t - began) / 60000 | 0; jolts[k] = (jolts[k] ?? 0) + 1; } } const t0 = performance.now(); const dt = Math.min(0.05, pace.even(ms) / 1000); if (upright.matches) return;
   walk(dt); if (place === 'out' || net) roam(dt); for (const c of crew.values()) follow(c, dt); petStep(dt); fishing(dt); bugStep(dt); kiteStep(dt); starStep(dt); raceStep(dt); swimStep(dt); if ((tick += dt) > 0.12) { tick = 0; clock(); target = findTarget(); waves(place === 'in' ? 0.1 : clamp(1.15 - g.isle.land(pl.x, pl.z) / 11, 0.15, 1)); if (mode === 'play') music(hourNow()); }
   const f = fish, text = f ? (f.state === 'show' ? 'Cất đi' : 'Kéo!') : target?.label ?? ''; if (text !== label) { label = text; $('act').textContent = text; $('act').hidden = !text; } if (hot !== (hot = f?.state === 'bite')) $('act').classList.toggle('hot', hot);
   if (shoot?.snap === 2) { shoot.snap = 0; if (pace.level) view.ease(pace.level); }
   if (mode === 'title') view.warm();
   if (shoot?.snap === 1 && pace.level) view.ease(0); // tấm ảnh thì lấy nét nhất
-  view.draw(dt, { mail: g.unread, pl, folk, fish, crew: hall ? [...crew.values()].map((c) => ({ ...c, in: null })) : [...crew.values()], bugs, subs, kite, box, pets: petsHere(), mark: goalSpot(), hour: hourNow(), calm: calm.matches, held: showing ?? fish?.id }); if (shoot?.snap === 1) { develop(); shoot.snap = 2; } if (glass.on) { glass.on = false; if (fences.length < 6) fences.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)); } drawEmotes(); if (stats) stats(ms, performance.now() - t0);
+  view.draw(dt, { mail: g.unread, pl, folk, fish, crew: hall ? [...crew.values()].map((c) => ({ ...c, in: null })) : [...crew.values()], bugs, subs, kite, box, pets: petsHere(), mark: goalSpot(), hour: hourNow(), calm: calm.matches, held: showing ?? fish?.id }); if (shoot?.snap === 1) { develop(); shoot.snap = 2; } gl.flush(); drawEmotes(); if (stats) stats(ms, performance.now() - t0);
 }
 function meter() { // số đo thật của máy, để biết chậm ở đâu
-  const box = $('stats'); box.textContent = 'Đang đo…'; if (box.hidden = !!stats) { stats = null; return; }
+  const box = $('stats'); box.textContent = 'Đang đo…'; if (box.hidden = !!stats) { stats = null; if (exam) { exam = null; document.body.classList.remove('chup'); view.ease(pace.level); wipe = true; } return; } exam = { i: 0, out: [], how: '' };
   let n = 0, sum = 0, top = 0, js = 0;
-  stats = (ms, run) => { n++; sum += ms; top = Math.max(top, ms); js += run; if (sum < 1000) return; box.textContent = `gio-nom-${BAN} · màn ${Math.round(1000 / (pace.step || 16.7))}Hz · ${Math.round(n / sum * 1000)} khung/giây (máy gọi ${Math.round(calls / sum * 1000)}) · chậm nhất ${Math.round(top)}ms · mã ${(js / n).toFixed(1)}ms\nbậc ${pace.rung} · ${canvas.width}×${canvas.height} · đổi: ${steps.join(' ') || 'chưa'}\nhình ra trễ: ${polled ? Math.round(behind / polled * 100) : 0}%\nkhựng từng phút: ${Array.from({ length: Math.min(12, ((last - began) / 60000 | 0) + 1) }, (_, i) => jolts[Math.max(0, ((last - began) / 60000 | 0) - 11) + i] ?? 0).join(' ')}`; n = sum = top = js = polled = behind = calls = 0; };
+  stats = (ms, run) => { n++; sum += ms; top = Math.max(top, ms); js += run; if (sum < 1000) return; box.textContent = `gio-nom-${BAN} · màn ${Math.round(1000 / (pace.step || 16.7))}Hz · ${Math.round(n / sum * 1000)} khung/giây (máy gọi ${Math.round(calls / sum * 1000)})\nchậm nhất ${Math.round(top)}ms · mã ${(js / n).toFixed(1)}ms · bậc ${pace.rung} · ${canvas.width}×${canvas.height} \nđổi: ${steps.join(' ') || 'chưa'}\nthử máy: ${exam ? `đang thử ${exam.i + 1}/${EXAM.length}, cứ đi lại bình thường` : tried}\nkhựng từng phút: ${Array.from({ length: Math.min(12, ((last - began) / 60000 | 0) + 1) }, (_, i) => jolts[Math.max(0, ((last - began) / 60000 | 0) - 11) + i] ?? 0).join(' ')}`; n = sum = top = js = calls = 0; };
 }
 const upright = matchMedia('(orientation: portrait) and (max-width: 700px)');
 setHinh(); sound.on = g.d.sound; sound.music = g.d.music; sound.vol = g.d.vol; view.setPlace('out'); view.toZoom = view.zoom = 1.25; hud(); clock(); if (!g.save()) toast('Trình duyệt đang chặn lưu, tiến trình sẽ mất khi đóng trang.');
