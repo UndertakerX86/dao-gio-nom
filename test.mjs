@@ -88,6 +88,7 @@ for (const a of [...Array(30)].map(() => Math.random() * N | 0)) assert.equal(fi
   };
   const heat = (cool, hot) => (s) => (s < 12 ? cool : hot);
   for (const [hz, cool, hot, most] of [[60, 12, 18, 1], [60, 12, 21, 1], [60, 14, 30, 1], [120, 7, 14, 1], [120, 8, 30, 2], [60, 16, 60, 3]]) { const r = play(hz, heat(cool, hot)); assert(r.log.length > 0 && r.log.length <= most, `${hz}Hz nóng lên ${hot}ms: đổi ${JSON.stringify(r.log)}`); assert(r.log.at(-1)[0] <= 24, 'chỉnh lâu quá ' + JSON.stringify(r.log)); if (hot < 60) assert(r.even < 1, `${hz}Hz ${hot}ms vẫn so le ${r.even.toFixed(1)}ms`); assert(r.ms < (hot < 60 ? 17 : 34)); }
+  { let k = 0; const r = play(60, (s) => (s > 12 && ++k % 15 === 0 ? 40 : 12)); assert(r.log.length > 0, 'cứ 15 khung khựng một cái mà không nhận ra'); }
   assert.deepEqual(play(60, () => 12, 300).log, []); assert.deepEqual(play(120, () => 7, 300).log, []);
   const saver = play(60, () => 9, 120, (s) => (s > 5 ? 33.3 : 0)); assert.equal(saver.p.level, 0, 'tiết kiệm pin thì trả lại độ nét: ' + JSON.stringify(saver.log)); assert(saver.log.length <= 2);
   assert.deepEqual(play(60, () => 9, 60, () => 33.3).log, []);

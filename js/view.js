@@ -25,7 +25,7 @@ export const mid = (b) => [b.x + (b.w - 1) / 2, b.y + (b.h - 1) / 2];
 const U = {uWet:{value:0}, uGloom:{value:0}, uLeaf:{value:new Vector3(1,1,1)}, uStar:{value:new Vector3(0,0,0)}, uHorizon:{value:.45}, uRoom:{value:0}, uAspect:{value:2}, uMist:{value:new Color()}, uGold:{value:0}, uBend: { value: new Vector3(0, 0.018, 0) }, uNoise: { value: null }, uTime: { value: 0 }, uFit: { value: 0 }, uNight: { value: 0 }, uLamp: { value: HOUSES.map((b) => { const [x, y] = mid(b); return new Vector3(x, y + b.h / 2 + 0.7, 1.9); }) } };
 const BEND = `vec4 mvPosition = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
-mvPosition = instanceMatrix * mvPosition;
+mvPosition = instanceMatrix * mvPosition; float low = max(0., uBend.x - 14.5 - instanceMatrix[3].z); mvPosition.y -= .09 * low * low * step(.001, uBend.y); // giống hàm sink, tính ở đây để cây cỏ đứng yên khỏi gửi lại mỗi khung
 #endif
 vec4 wPos = modelMatrix * mvPosition; vW = wPos.xyz;
 float bz = wPos.z - uBend.x; wPos.y -= uBend.y * bz * bz;
@@ -177,7 +177,6 @@ function soft(m, { sway = false, ground = null, skin=false, fit=skin } = {}) {
 // Soi gương: đêm hay chiều thì người vẫn hiện đúng màu da, mắt, vải đang chọn
 const FIT = 'outgoingLight=mix(outgoingLight,albedo*(.80+.30*sunward)+vec3(.012),.88*uFit);';
 const GROUND_HEAD = `uniform sampler2D uMap,uNoise,uPave; varying float vUp; uniform float uTime, uNight; uniform vec3 uLamp[${HOUSES.length}]; varying vec3 vW;
-vec3 hex(int h) { vec3 c = vec3(float((h >> 16) & 255), float((h >> 8) & 255), float(h & 255)) / 255.0; return pow(c, vec3(2.2)); }
 float hsh(vec2 p) { vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float pebble(vec2 p) { vec2 c = floor(p); float r = hsh(c); vec2 o = vec2(hsh(c + 3.1), hsh(c + 7.7)) * 0.5 + 0.25; return step(0.45, r) * (1.-smoothstep(0.12, 0.17, length((fract(p) - o) * vec2(1.0, 1.5)))); }
 float cov(float d, float w) { return smoothstep(-w, w, d); }
@@ -197,6 +196,10 @@ const GROUND = `
   float jitter=(grain-.5)*.012+(brush-.5)*.024+(wash-.5)*.065;
   float land=sd.r, pond=sd.g, path=sd.b;
   float coast=land-2.53+jitter, track=path+jitter+.055;
+  float tide=.13*sin(uTime*.82)+.09*sin(w.x*1.8+w.y*1.5+uTime*.8);
+  float sea=.36+tide-land+.05*(brush-.5), bank=pond+jitter*.5, water=max(pond,sea), wet=cov(water,px+.02), streak=0.;
+  vec3 aqua=vec3(0.), c=vec3(0.);
+  if(wet<1.){ // giữa biển giữa hồ thì khỏi tính cỏ, cát, đường
   vec2 p=w*vec2(3.4,3.7); p.x+=floor(p.y)*.5;
   float id=hsh(floor(p));vec2 f=fract(p)-.5;
   f.y+=f.x*sign(id-.5)*.72;
@@ -206,18 +209,16 @@ const GROUND = `
   grass*=1.+(.28*id-.096)*mark+.045*(grain-.5);
   grass+=vec3(.038,.023,.0)*smoothstep(-.27,.05,track);
   vec3 sand=mix(hex(0xFBCD93),hex(0xFFE9B9),.6*wash+.4*brush);
-  sand*=1.+.12*(grain-.5)-.10*pebble(w*4.);
-  float tide=.13*sin(uTime*.82)+.09*sin(w.x*1.8+w.y*1.5+uTime*.8);
-  float sea=.36+tide-land+.05*(brush-.5);
+  sand*=1.+.12*(grain-.5)-(coast<.1?.10*pebble(w*4.):0.);
+  vec4 pv=texture2D(uPave,(w+.5)/${N}.);
   sand=mix(sand,hex(0xE6B580),smoothstep(-.58,-.37,sea)*.85);
   vec3 dirt=mix(hex(0xEDAF78),hex(0xFFDB9E),.42+.22*wash+.13*brush+.12*grain);
-  dirt*=1.-.065*pebble(w*3.2)+.08*pebble(w*5.4);
-  vec3 c=mix(sand,grass*vec3(.72,.69,.76),cov(coast+.105,px+.04));
+  if(track>-.2||pv.r>0.)dirt*=1.-.065*pebble(w*3.2)+.08*pebble(w*5.4);
+  c=mix(sand,grass*vec3(.72,.69,.76),cov(coast+.105,px+.04));
   c=mix(c,grass,cov(coast,px+.03));
   c=mix(c,dirt,cov(track,px+.037)*smoothstep(.55,1.9,land));
   float steep=smoothstep(.998,.93,vUp); // sườn đồi: cỏ sẫm dần, chỗ dốc lộ chút đất
   c=mix(c,grass*vec3(.74,.80,.70)+vec3(.045,.02,0.)*brush,steep*.72);
-  vec4 pv=texture2D(uPave,(w+.5)/${N}.);
   if(pv.r+pv.g+pv.b+pv.a>.02){ // đường người chơi tự lát
     float s1=smoothstep(.38,.62,pv.r+jitter*3.),s2=cov(pv.g-.5+jitter*.5,.035),s3=cov(pv.b-.5+jitter*.5,.035),s4=cov(pv.a-.5,.03),all=max(max(pv.g,pv.b),pv.a);
     c=mix(c,vec3(.34,.27,.17),.55*smoothstep(.36,.5,all));
@@ -234,12 +235,10 @@ const GROUND = `
     wood*=.62+.38*(1.-smoothstep(.40,.47,abs(fract(wz)-.5)));
     c=mix(c,wood,s4);
   }
-  float bank=pond+jitter*.5;
   c=mix(c,hex(0x458753),cov(bank+.51,px+.08));
   c=mix(c,hex(0xC68551),cov(bank+.35,px+.02));
   c=mix(c,hex(0xEFC783),cov(bank+.22,px+.04));
-  float water=max(pond,sea);
-  float wet=cov(water,px+.02),streak=0.; vec3 aqua=vec3(0.);
+  }
   if(wet>0.){ // chỗ khô thì khỏi tính nước
   float t=uTime*.65;
   vec2 r=w*vec2(1.15,4.2);r.y+=.5*sin(w.x*3.+t);
@@ -261,7 +260,7 @@ const GROUND = `
     c+=uWet*(1.-ph)*(1.-smoothstep(.012,.05,ring))*(.30*wet+.09*cov(track,.05)*(1.-wet));
   }
   diffuseColor.rgb=c;
-`;
+`.replace(/hex\(0x(\w+)\)/g, (_, h) => `vec3(${[0, 2, 4].map((i) => ((parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2).toFixed(5))})`);
 const GROUND_LIGHT=`
   outgoingLight*=mix(vec3(1.),vec3(.67,.73,1.1),uNight);
   outgoingLight+=uGold*(1.-wet)*(vec3(.056,.067,.088)+c*vec3(.09,.106,.225));
@@ -288,6 +287,7 @@ function rainMesh(n = 420) { // cả cơn mưa là một lần vẽ: hạt mưa 
     s.fragmentShader = 'varying float vA; void main(){ if(vA<.01)discard; gl_FragColor=vec4(.84,.93,1.,vA); }'; };
   const m = new Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 6; return m;
 }
+const SLACK = 1.2; // đi quá chừng này mới lọc lại xem vật nào lọt khung hình
 const FAR = 14.5; let farZ = -99; // quá mốc này đồ vật chìm dần xuống sau đường chân trời, nên đi tới đâu là nhô lên từ từ tới đó
 const sink = (z) => { const d = farZ - z; return d > 0 ? -.09 * d * d : 0; };
 // Màu trời và nắng theo giờ thật: [giờ, trời trên, chân trời, nắng, sức nắng, nền trên, nền dưới, sức nền, đêm]
@@ -312,9 +312,8 @@ export class View {
     this.focus = { x: 0, z: 0 }; this.side = 0; this.toSide = 0; this.bits = []; this.t = 0; this.zoom = 1; this.toZoom = 1; this.close = 0; this.toClose = 0; this.lift = 0; this.toLift = 0; this.shaken = new Map();
     this.r.shadowMap.enabled=true; this.r.shadowMap.type=PCFShadowMap;
     const sun=this.out.sun, sh=sun.shadow;
-    sun.castShadow=true; this.out.add(sun.target); sh.autoUpdate=false; this.cast0={x:1e9,z:0}; // bóng của nhà, cây, đá đứng yên nên chỉ vẽ lại khi đã đi một đoạn; người và thú dùng vệt bóng riêng (lean)
-    sh.camera.layers.enable(1);sh.mapSize.set(1280,1024); sh.radius=5; sh.normalBias=.025; sh.bias=-.0004;
-    Object.assign(sh.camera,{left:-12.5,right:12.5,top:10,bottom:-10,near:.5,far:44});sh.camera.updateProjectionMatrix();
+    sun.castShadow=true; this.out.add(sun.target); sh.autoUpdate=false; this.cast0=NaN; // bóng của nhà, cây, đá đứng yên: vẽ một lần cho cả đảo, chỉ vẽ lại khi đảo đổi; người và thú dùng vệt bóng riêng (lean)
+    sh.camera.layers.enable(1);sh.mapSize.set(2560,2048); sh.radius=4; sh.normalBias=.025; sh.bias=-.0003;
     this.outdoor(); this.indoor(); this.people();
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.resize();
@@ -328,14 +327,14 @@ export class View {
   }
   cast(m) { m.updateMatrixWorld(true); m.traverse((o) => { const s = o.userData.shadow; if (s) { s.visible = m.visible; flat(s.matrix).multiply(o.matrixWorld); } }); }
 
-  batch(parts, max, { room=false,shadow = true, mat = this.mat, shaded = true } = {}) {
+  batch(parts, max, { room=false,shadow = true, mat = this.mat, shaded = true, bent = true } = {}) {
     const mesh = new InstancedMesh(make(parts), mat, max), a = mesh.instanceMatrix.array; mesh.instanceMatrix.setUsage(DynamicDrawUsage); mesh.frustumCulled = false; mesh.count = 0; (room?this.in:this.out).add(mesh);
     mesh.castShadow=shadow; mesh.receiveShadow=shaded;
     const b = {
       n: 0, top: 0, dirty: true, mesh,
       put(x, y, z, s = 1, yaw = 0, sy = s, tilt = 0, depth=s) { // tilt: nghiêng quanh trục z khi rung cây
         if (b.n >= max) return; const i = b.n++ * 16, c = Math.cos(yaw), q = Math.sin(yaw);
-        V16[0] = s * c; V16[2] = -s * q; V16[4] = sy * tilt; V16[5] = sy; V16[8] = depth * q; V16[10] = depth * c; V16[12] = x; V16[13] = room ? y : y + sink(z); V16[14] = z;
+        V16[0] = s * c; V16[2] = -s * q; V16[4] = sy * tilt; V16[5] = sy; V16[8] = depth * q; V16[10] = depth * c; V16[12] = x; V16[13] = room || bent ? y : y + sink(z); V16[14] = z;
         for (let k = 0; k < 16; k++) if (a[i + k] !== V16[k]) { a[i + k] = V16[k]; b.dirty = true; }
       },
       end() { mesh.count = b.n; mesh.visible = b.n > 0; if (b.n > b.top) b.top = b.n; if (b.dirty) { b.dirty = false; const m = mesh.instanceMatrix; m.clearUpdateRanges(); m.addUpdateRange(0, b.top * 16); m.needsUpdate = true; } b.n = 0; }, // cây cỏ đứng yên thì không gửi lại cho chip hình
@@ -369,7 +368,8 @@ export class View {
       this.deco[key]=this.batch([parts],key==="fern"?500:180,{shadow:cast,mat:['banana','bamboo','fern','bush','reeds'].includes(key)?this.leafy:this.mat});
     }
     this.tree=this.batch(TREES[2],140,{mat:this.leafy,shadow:false,shaded:false});
-    this.treeShadow=this.batch(MISC.puff,180);
+    this.lee=this.batch([patch],90,{mat:this.ao.mesh.material,shadow:false}); // vệt dưới chân thứ biết đi, để riêng cho phần đứng yên khỏi gửi lại
+    this.treeShadow=this.batch(MISC.puff,400);
     this.treeShadow.mesh.layers.set(1);
     this.fruit = Object.fromEntries(Object.keys(ITEMS).filter((id) => ITEMS[id].kind === 'fruit').map((k) => [k, this.batch(NATURE[k], 420, { shadow: false })]));
     this.flower = Object.fromEntries(Object.entries(FLOWERS).map(([k, v]) => [k, this.batch(v, 140, { mat: this.leafy,shadow:false })]));
@@ -387,17 +387,17 @@ export class View {
       return {b,z,x,m,w};
     };
     const houses = this.g.isle.houses; if (!houses.length) for (const v of U.uLamp.value) v.set(-99, -99, 0);
-    this.build = houses.filter((b) => !PLOTS.includes(b.id)).map((b) => this.raise(b, BUILD[b.id])); this.spark = ['#FF6B6B', '#FFD45E', '#7FD8FF', '#C79BFF', '#FFFFFF'].map((c) => this.batch([O(c, 1, 1, 1, 0, 0, 0, null, 1, 6, 4)], 70, { shadow: false, mat: new MeshBasicMaterial({ color: c, fog: false }) }));
+    this.build = houses.filter((b) => !PLOTS.includes(b.id)).map((b) => this.raise(b, BUILD[b.id])); this.spark = ['#FF6B6B', '#FFD45E', '#7FD8FF', '#C79BFF', '#FFFFFF'].map((c) => this.batch([O(c, 1, 1, 1, 0, 0, 0, null, 1, 6, 4)], 70, { shadow: false, bent: false, mat: new MeshBasicMaterial({ color: c, fog: false }) }));
     this.near=(x,z,r=.8,h=1.2)=>{ // có chạm khung hình không: hình trụ bán kính r, cao h, tính cả độ cong mặt đất
-      if(!this.eye)return false; // chưa vẽ khung nào
-      const e=this.eye,dz=z-this.focus.z,y=sink(z)-U.uBend.value.y*dz*dz;
-      if(h+sink(z)<-.05)return false;
+      if(this.baking)return true; if(!this.eye)return false; // chưa vẽ khung nào
+      const e=this.eye,dz=z-e.fz,d=Math.max(0,e.fz-FAR-z),y=-.09*d*d-U.uBend.value.y*dz*dz,d1=Math.max(0,d-SLACK); r+=SLACK+.2;
+      if(h-.09*d1*d1<-.05)return false;
       const Y=y-e.y,Z=z-e.z,far=-(Y*e.s+Z*e.c)*e.t,q=far*e.a;
-      if(far<=0||Math.abs(x-this.focus.x-e.mx*q)>q+r*1.15)return false;
+      if(far<=0||Math.abs(x-e.fx-e.mx*q)>q+r*1.15)return false;
       return Y*e.c-Z*e.s-r*.6<(1-e.my)*far && (Y+h)*e.c-Z*e.s+r*.6>(-1-e.my)*(far-h*e.s*e.t);
     };
     this.contact=(x,z,w,d=w,y=0)=>this.ao.put(x,.016+y,z,w,0,1,0,d);
-    this.lean=(x,z,k=1,y=0)=>{this.ao.put(x,.016+y,z,.46*k,0,1,0,.40*k);this.ao.put(x+.34*k,.018+y,z-.20*k,.74*k,.54,1,0,.37*k);}; // vệt bóng đổ theo hướng nắng
+    this.lean=(x,z,k=1,y=0)=>{this.lee.put(x,.016+y,z,.46*k,0,1,0,.40*k);this.lee.put(x+.34*k,.018+y,z-.20*k,.74*k,.54,1,0,.37*k);}; // vệt bóng đổ theo hướng nắng
     const r = rng(this.g.d.seed + 5); this.tufts = [];
     for (let i = 0; i < 900 && this.tufts.length < 82; i++) { const x = r() * N, z = r() * N; if (land(x, z) > 2.9 && path(x, z) < -0.25 && pond(x, z) < -0.6 && this.g.isGrass(Math.round(x), Math.round(z))) this.tufts.push([x, z, r() * 6, 0.72 + r() * .38]); }
 
@@ -640,6 +640,13 @@ export class View {
     return t<=80?[o.x+d.x*t,o.z+d.z*t]:null;
   }
 
+  sunlight() { // ngắm đèn nắng cho vừa khít cả đảo
+    const sun=this.out.sun, sh=sun.shadow, S=V5.set(-10,14-8*U.uGold.value,6).normalize(), q=Math.hypot(S.x,S.z), R=[S.z/q,0,-S.x/q], T=[-S.x*S.y/q,q,-S.z*S.y/q], A=[S.x,S.y,S.z], lo=[1e9,1e9,1e9], hi=[-1e9,-1e9,-1e9], {tile}=this.g.isle;
+    for(let i=0;i<tile.length;i++)if(tile[i]>0)for(const y of [0,4])[R,T,A].forEach((w,k)=>{const v=(i%N)*w[0]+y*w[1]+((i/N)|0)*w[2];lo[k]=Math.min(lo[k],v);hi[k]=Math.max(hi[k],v);});
+    const m=[0,1].map((k)=>(lo[k]+hi[k])/2), w=(hi[0]-lo[0])/2+2.5, h=(hi[1]-lo[1])/2+2.5;
+    sun.target.position.set(m[0]*R[0]+m[1]*T[0],m[1]*T[1],m[0]*R[2]+m[1]*T[2]);sun.position.copy(sun.target.position).addScaledVector(S,hi[2]+4);
+    Object.assign(sh.camera,{left:-w,right:w,top:h,bottom:-h,near:.5,far:hi[2]-lo[2]+8});sh.camera.updateProjectionMatrix();sh.needsUpdate=true;
+  }
   light(hour) {
     let i = 0; while (SKY[i + 1][0] < hour) i++; const a = SKY[i], b = SKY[i + 1], k = (hour - a[0]) / (b[0] - a[0]), c = (n) => CA.set(a[n]).lerp(CB.set(b[n]), k), night = lerp(a[8], b[8], k);
     const gray = this.gloom; U.uGloom.value = gray; const top = c(1).clone().lerp(CB.set('#8299AB').lerp(CD.set('#141A33'), night), gray * .85), low = c(2).clone().lerp(CB.set('#B9C8CF').lerp(CD.set('#262F52'), night), gray * .85), s = this.sky.geometry.attributes.color; for (let j = 0; j < 4; j++) (j < 2 ? top : low).toArray(s.array, j * 3); s.needsUpdate = true; this.r.setClearColor(this.place === 'in' ? '#2A2233' : low, 1);
@@ -667,18 +674,16 @@ export class View {
     for (const [a, to] of [['x', tx], ['z', tz]]) { const q = 'to' + a, v = this.jump || !dt ? 0 : (to - (this.focus[q] ?? to)) / dt * .16; this.focus[a] = this.jump ? to : to - v + (this.focus[a] - (this.focus[q] ?? to) + v) * (1 - k); this.focus[q] = to; } this.tall = this.jump ? tall : lerp(this.tall, tall, ease(dt, 0.2)); const dist = this.tall / 2 / tan, a = pitch * Math.PI / 180; this.jump = false;
     cam.position.set(this.focus.x, ty + Math.sin(a) * dist, this.focus.z + Math.cos(a) * dist); cam.lookAt(this.focus.x, ty, this.focus.z);
     cam.setViewOffset(this.w, this.h, this.side * this.w / 2, (this.lift = this.jump ? this.toLift : lerp(this.lift, this.toLift, ease(dt, 0.12))) * this.h, this.w, this.h); cam.updateMatrixWorld(); U.uFit.value = n; U.uBend.value.z=this.focus.x; U.uBend.value.x = this.focus.z; U.uBend.value.y = inside ? 0 : 0.0148;
-    farZ=this.focus.z-FAR; this.eye={y:cam.position.y,z:cam.position.z,s:Math.sin(a),c:Math.cos(a),t:tan,a:aspect,mx:this.side,my:this.lift*2};
+    farZ=this.focus.z-FAR; const e0=this.eye,e1={fx:this.focus.x,fz:this.focus.z,y:cam.position.y,z:cam.position.z,s:Math.sin(a),c:Math.cos(a),t:tan,a:aspect,mx:this.side,my:this.lift*2};
+    if(!e0||Math.abs(e0.fx-e1.fx)>SLACK||Math.abs(e0.fz-e1.fz)>SLACK||Math.abs(e0.y-e1.y)>.3||Math.abs(e0.z-e0.fz-e1.z+e1.fz)>.3||Math.abs(e0.mx-e1.mx)>.02||Math.abs(e0.my-e1.my)>.02||e0.a!==aspect)this.eye=e1;
 
     if(!inside){
       const z=cam.position.z-this.focus.z;
       const tangent=z-Math.sqrt(z*z+(cam.position.y+.2)/U.uBend.value.y);
       U.uHorizon.value=V3.set(this.focus.x,-.2-U.uBend.value.y*tangent*tangent,this.focus.z+tangent).project(cam).y;
     }
-    const sun=this.out.sun, S=V5.set(-10,14-8*U.uGold.value,6), n0=S.length(), flatS=Math.hypot(S.x,S.z), R=[S.z/flatS,0,-S.x/flatS], T=[-S.x*S.y/flatS/n0,flatS/n0,-S.z*S.y/flatS/n0], snap=(q,d)=>Math.round(q/d)*d;
-    const X=this.focus.x,Z=this.focus.z-1.5,u=snap(X*R[0]+Z*R[2],25/1280)-(X*R[0]+Z*R[2]),v=snap(X*T[0]+Z*T[2],20/1024)-(X*T[0]+Z*T[2]); // nhích đúng từng điểm ảnh của bóng để mép bóng không lăn tăn khi đi
-    sun.target.position.set(X+u*R[0]+v*T[0],v*T[1],Z+u*R[2]+v*T[2]);sun.position.copy(sun.target.position).add(S);
-    const c0=this.cast0,sig=this.g.d.plants.length*7+U.uGold.value+(this.g.rev??0)*99;
-    if(!inside&&sun.shadow.intensity&&(Math.hypot(X-c0.x,Z-c0.z)>.7||c0.sig!==sig)){c0.x=X;c0.z=Z;c0.sig=sig;sun.shadow.needsUpdate=true;}
+    const hold=this.holding, sig=this.g.d.plants.length*7+U.uGold.value+(this.g.rev??0)*99+(this.trees??0)*1e4+(hold?hold.x+hold.y*50+hold.r*.1:0)*1e7;
+    this.baking=!inside&&this.out.sun.shadow.intensity>0&&this.cast0!==sig; if(this.baking){this.cast0=sig;this.sunlight();}
     if (this.flag) this.flag.visible = !!s.mail; this.ghost.visible = !pl.swim; this.drawPerson(this.pl, pl, dt, s.fish, !!this.heldMesh, s.calm);
     for (const p of s.crew ?? []) { // bạn cùng chơi
       let m = this.crew.get(p.id); if (!m) this.crew.set(p.id, m = new Group()); this.dress(p.look, m); const sc = inside ? this.in : this.out; if (m.parent !== sc) sc.add(m);
@@ -766,7 +771,7 @@ export class View {
     }
 
 
-    let markerHeight=0;
+    let markerHeight=0, trees=0;
     for(const p of g.d.plants){ // mỗi loại chỉ một mẫu, xa gần như nhau, nên không bao giờ thấy cây đổi hình
       const st=g.stage(p), tree=isTree(p), up=g.hills?g.high(p.x,p.y):0;
       if(!tree||st<2){
@@ -776,7 +781,7 @@ export class View {
         continue;
       }
       const grow=.99+((p.x*13+p.y*7)%7)*.042;
-      if(near(p.x,p.y,4,3.4))this.treeShadow.put(p.x,1.59*grow+up,p.y,2.1*grow,0,1.65*grow); // cây ngoài màn vẫn đổ bóng vào trong
+      trees++; if(this.baking)this.treeShadow.put(p.x,1.59*grow+up,p.y,2.1*grow,0,1.65*grow); 
       if(!near(p.x,p.y,1.6,3.4))continue;
       ao(p.x,p.y,.77,.77,up);
       const q=this.shaken.get(p)??0, tilt=q&&!s.calm?Math.sin(q*34)*.10*q:0;
@@ -784,9 +789,10 @@ export class View {
       this.tree.put(p.x,up,p.y,grow,Math.sin(p.x*3+p.y*5)*.43,grow,tilt);
       if(st===3)for(const [a,h,d] of FRUIT)this.fruit[p.id].put(p.x+(a+tilt*h)*grow,h*grow+up,p.y+d*grow,1.52*grow);
     }
+    this.trees=trees;
     for (const [p, q] of this.shaken) q - dt > 0 ? this.shaken.set(p, q - dt) : this.shaken.delete(p);
     for(const [x,z] of g.isle.palms){
-      if(near(x,z,5,3))this.treeShadow.put(x+.16,2.25,z,2.35,0,1.13);
+      if(this.baking)this.treeShadow.put(x+.16,2.25,z,2.35,0,1.13);
       if(!near(x,z,2.6,3))continue;
       ao(x,z,.55);
       this.nat.palm.put(x,0,z,1.15,(x*5+z)%6);
@@ -842,7 +848,7 @@ export class View {
   }
   iconAt(id) { const i = ICONS.indexOf(id); return `background-size:800% ${ROWS * 100}%;background-position:${i % 8 / 7 * 100}% ${(i / 8 | 0) / Math.max(1, ROWS - 1) * 100}%`; }
 }
-export const HALL = [0, 1, 2, 3, 4, 5, 6, 7].map((x) => [x, 0]).concat([[0, 2], [1, 2], [6, 2], [7, 2]]), GUIDE = [1, 4], NEXT = [7, 4]; // chỗ đặt hiện vật, chỗ Cụ Rùa đứng, lối sang phòng kế
+export const HALL = [0, 1, 2, 3, 4, 5, 6, 7].map((x) => [x, 0]).concat([[0, 2], [1, 2], [6, 2], [7, 2]]), GUIDE = [1, 4], NEXT = [7, 4]; // chỗ đặt hiện vật, chỗ Professor Moss đứng, lối sang phòng kế
 const STILL = { state: 'wait', t: 9, pull: 0, dip: 0 };
 function act(g, p, dt, calm) { // tư thế biểu cảm, chồng lên dáng đứng
   const e = p.emote; e.q = (e.q ?? 0) + dt; const q = calm ? 1.57 / 7 : e.q, k = Math.min(1, e.q / .18), [r, l] = g.arms, arm = (a, x, z) => { a.rotation.x = lerp(a.rotation.x, x, k); a.rotation.z = lerp(a.rotation.z, a.s * z, k); }, both = (x, z) => { arm(r, x, z); arm(l, x, z); }, b = g.body;
