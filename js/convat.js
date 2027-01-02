@@ -1,7 +1,8 @@
 // Cá, bọ, sinh vật biển, dân đảo, khách ghé, thú nuôi dựng bằng Blender (xem blender/). Mỗi con chỉ được bung ra lúc cần vẽ.
 import { CON } from './luoi.js';
 import { NGUOI } from './nguoi.js';
-import { of } from './data.js';
+import { MON as LUOI } from './mon.js';
+import { of, ITEMS } from './data.js';
 const lin = Array.from({ length: 128 }, (_, i) => { const c = i / 127; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; });
 const so = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255), ra = (v) => (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
 function to(k, c1, c2 = c1) { // đồ của người chơi đổi màu được: kênh đỏ là độ sáng, lục chia đỏ là phần màu một, còn lại màu hai
@@ -23,7 +24,12 @@ function con(s, han, mau) { // han: gộp pháp tuyến các đỉnh trùng ch�
   for (let e = 0; e < n.length; e += 3) { const l = Math.hypot(n[e], n[e + 1], n[e + 2]) || 1; n[e] /= l; n[e + 1] /= l; n[e + 2] /= l; }
   return { p, n, k, i };
 }
-const lazy = (ids, f = (id) => con(CON[id])) => Object.defineProperties({}, Object.fromEntries(ids.map((id) => [id, { enumerable: true, get: () => f(id) }])));
+export const lazy = (ids, f = (id) => con(CON[id])) => Object.defineProperties({}, Object.fromEntries(ids.map((id) => [id, { enumerable: true, get: () => f(id) }])));
+// Đồ vật: mỗi khối tên "món/gN", N là kiểu bề mặt (xem blender/mon.py), đổi sang số mà bộ tô màu trong view.js hiểu
+const BE = { 3: 3, 5: 5, 6: 6, 7: 7, 8: 2, 9: 8 }, KHOI = {}; for (const k of Object.keys(LUOI)) (KHOI[k.split('/')[0]] ??= []).push(k);
+export const mon = (id) => KHOI[id].map((k) => Object.assign(con(LUOI[k]), { finish: BE[k.at(-1)] ?? 0 }));
+const TEN = { tre: 'mtre', oc: 'moc', so: 'mso', sao: 'msao' }; // trong Blender mấy tên này đã là tên đồ nghề
+export const MON = lazy(Object.keys(ITEMS).filter((id) => KHOI[TEN[id] ?? id]), (id) => mon(TEN[id] ?? id)), TOOLS = lazy(['vot', 'xeng', 'bua'], (id) => mon('t' + id));
 export const FISH = lazy(of('fish')), BUGS = lazy(of('bug')), SEA = lazy(of('lan'));
 // Dân đảo và khách: dau, mu (bỏ ra khi được tặng mũ), mat (chớp được), than (tay, đuôi), ao (cởi ra khi được tặng áo), ct và cp (chân hai bên)
 export const nhom = (id, ten, o, ...mau) => NGUOI[`${id}/${ten}`] ? [Object.assign(con(NGUOI[`${id}/${ten}`], true, mau[0] && mau), o)] : [];
