@@ -1,3 +1,4 @@
+import { t, table } from './tieng.js';
 // Thư trong hòm trước nhà. ke: thư thường, di: gửi về sau khi dọn đi, dap: đáp lại thư của người chơi
 export const THU = {
   co: { ke: ['Bà dọn kho thấy món này, để không cũng uổng. Con cầm lấy xài nghen.', 'Bữa nay vắng khách, bà ngồi viết thư cho vui. Con nhớ ăn cơm đúng bữa đó.', 'Hồi xưa bà cũng nhận thư vầy nè, đọc đi đọc lại tới rách giấy. Giờ tới phiên bà gởi cho con.'],
@@ -21,5 +22,7 @@ export const THU = {
   lua: { ke: ['Báo cáo sếp! Hôm nay em chạy mười hai vòng đảo, không rớt hạt lúa nào!', 'Em gom được chút đỉnh nè sếp. Đếm tám lần rồi, đủ á!', 'Sếp ơi em viết chữ to cho sếp dễ đọc. Mà to quá nên hết giấy rồ'],
     dap: 'Em nhận thư sếp rồi! Em đọc xong em chạy thêm ba vòng vì mừng quá!', di: 'Em tới nơi rồi sếp! Ở đây em cũng khoe sếp của em là giỏi nhất. Ai cũng ghen tị á!' },
 };
-export const CHAO = 'Chào con tới đảo. Cái hòm thư này từ nay là của con, ai nhớ con thì người ta viết. Bà gởi kèm gói hạt cúc trắng. Trồng sát bên hoa màu khác, sáng hôm sau coi có gì lạ không nghen.';
+export const CHAO = t`Chào con tới đảo. Cái hòm thư này từ nay là của con, ai nhớ con thì người ta viết. Bà gởi kèm gói hạt cúc trắng. Trồng sát bên hoa màu khác, sáng hôm sau coi có gì lạ không nghen.`;
 export const DAP = ['Cảm ơn nhiều!', 'Mai gặp nha!', 'Nhớ bạn ghê!'];
+
+table(THU); table(DAP);

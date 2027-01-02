@@ -1,3 +1,4 @@
+import { t, table } from './tieng.js';
 // Cốt truyện năm chương, những thứ mở dần và số sao của đảo. Không đụng tới hình nên chạy thử được bằng node.
 import { ITEMS, of } from './data.js';
 import { isTree } from './yard.js';
@@ -57,13 +58,13 @@ const NEED = { ben: (t) => t.c > 2 || t.n.gop2, che: (t) => t.c > 1, nha: (t) =>
 export function stars(g) { // năm mặt của hòn đảo, mỗi mặt 0..1, cộng theo trọng số ra số sao
   const n = blooms(g), kinds = new Set(sanOf(g).map((f) => f.id)).size, trees = g.d.plants.filter((p) => isTree(p) && g.stage(p) > 1).length, near = g.folks.reduce((s, v) => s + g.d.folk[v.id].lv, 0), cap = (v, top) => Math.min(1, v / top);
   const parts = [
-    { k: 'hoa', name: 'Hoa', at: n, top: 30, w: 20, tip: 'Trồng thêm hoa. Hai bụi khác màu sát nhau còn đẻ ra màu mới.' },
-    { k: 'cay', name: 'Cây lớn', at: trees, top: 14, w: 10, tip: 'Trồng thêm vài cây ăn quả.' },
-    { k: 'do', name: 'Đồ ngoài vườn', at: sanOf(g).length, top: 24, w: 20, tip: 'Bày thêm đồ ngoài vườn cho đỡ trống.' },
-    { k: 'loai', name: 'Nhiều kiểu đồ', at: kinds, top: 10, w: 10, tip: 'Bày nhiều kiểu khác nhau, đừng một món lặp hoài.' },
-    { k: 'duong', name: 'Đường lát', at: paved(g), top: 40, w: 15, tip: 'Lát đường nối các nhà cho dễ đi.' },
-    { k: 'dan', name: 'Hàng xóm', at: g.homes.filter((h) => h.id).length, top: 6, w: 15, tip: 'Cắm thêm Biển mời hàng xóm.' },
-    { k: 'than', name: 'Tình làng xóm', at: near, top: 12, w: 10, tip: 'Trò chuyện và tặng quà mỗi ngày cho thân hơn.' },
+    { k: 'hoa', name: t`Hoa`, at: n, top: 30, w: 20, tip: t`Trồng thêm hoa. Hai bụi khác màu sát nhau còn đẻ ra màu mới.` },
+    { k: 'cay', name: t`Cây lớn`, at: trees, top: 14, w: 10, tip: t`Trồng thêm vài cây ăn quả.` },
+    { k: 'do', name: t`Đồ ngoài vườn`, at: sanOf(g).length, top: 24, w: 20, tip: t`Bày thêm đồ ngoài vườn cho đỡ trống.` },
+    { k: 'loai', name: t`Nhiều kiểu đồ`, at: kinds, top: 10, w: 10, tip: t`Bày nhiều kiểu khác nhau, đừng một món lặp hoài.` },
+    { k: 'duong', name: t`Đường lát`, at: paved(g), top: 40, w: 15, tip: t`Lát đường nối các nhà cho dễ đi.` },
+    { k: 'dan', name: t`Hàng xóm`, at: g.homes.filter((h) => h.id).length, top: 6, w: 15, tip: t`Cắm thêm Biển mời hàng xóm.` },
+    { k: 'than', name: t`Tình làng xóm`, at: near, top: 12, w: 10, tip: t`Trò chuyện và tặng quà mỗi ngày cho thân hơn.` },
   ].map((p) => ({ ...p, v: cap(p.at, p.top) })), pts = Math.round(parts.reduce((s, p) => s + p.v * p.w, 0));
   return { pts, n: 1 + [40, 58, 75, 92].filter((m) => pts >= m).length, next: [40, 58, 75, 92].find((m) => pts < m) ?? null, parts, tip: parts.reduce((a, b) => ((1 - b.v) * b.w > (1 - a.v) * a.w ? b : a)).tip };
 }
@@ -78,7 +79,7 @@ export const Story = { // trộn vào Game
   can(k) { return this.guest || this.d.tr.mo || !!NEED[k](this.d.tr); },
   get chapter() { return STORY[this.d.tr.c - 1] ?? null; },
   get steps() { return (this.chapter?.steps ?? []).map((s) => { const n = s.n ?? 1, at = Math.min(n, s.at(this)), paid = s.give && !(this.d.tr.n[s.k] || (s.k === 'gop2' && this.d.tr.mo)); return { ...s, n, at: paid ? at : s.give ? n : at, ok: !paid && (s.give || at >= n), ready: paid && at >= n }; }); },
-  get goal() { if (this.chapter && this.d.tr.nghe < this.d.tr.c) return { k: 'nghe', text: 'Tới gặp Granny Heron', how: '', n: 1, at: 0 }; const L = this.steps.filter((s) => !s.ok); return L.find((s) => !s.wait) ?? L[0] ?? null; },
+  get goal() { if (this.chapter && this.d.tr.nghe < this.d.tr.c) return { k: 'nghe', text: t`Tới gặp Granny Heron`, how: '', n: 1, at: 0 }; const L = this.steps.filter((s) => !s.ok); return L.find((s) => !s.wait) ?? L[0] ?? null; },
   tick(k, n = 1) { if (this.d.tr.c <= STORY.length) this.d.tr.n[k] = Math.min(1e6, (this.d.tr.n[k] ?? 0) + n); },
   gop() { // góp đủ đồ cho việc chung của chương
     const s = this.steps.find((s) => s.give && s.ready); if (!s) return false; for (let [k, n] of Object.entries(s.k === 'gop2' ? DOCK : FOOD)) for (const id of ITEMS[k] ? [k] : of(k).sort((a, b) => ITEMS[a].price - ITEMS[b].price)) { const m = Math.min(n, this.has(id)); if (m) this.take(id, m); n -= m; }
@@ -94,3 +95,5 @@ export const Story = { // trộn vào Game
   },
   starUp() { const n = stars(this).n; if (this.guest || n <= this.d.tr.sao) return null; let coins = 0; while (this.d.tr.sao < n) coins += STAR_PRIZE[++this.d.tr.sao]; this.d.coins += coins; this.save(); return { n, coins }; },
 };
+
+table(STORY, 'name open close'); for (const s of STORY) table(s.steps, 'text how');

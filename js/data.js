@@ -1,3 +1,4 @@
+import { t, table } from './tieng.js';
 // Mọi món đồ, dân đảo và câu thoại. Giá là giá bán lại cho tiệm; đồ mua có thêm `buy`. Lời trò chuyện nằm ở talk.js.
 import { TRANH, fakes } from './tranh.js';
 const list = {
@@ -389,8 +390,9 @@ const list = {
   taigau: { name: 'Bờm tai gấu', kind: 'wear', slot: 'mu' },
   taichuot: { name: 'Bờm tai chuột', kind: 'wear', slot: 'mu' },
 };
-for (const [id, t] of Object.entries(TRANH)) list[id] = { name: `Tranh “${t.name}”`, kind: 'tranh', price: 900, note: t.note, soi: t.soi, by: t.by };
-for (const id of fakes) list['gia_' + id] = { name: `Tranh chép “${TRANH[id].name}”`, kind: 'furn', s: [1, 1], price: 20, gia: id };
+table(list, 'name note');
+for (const [id, art] of Object.entries(TRANH)) list[id] = { name: t`Tranh “${art.name}”`, kind: 'tranh', price: 900, note: art.note, soi: art.soi, by: art.by };
+for (const id of fakes) list['gia_' + id] = { name: t`Tranh chép “${TRANH[id].name}”`, kind: 'furn', s: [1, 1], price: 20, gia: id };
 for (const it of Object.values(list)) it.price ??= Math.floor((it.buy ?? 0) / 4);
 export const SLOTS = { mu: 'Nón mũ', ao: 'Áo', quan: 'Quần', phu: 'Phụ kiện' }; // mu và phu có thể để trống
 export const ITEMS = list;
@@ -465,3 +467,5 @@ export const TASKS = {
   dive: { n: [1, 3], pay: 110, xp: 9, text: 'Lặn biển bắt {n} con' }, bug: { n: [2, 4], pay: 70, xp: 7, text: 'Bắt {n} con bọ' }, dig: { n: [1, 3], pay: 90, xp: 9, text: 'Đào {n} chỗ có dấu chéo' }, rock: { n: [3, 6], pay: 25, xp: 3, text: 'Gõ đá {n} lần' }, craft: { n: [1, 1], pay: 160, xp: 16, text: 'Tự chế một món đồ' },
 };
 export const XP = { shake: 1, fish: 4, shell: 2, chat: 3, gift: 5, help: 10, care: 4, bug: 4, dive: 5, dig: 5, rock: 1, craft: 6 };
+
+table(SLOTS); table(SHOW); table(FOLK, 'hi night ask'); table(EMOTES, 'name face re'); table(PHRASES); table(PETS, 'name call cry'); table(TASKS, 'text');

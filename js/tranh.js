@@ -1,3 +1,4 @@
+import { t, table } from './tieng.js';
 // Tranh trong bảo tàng, tự vẽ bằng hình phẳng. Khung vẽ rộng 100, cao 72, tâm ở giữa, y hướng lên.
 // Hình: E(màu, x, y, rx, ry, xoay) bầu dục, R(màu, x, y, rộng, cao, xoay) chữ nhật, P(màu, x1, y1, x2, y2…) đa giác lồi.
 // S(thật, giả) là chỗ hai bản khác nhau; note là lời ghi của bảo tàng, soi là cách nhận ra bản thật.
@@ -37,4 +38,6 @@ export const TRANH = {
 // các hình của một bức, trải phẳng theo thứ tự vẽ
 export const shapes = (id, gia = false) => { const pick = (v) => (v?.that !== undefined ? v[gia ? 'gia' : 'that'] : v), flat = (v) => (v = pick(v), Array.isArray(v) ? v.flatMap(flat) : [{ c: pick(v.c), p: v.p }]); return flat(TRANH[id].ve); };
 export const fakes = Object.keys(TRANH).filter((id) => TRANH[id].soi);
-export const svg = (id, gia) => `<svg viewBox="-50 -36 100 72" role="img" aria-label="Tranh ${TRANH[id].name}">${shapes(id, gia).map(({ c, p }) => `<path fill="${c}" d="M${p.map(([x, y]) => `${+x.toFixed(1)} ${+(-y).toFixed(1)}`).join('L')}Z"/>`).join('')}</svg>`;
+export const svg = (id, gia) => `<svg viewBox="-50 -36 100 72" role="img" aria-label="${t`Tranh ${TRANH[id].name}`}">${shapes(id, gia).map(({ c, p }) => `<path fill="${c}" d="M${p.map(([x, y]) => `${+x.toFixed(1)} ${+(-y).toFixed(1)}`).join('L')}Z"/>`).join('')}</svg>`;
+
+table(TRANH, 'name by note soi');

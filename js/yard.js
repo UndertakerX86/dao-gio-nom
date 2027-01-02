@@ -1,10 +1,11 @@
+import { t } from './tieng.js';
 // Vườn và địa hình: lát đường, đào nước, bắc cầu, đắp đồi, bày đồ ngoài trời.
 // dat: { số ô: mã }. 1 đường đất, 2 gạch, 3 đá, 4 sàn gỗ, 5 nước đào, 6 cầu, 7 đến 9 là đồi cao một đến ba nấc.
 import { ITEMS, FOLK } from './data.js';
 import { N, HOUSES, key } from './island.js';
 export const isTree = (p) => ITEMS[p.id].kind === 'fruit';
 export const size = (f) => { const [w, d] = ITEMS[f.id].s; return f.r & 1 ? [d, w] : [w, d]; };
-export const BRUSH = { 1: { name: 'Đường đất', cost: 10 }, 2: { name: 'Gạch', cost: 20 }, 3: { name: 'Đá', cost: 20 }, 4: { name: 'Sàn gỗ', cost: 20 }, 5: { name: 'Đào nước', cost: 50 }, 6: { name: 'Bắc cầu', cost: 150 }, 7: { name: 'Đắp đồi', cost: 50 }, 0: { name: 'San lại', cost: 0 } };
+export const BRUSH = { 1: { name: t`Đường đất`, cost: 10 }, 2: { name: t`Gạch`, cost: 20 }, 3: { name: t`Đá`, cost: 20 }, 4: { name: t`Sàn gỗ`, cost: 20 }, 5: { name: t`Đào nước`, cost: 50 }, 6: { name: t`Bắc cầu`, cost: 150 }, 7: { name: t`Đắp đồi`, cost: 50 }, 0: { name: t`San lại`, cost: 0 } };
 export const STEP = 0.42, MAX = { dat: 900, san: 200 }; // STEP: mỗi nấc đồi cao bao nhiêu
 export const PLOTS = ['meo', 'nghe', 'ech'], MOVERS = FOLK.filter((v) => !v.shop).map((v) => v.id), LOTS = 3; // ba căn có sẵn và tối đa ba lô mời thêm
 const AROUND = [-1, 0, 1].flatMap((j) => [-1, 0, 1].map((i) => [i, j])), inside = (x, y) => Number.isInteger(x) && Number.isInteger(y) && x > 0 && y > 0 && x < N - 1 && y < N - 1;
@@ -49,18 +50,18 @@ export class Yard {
     return [...houses.map((h) => h.door), ...this.lots.map((f) => [f.x, f.y + 2]), [this.isle.dock.x, this.broken ? this.isle.dock.y0 : this.isle.dock.y1 - 1], ...at].every(([x, y]) => seen[key(x, y)]);
   }
   brush(x, y, c, stand = []) { // quệt một ô; trả về câu báo nếu không làm được, null nếu xong, '' nếu ô đó vốn đã vậy
-    if (!inside(x, y)) return 'Ra ngoài rìa đảo rồi.'; const k = key(x, y), old = this.d.dat[k] ?? 0, p = this.taken.get(k), on = stand.some((s) => s[0] === x && s[1] === y); let to = c;
+    if (!inside(x, y)) return t`Ra ngoài rìa đảo rồi.`; const k = key(x, y), old = this.d.dat[k] ?? 0, p = this.taken.get(k), on = stand.some((s) => s[0] === x && s[1] === y); let to = c;
     if (c === 0) { if (!old) return ''; to = old > 7 ? old - 1 : old === 6 && this.isle.raw[k] ? 5 : 0; }
-    else if (c === 7) { if (old > 8) return 'Đồi cao nhất rồi.'; if (old && old < 7) return 'San lại ô này trước đã.'; to = old ? old + 1 : 7; }
-    else if (c === 6) { if (!(old === 5 || (!old && this.native(x, y)))) return old === 6 ? '' : 'Cầu thì bắc trên mặt nước nhé.'; }
-    else if (old === c) return ''; else if (old > 4) return 'San lại ô này trước đã.';
-    if (c && !this.ground(x, y, to)) return 'Chỗ này không làm được.';
-    if (to > 7 || (c === 0 && old > 6)) { const lv = to > 6 ? to - 6 : 0; for (const [i, j] of AROUND) if ((i || j) && Math.abs(this.level(x + i, y + j) - lv) > 2) return lv > this.level(x, y) ? 'Đắp rộng chân đồi ra đã rồi mới lên cao được.' : 'San từ trên đỉnh xuống nhé.'; }
-    if (to < 7 && c && p) return 'Nhổ cây ở đây trước đã.'; if (to === 5 && (on || this.blk.has(k) || this.d.san.some((f) => this.covers(f, x, y)))) return on ? 'Có người đang đứng đó.' : 'Dời đồ ở đây trước đã.';
-    if (c && this.marks?.some((m) => m.x === x && m.y === y)) return 'Đào chỗ có dấu chéo trước đã.';
-    const cost = BRUSH[c].cost; if (this.d.coins < cost) return 'Hết xu rồi.'; if (!old && Object.keys(this.d.dat).length >= MAX.dat) return 'Đảo sửa nhiều lắm rồi, san bớt chỗ cũ nhé.';
+    else if (c === 7) { if (old > 8) return t`Đồi cao nhất rồi.`; if (old && old < 7) return t`San lại ô này trước đã.`; to = old ? old + 1 : 7; }
+    else if (c === 6) { if (!(old === 5 || (!old && this.native(x, y)))) return old === 6 ? '' : t`Cầu thì bắc trên mặt nước nhé.`; }
+    else if (old === c) return ''; else if (old > 4) return t`San lại ô này trước đã.`;
+    if (c && !this.ground(x, y, to)) return t`Chỗ này không làm được.`;
+    if (to > 7 || (c === 0 && old > 6)) { const lv = to > 6 ? to - 6 : 0; for (const [i, j] of AROUND) if ((i || j) && Math.abs(this.level(x + i, y + j) - lv) > 2) return lv > this.level(x, y) ? t`Đắp rộng chân đồi ra đã rồi mới lên cao được.` : t`San từ trên đỉnh xuống nhé.`; }
+    if (to < 7 && c && p) return t`Nhổ cây ở đây trước đã.`; if (to === 5 && (on || this.blk.has(k) || this.d.san.some((f) => this.covers(f, x, y)))) return on ? t`Có người đang đứng đó.` : t`Dời đồ ở đây trước đã.`;
+    if (c && this.marks?.some((m) => m.x === x && m.y === y)) return t`Đào chỗ có dấu chéo trước đã.`;
+    const cost = BRUSH[c].cost; if (this.d.coins < cost) return t`Hết xu rồi.`; if (!old && Object.keys(this.d.dat).length >= MAX.dat) return t`Đảo sửa nhiều lắm rồi, san bớt chỗ cũ nhé.`;
     if (to) this.d.dat[k] = to; else delete this.d.dat[k]; this.retile(k);
-    if ((to === 5 || old === 6) && !this.reach(stand)) { if (old) this.d.dat[k] = old; else delete this.d.dat[k]; this.retile(k); return 'Làm vậy là bít mất lối đi.'; }
+    if ((to === 5 || old === 6) && !this.reach(stand)) { if (old) this.d.dat[k] = old; else delete this.d.dat[k]; this.retile(k); return t`Làm vậy là bít mất lối đi.`; }
     this.d.coins -= cost; this.rev++; return null;
   }
 

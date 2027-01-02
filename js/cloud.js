@@ -1,11 +1,12 @@
+import { t } from './tieng.js';
 // Tài khoản và bản lưu trên Supabase, gọi thẳng bằng fetch. Mất mạng thì game vẫn lưu trên máy, có mạng lại thì gửi tiếp. Bên máy chủ: supabase.sql.
 import { hash } from './island.js';
 const TK = 'daoGioNom.tk';
 
 export const slug = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd').replace(/\s+/g, ''); // "Gia Linh" và "gia linh" là một tài khoản
-export const badName = (v) => (!/^[a-z0-9]{3,16}$/.test(slug(v)) ? 'Tên tài khoản dài 3 đến 16 chữ hoặc số.' : '');
-const WHY = { ten: 'Tên tài khoản dài 3 đến 16 chữ hoặc số.', mk: 'Mật khẩu cần 6 đến 72 ký tự.', sai: 'Sai tên hoặc mật khẩu.', khoa: 'Sai mật khẩu nhiều lần quá. Đợi 2 phút rồi thử lại nhé.', trung: 'Tên này có người dùng rồi. Chọn tên khác nhé.', day: 'Đang hết chỗ tạo tài khoản mới. Để lúc khác thử lại nhé.', phien: 'Phiên đăng nhập đã hết. Đăng nhập lại nhé.' };
-const oops = (text, more) => Object.assign(new Error(text), more), OFF = 'Chưa nối được máy chủ. Kiểm tra mạng rồi thử lại.';
+export const badName = (v) => (!/^[a-z0-9]{3,16}$/.test(slug(v)) ? t`Tên tài khoản dài 3 đến 16 chữ hoặc số.` : '');
+const WHY = { ten: t`Tên tài khoản dài 3 đến 16 chữ hoặc số.`, mk: t`Mật khẩu cần 6 đến 72 ký tự.`, sai: t`Sai tên hoặc mật khẩu.`, khoa: t`Sai mật khẩu nhiều lần quá. Đợi 2 phút rồi thử lại nhé.`, trung: t`Tên này có người dùng rồi. Chọn tên khác nhé.`, day: t`Đang hết chỗ tạo tài khoản mới. Để lúc khác thử lại nhé.`, phien: t`Phiên đăng nhập đã hết. Đăng nhập lại nhé.` };
+const oops = (text, more) => Object.assign(new Error(text), more), OFF = t`Chưa nối được máy chủ. Kiểm tra mạng rồi thử lại.`;
 
 export class Cloud {
   constructor(conf, store, key, go = (...a) => fetch(...a)) { Object.assign(this, { conf, store, key, go }); this.on = false; this.boot = this.raw(); try { this.on = !!(conf.url && store.getItem(TK)); } catch { /* máy chặn lưu */ } }
@@ -17,10 +18,10 @@ export class Cloud {
 
   async rpc(name, body, keepalive) {
     let r, j; try { r = await this.go(`${this.conf.url}/rest/v1/rpc/${name}`, { method: 'POST', keepalive, signal: AbortSignal.timeout(12000), headers: { apikey: this.conf.key, 'content-type': 'application/json' }, body: JSON.stringify(body) }); j = await r.json().catch(() => null); } catch { throw oops(OFF, { net: true }); }
-    if (!r.ok) throw oops(`Máy chủ báo lỗi ${r.status}. Thử lại sau nhé.`, { status: r.status }); return j;
+    if (!r.ok) throw oops(t`Máy chủ báo lỗi ${r.status}. Thử lại sau nhé.`, { status: r.status }); return j;
   }
   async enter(name, password, fresh) {
-    name = name.trim().replace(/\s+/g, ' ').normalize('NFC'); const bad = badName(name) || (password.length < 6 ? 'Mật khẩu cần ít nhất 6 ký tự.' : ''); if (bad) throw oops(bad);
+    name = name.trim().replace(/\s+/g, ' ').normalize('NFC'); const bad = badName(name) || (password.length < 6 ? t`Mật khẩu cần ít nhất 6 ký tự.` : ''); if (bad) throw oops(bad);
     const ask = (p_moi) => this.rpc('dgn_vao', { p_ten: name.slice(0, 16), p_slug: slug(name), p_mk: password, p_moi });
     let s = await ask(!!fresh).catch((e) => { if (!e.net) throw e; return ask(!!fresh); }); // câu trả lời rớt giữa đường thì gọi lại một lần
     if (s.loi === 'trung') { const t = await ask(false); if (!t.loi) s = t; } // lần trước đã tạo xong mà máy không nghe được: đúng mật khẩu thì là của mình
@@ -44,7 +45,7 @@ export class Cloud {
     const raw = this.raw(), me = this.me; if (!raw || !me || !this.dirty(raw)) return true;
     const next = { ban: crypto.randomUUID(), h: hash(raw) }; this.patch({ next: [...this.sent, next].slice(-8) });
     const { ok } = await this.mineRpc('dgn_luu', { p_save: JSON.parse(raw), p_ban: next.ban, p_cu: me.ban }, keepalive);
-    if (!ok) { const row = await this.pull(); if (row?.ban !== this.me.ban) throw oops('Đảo này vừa được chơi ở máy khác.', { clash: true }); return this.send(keepalive); }
+    if (!ok) { const row = await this.pull(); if (row?.ban !== this.me.ban) throw oops(t`Đảo này vừa được chơi ở máy khác.`, { clash: true }); return this.send(keepalive); }
     this.patch({ ban: next.ban, h: next.h, next: null }); return true;
   }
   swap(save) { // thay đảo trên máy, đảo cũ cất riêng một bản phòng khi chọn nhầm

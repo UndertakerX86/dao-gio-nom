@@ -1,3 +1,4 @@
+import { table } from './tieng.js';
 // Lời trò chuyện của dân đảo. lv: thân tới bậc này mới kể. Một câu chuyện là chuỗi câu; `q` có câu hỏi thì mỗi lựa chọn kèm một câu đáp.
 export const LEVEL = ['Mới quen', 'Quen mặt', 'Bạn', 'Bạn thân', 'Tri kỷ'];
 export const TALK = {
@@ -132,3 +133,5 @@ export const TALK = {
     len: ['Đồng phục của đội chạy việc đó sếp! Sếp là đội trưởng!', 'Em gom đủ xu rồi, chia sếp nè. Em đếm năm lần rồi!', 'Ảnh em đó sếp. Em nhảy lên mới lọt vô khung.', 'Em nhỏ xíu mà thương sếp to đùng!'],
   },
 };
+
+table(LEVEL); table(TALK);

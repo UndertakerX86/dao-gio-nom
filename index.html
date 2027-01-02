@@ -11,6 +11,15 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Đảo Gió Nồm">
 <link rel="manifest" href="manifest.webmanifest">
+<script>
+try {
+  if (localStorage.getItem('daoGioNom.lang') === 'en') {
+    document.documentElement.lang = 'en';
+    document.documentElement.classList.add('translating');
+    document.querySelector('link[rel=manifest]').href = 'manifest-en.webmanifest';
+  }
+} catch {}
+</script>
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="modulepreload" href="vendor/three.min.js">
@@ -37,7 +46,7 @@
 <div id="anh" hidden><button id="xongAnh">Xong</button><button id="co">Vừa</button><div id="dang"></div><button id="bam" aria-label="Chụp"></button></div>
 <section id="tam" hidden role="dialog" aria-label="Ảnh vừa chụp"><img id="hinh" alt="Ảnh vừa chụp trên đảo"><div><button class="main" id="luuAnh">Lưu hoặc gửi</button><button id="chupLai">Chụp lại</button><button id="boAnh">Xong</button></div></section>
 <div id="talk" hidden role="dialog"><b id="who"></b><p id="words" aria-live="polite"></p><i id="next" hidden></i><div id="picks"></div></div>
-<section id="title"><div><p class="welcome">Welcome to Claude Entertainment</p><h1><span>Đảo</span> Gió Nồm</h1></div><div class="go"><button id="start">Lên đảo</button><button id="toFriend">Sang đảo bạn</button><button id="acc" hidden>Đăng nhập</button><button id="app" hidden>Cài như một app</button>
+<section id="title"><div><p class="welcome">Welcome to Claude Entertainment</p><h1><span>Đảo</span> Gió Nồm</h1></div><button id="language">English</button><div class="go"><button id="start">Lên đảo</button><button id="toFriend">Sang đảo bạn</button><button id="acc" hidden>Đăng nhập</button><button id="app" hidden>Cài như một app</button>
   <form id="go" hidden><label>Tên của bạn<input id="goName" maxlength="12" autocomplete="off"></label><label>Mã đảo<input id="goCode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button class="main" id="goBtn">Sang đảo</button><button type="button" id="goHome">Về đảo nhà</button><p id="goNote" role="status">Nhập mã bạn mình gửi. Bạn ấy phải đang mở game.</p></form>
   <form id="tk" hidden><label class="tkIn">Tên tài khoản<input id="tkName" maxlength="16" autocomplete="username" autocapitalize="words" spellcheck="false"></label><div class="tkIn eye"><label for="tkPass">Mật khẩu</label><input id="tkPass" type="password" maxlength="72" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false"><button type="button" id="tkEye" aria-label="Hiện mật khẩu">Hiện</button></div><button class="main tkIn">Đăng nhập</button><button type="button" id="tkNew">Tạo tài khoản</button><button type="button" id="tkOut">Đăng xuất</button><button type="button" id="tkBack">Đóng</button><div id="tkPick" hidden><button type="button" id="pickNet"></button><button type="button" id="pickHere"></button></div><p id="tkNote" role="status"></p></form></div></section>
 <section id="how" hidden role="dialog" aria-labelledby="howT"><div><h2 id="howT">Chơi toàn màn hình trên iPhone</h2><ol><li>Bấm nút Chia sẻ của Safari.</li><li>Chọn “Thêm vào MH chính”.</li><li>Mở Đảo Gió Nồm từ màn hình chính.</li></ol><p>Đảo trong app được lưu riêng với đảo trong Safari, nên làm việc này trước khi chơi lâu nhé.</p><button class="main" id="howOk">Hiểu rồi</button></div></section>
@@ -46,10 +55,18 @@
 <noscript>Trò chơi cần JavaScript để chạy.</noscript>
 <script>
 function broken(why) {
+  const en = document.documentElement.lang === 'en';
+  document.documentElement.classList.remove('translating');
   document.getElementById('title').innerHTML = '<div class="oops"><h2>Chưa mở được trò chơi</h2><p></p><button onclick="location.reload()">Thử lại</button></div>';
-  document.querySelector('.oops p').textContent = why;
+  if (en) {
+    document.title = 'Nom Breeze Island';
+    document.querySelector('.oops h2').textContent = 'Couldn’t open the game';
+    document.querySelector('.oops button').textContent = 'Try again';
+    document.getElementById('upright').hidden = true;
+  }
+  document.querySelector('.oops p').textContent = why || (en ? 'Download interrupted. Check your connection and try again.' : 'Mạng bị ngắt khi đang tải. Kiểm tra kết nối rồi thử lại.');
 }
 </script>
-<script type="module" src="js/main.js" onerror="broken('Mạng bị ngắt khi đang tải. Kiểm tra kết nối rồi thử lại.')"></script>
+<script type="module" src="js/main.js" onerror="broken()"></script>
 </body>
 </html>

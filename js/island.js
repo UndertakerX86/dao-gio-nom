@@ -1,7 +1,8 @@
+import { t } from './tieng.js';
 // Hình dạng đảo sinh từ một con số, nên mỗi người chơi có một đảo riêng mà chỉ cần lưu con số đó.
 export const N = 50, MID = N / 2;
 export const NATIVE = ['xoai', 'cam', 'thanhlong'], FAR = ['mangcut', 'chomchom']; // FAR: quả chỉ có ở đảo lạ
-export const WILD = [null, { name: 'Đảo Rừng Quả', n: [24, 4, 10, 10] }, { name: 'Đảo Đá Ngủ', n: [13, 9, 9, 12] }, { name: 'Đảo Ngàn Hoa', n: [12, 4, 10, 34] }]; // n: cây, đá, dừa, hoa
+export const WILD = [null, { name: t`Đảo Rừng Quả`, n: [24, 4, 10, 10] }, { name: t`Đảo Đá Ngủ`, n: [13, 9, 9, 12] }, { name: t`Đảo Ngàn Hoa`, n: [12, 4, 10, 34] }]; // n: cây, đá, dừa, hoa
 
 export function rng(a) { // mulberry32
   return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

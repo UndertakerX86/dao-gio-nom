@@ -1,3 +1,4 @@
+import { t } from './tieng.js';
 // Chơi chung: hai máy nối thẳng với nhau bằng WebRTC. Máy chủ công cộng của PeerJS chỉ giúp hai máy tìm thấy nhau lúc đầu.
 // shortcut: phụ thuộc máy chủ miễn phí đó, đông người chơi thì tự dựng peerjs-server.
 const DESK = 'wss://0.peerjs.com/peerjs?key=peerjs&version=1.5.5';
@@ -28,7 +29,7 @@ function wire(pc, ch, { open, msg, end }) { // một đường dây tới một 
 
 export function host(code, { join, msg, gone }) { // mở đảo đón khách; join(link, lời chào), msg(link, m), gone(link)
   return new Promise((ok, no) => {
-    const links = new Map(); let n = 0, wait = 0; const late = setTimeout(() => { d.close(); no(Error('Chưa mở được đảo. Kiểm tra mạng rồi thử lại nhé.')); }, 12e3);
+    const links = new Map(); let n = 0, wait = 0; const late = setTimeout(() => { d.close(); no(Error(t`Chưa mở được đảo. Kiểm tra mạng rồi thử lại nhé.`)); }, 12e3);
     const answer = async (m) => {
       if (wait > 5 || m.payload?.sdp?.type !== 'offer') return; wait++; const pc = new RTCPeerConnection(ICE), free = setTimeout(() => { wait--; if (pc.connectionState !== 'connected') pc.close(); }, 25e3); void free;
       pc.ondatachannel = (e) => { const link = wire(pc, e.channel, {
@@ -38,7 +39,7 @@ export function host(code, { join, msg, gone }) { // mở đảo đón khách; j
     };
     const d = desk('dao-gio-nom-' + code, (m) => {
       if (m.type === 'OPEN') { clearTimeout(late); ok({ host: true, code, links, send: (o, skip) => { for (const l of links.values()) if (l !== skip) l.send(o); }, close() { d.close(); for (const l of links.values()) { l.send({ t: 'bye' }); l.close(); } links.clear(); } }); }
-      else if (m.type === 'ID-TAKEN') { clearTimeout(late); d.close(); no(Error('Mã này đang có người dùng, thử lại nhé.')); } else if (m.type === 'OFFER') answer(m);
+      else if (m.type === 'ID-TAKEN') { clearTimeout(late); d.close(); no(Error(t`Mã này đang có người dùng, thử lại nhé.`)); } else if (m.type === 'OFFER') answer(m);
     });
   });
 }
@@ -46,14 +47,14 @@ export function host(code, { join, msg, gone }) { // mở đảo đón khách; j
 export function visit(code, hello, { msg, end }) { // sang đảo bạn; xong khi chủ đảo gửi hòn đảo về
   return new Promise((ok, no) => {
     const pc = new RTCPeerConnection(ICE), ch = pc.createDataChannel('dao'), to = 'dao-gio-nom-' + code; let world = null, asked = false; const line = 'dc_' + rand(8);
-    const fail = (t) => { clearTimeout(late); d.close(); pc.close(); no(Error(t)); }, late = setTimeout(() => fail('Hai máy chưa nối được với nhau. Thử đổi sang Wi-Fi khác hoặc 4G nhé.'), 30e3);
+    const fail = (t) => { clearTimeout(late); d.close(); pc.close(); no(Error(t)); }, late = setTimeout(() => fail(t`Hai máy chưa nối được với nhau. Thử đổi sang Wi-Fi khác hoặc 4G nhé.`), 30e3);
     const net = { host: false, code, send: (o) => link.send(o), close() { link.send({ t: 'bye' }); link.close(); } };
-    const link = wire(pc, ch, { open: (l) => { d.close(); l.send({ t: 'hi', ...hello }); }, end: () => (world ? end() : fail('Đường nối vừa bị ngắt. Thử lại nhé.')),
-      msg(l, m) { if (world) return msg(l, m); if (m.t === 'full') return fail('Đảo này đang đủ khách rồi, chờ chút nhé.'); if (m.t === 'world' && m.world) { clearTimeout(late); world = m; ok(Object.assign(net, { world: m })); } } });
+    const link = wire(pc, ch, { open: (l) => { d.close(); l.send({ t: 'hi', ...hello }); }, end: () => (world ? end() : fail(t`Đường nối vừa bị ngắt. Thử lại nhé.`)),
+      msg(l, m) { if (world) return msg(l, m); if (m.t === 'full') return fail(t`Đảo này đang đủ khách rồi, chờ chút nhé.`); if (m.t === 'world' && m.world) { clearTimeout(late); world = m; ok(Object.assign(net, { world: m })); } } });
     const d = desk('dao-gio-nom-khach-' + rand(10), async (m) => {
-      if (m.type === 'OPEN' && !asked) { asked = true; try { await pc.setLocalDescription(await pc.createOffer()); await settled(pc); d.send({ type: 'OFFER', dst: to, payload: { sdp: pc.localDescription, type: 'data', connectionId: line, label: line, reliable: true, serialization: 'raw' } }); } catch { fail('Trình duyệt này chưa nối máy được.'); } }
-      else if (m.type === 'EXPIRE' || (m.type === 'LEAVE' && m.src === to)) { if (ch.readyState !== 'open') fail('Không thấy đảo nào đang mở với mã này. Hỏi lại bạn mình nhé.'); }
-      else if (m.type === 'ANSWER' && m.src === to && m.payload?.sdp?.type === 'answer') pc.setRemoteDescription(m.payload.sdp).catch(() => fail('Đường nối bị lỗi. Thử lại nhé.'));
+      if (m.type === 'OPEN' && !asked) { asked = true; try { await pc.setLocalDescription(await pc.createOffer()); await settled(pc); d.send({ type: 'OFFER', dst: to, payload: { sdp: pc.localDescription, type: 'data', connectionId: line, label: line, reliable: true, serialization: 'raw' } }); } catch { fail(t`Trình duyệt này chưa nối máy được.`); } }
+      else if (m.type === 'EXPIRE' || (m.type === 'LEAVE' && m.src === to)) { if (ch.readyState !== 'open') fail(t`Không thấy đảo nào đang mở với mã này. Hỏi lại bạn mình nhé.`); }
+      else if (m.type === 'ANSWER' && m.src === to && m.payload?.sdp?.type === 'answer') pc.setRemoteDescription(m.payload.sdp).catch(() => fail(t`Đường nối bị lỗi. Thử lại nhé.`));
     });
   });
 }
