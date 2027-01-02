@@ -1,5 +1,5 @@
 // Đổi VERSION mỗi lần sửa game để máy người chơi tải bản mới (tiến trình không bị ảnh hưởng).
-const VERSION = 'gio-nom-41';
+const VERSION = 'gio-nom-42';
 const FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'manifest-en.webmanifest', 'vendor/three.min.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/do.webp', ...['vietnamese', 'latin-ext', 'latin'].map((n) => `vendor/baloo-2-${n}-wght-normal.woff2`),
   ...['main', 'tieng', 'en', 'game', 'island', 'data', 'audio', 'view', 'models', 'wear', 'talk', 'music', 'net', 'pace', 'finds', 'cloud', 'config', 'icons', 'season', 'yard', 'fest', 'thu', 'truyen', 'nep', 'tranh', 'suutam', 'khach', 'nguoi', 'luoi', 'mon', 'convat'].map((n) => `js/${n}.js`)];
 // Gói tiếng Anh chỉ tải về khi người chơi chọn tiếng Anh; bản mới chỉ tải lại nếu máy đã có sẵn.

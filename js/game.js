@@ -15,8 +15,15 @@ export const need = (lv) => 30 + 20 * lv; // điểm để từ cấp lv lên c�
 export const LOOKS = { da: 5, toc: 5, mau: 8, mat: 4 }; // số lựa chọn: màu da, kiểu tóc, màu tóc, màu mắt
 const FIRST = { da: 1, toc: 0, mau: 0, mat: 0, mu: 'nonla', ao: 'aoba', quan: 'quankem', phu: 'khando' };
 export const ROOM = { w: 8, d: 5, door: [3, 4] }; // phòng cỡ nhỏ nhất, cũng là cỡ phòng bảo tàng
-const S0 = [8, 5], S2 = [12, 7]; // mỗi bậc nhà: cỡ từng phòng và tiền công, xây xong mới trả dần
-export const NHA = [{ name: t`Nhà nhỏ`, rooms: [S0], cost: 0 }, { name: t`Nhà rộng`, rooms: [[10, 6]], cost: 9800, text: t`Nới phòng ra 10 × 6 ô` }, { name: t`Nhà lớn`, rooms: [S2], cost: 28000, text: t`Nới phòng ra 12 × 7 ô` }, { name: t`Nhà hai phòng`, rooms: [S2, S0], cost: 60000, text: t`Xây thêm một phòng bên` }, { name: t`Nhà ba phòng`, rooms: [S2, S0, S0], cost: 120000, text: t`Xây thêm phòng thứ ba` }];
+const S0 = [8, 5], S1 = [10, 6], S2 = [12, 7]; // mỗi bậc nhà: cỡ từng phòng và tiền công, sáng hôm sau xong, trả dần
+const ROOMS = [S2, S0, S0, S0, S1, S2], nhieu = (n) => ROOMS.slice(0, n);
+export const PHONG = [t`Phòng khách`, t`Phòng sau`, t`Phòng trái`, t`Phòng phải`, t`Tầng trên`, t`Tầng hầm`];
+export const NHA = [{ name: t`Nhà nhỏ`, rooms: [S0], cost: 0 }, { name: t`Nhà rộng`, rooms: [S1], cost: 9800, text: t`Nới phòng ra 10 × 6 ô` }, { name: t`Nhà lớn`, rooms: nhieu(1), cost: 19800, text: t`Nới phòng ra 12 × 7 ô` },
+  { name: t`Nhà hai phòng`, rooms: nhieu(2), cost: 34800, text: t`Xây thêm phòng phía sau` }, { name: t`Nhà ba phòng`, rooms: nhieu(3), cost: 54800, text: t`Xây thêm phòng bên trái` }, { name: t`Nhà bốn phòng`, rooms: nhieu(4), cost: 75800, text: t`Xây thêm phòng bên phải` },
+  { name: t`Nhà hai tầng`, rooms: nhieu(5), cost: 124800, text: t`Xây thêm tầng trên` }, { name: t`Nhà có tầng hầm`, rooms: nhieu(6), cost: 249800, text: t`Đào thêm tầng hầm` }];
+const LOI = ([w, d]) => [{ x: (w >> 1) - 0.5, y: 0, k: 'sau' }, { x: 0, y: d >> 1, k: 'trai' }, { x: w - 1, y: d >> 1, k: 'phai' }, { x: w - 2, y: 0, k: 'len' }, { x: 1, y: 0, k: 'xuong' }]; // lối từ phòng khách sang phòng 1 đến 5
+const VE = ([w, d]) => [{ x: (w >> 1) - 1, y: d - 1, k: 'truoc' }, { x: w - 1, y: d >> 1, k: 'phai' }, { x: 0, y: d >> 1, k: 'trai' }, { x: w - 2, y: 0, k: 'xuong' }, { x: 1, y: 0, k: 'len' }]; // lối từ phòng 1 đến 5 về phòng khách
+const plans = {};
 
 export const TIEM = [{ name: t`Tiệm nhỏ`, need: 0, n: 8, out: 5, wear: 8 }, { name: t`Tiệm lớn`, need: 12000, n: 11, out: 7, wear: 10 }, { name: t`Siêu thị đảo`, need: 50000, n: 14, out: 9, wear: 12 }]; // tiêu nhiều thì tiệm lớn dần
 const QUA = ['mayhat', 'trong', 'ghita', 'aphich'], XIN = { canhgo: 8, dacuoi: 8, tre: 6, datset: 5, quangsat: 4 }; // quà của Cicada, đồ Hobnail cần
@@ -33,6 +40,7 @@ export function neat(o, has = () => true) { // ngoại hình đọc từ bản l
 }
 const isWear = (id) => typeof id === 'string' && Object.hasOwn(ITEMS, id) && ITEMS[id].kind === 'wear', dressed = (o) => { const m = {}; o = obj(o); for (const k of ['mu', 'ao', 'phu']) if (isWear(o[k]) && ITEMS[o[k]].slot === k) m[k] = o[k]; return m; };
 const KEEP = ['coins', 'bag', 'book', 'stat', 'folk', 'closet', 'look', 'prize', 'sound', 'music', 'name', 'xp', 'lv', 'task', 'pets', 'buddy', 'mus', 'uoc', 'vol', 'sn', 'cup', 'tr', 'ct'];
+export const tint = (v) => [0, 1, 2].map((i) => int(v?.[i], 7)); // màu mái, tường, cửa
 const str = (v) => (typeof v === 'string' ? v.slice(0, 60) : '');
 const shop = (id) => typeof id === 'string' && Object.hasOwn(ITEMS, id) && ITEMS[id].kind !== 'wear';
 const shows = (id) => typeof id === 'string' && Object.hasOwn(ITEMS, id) && ITEMS[id].kind in SHOW;
@@ -77,14 +85,14 @@ export class Game extends Yard {
       if (!isPlant(p.id) || !Number.isInteger(p.x) || !Number.isInteger(p.y) || !this.isGrass(p.x, p.y) || this.taken.has(key(p.x, p.y)) || (isTree(p) && this.isle.houses.some((h) => h.door[0] === p.x && h.door[1] === p.y))) continue;
       const q = { id: p.id, x: p.x, y: p.y, t: when(p.t), s: when(p.s) }; d.plants.push(q); this.taken.set(key(q.x, q.y), q);
     }
-    d.nha = int(o.nha, NHA.length - 1); d.no = d.nha ? int(o.no, NHA[d.nha].cost) : 0;
-    this.furnish(o.room); this.landscape(d.dat, o.san);
+    d.nha = int(o.nha, NHA.length - 1); d.mau = tint(o.mau); d.xay = Array.isArray(o.xay) && str(o.xay[0]) && !this.guest && (!o.xay[1] || NHA[d.nha + 1]) ? [str(o.xay[0]), o.xay[1] ? 1 : 0, ...tint(o.xay.slice(2))] : null; d.no = int(o.no, NHA[d.nha + (d.xay?.[1] ?? 0)].cost);
+    this.back = 0; this.furnish(o.room, !this.guest); this.landscape(d.dat, o.san);
     this.rollDay();
   }
   save() { try { this.store.setItem(KEY, JSON.stringify(this.d)); this.ok = true; } catch { this.ok = false; } return this.ok; }
 
   // ----- chơi chung: khách mang túi đồ của mình sang, còn đảo, cây, nhà là của chủ
-  get world() { const { seed, plants, got, day, room, nha, dat, san, dan, folk } = this.d; return { seed, plants, got, day, room, nha, dat, san, dan, macs: Object.fromEntries(FOLK.map((v) => [v.id, folk[v.id].mac])) }; }
+  get world() { const { seed, plants, got, day, room, nha, mau, dat, san, dan, folk } = this.d; return { seed, plants, got, day, room, nha, mau, dat, san, dan, macs: Object.fromEntries(FOLK.map((v) => [v.id, folk[v.id].mac])) }; }
   trip(o) { // một hòn đảo khác mang theo túi đồ của mình: kiếm được gì thì ghi về đảo nhà
     const away = new Game({ getItem: () => JSON.stringify({ ...this.d, di: '', ra: '', moi: '', khach: true, pos: null, ...o }), setItem() {} }, this.now);
     away.save = () => { for (const k of KEEP) this.d[k] = away.d[k]; return (away.ok = this.save()); }; return away;
@@ -101,7 +109,7 @@ export class Game extends Yard {
     return away;
   }
   visit(w) {
-    const { seed, plants, got, day, room, nha, dat, san, dan } = obj(w), away = this.trip({ seed: int(seed, 2 ** 31) || 1, plants, got, day, room, nha, dat, san, dan });
+    const { seed, plants, got, day, room, nha, mau, dat, san, dan } = obj(w), away = this.trip({ seed: int(seed, 2 ** 31) || 1, plants, got, day, room, nha, mau, xay: null, dat, san, dan });
     away.dressUp(obj(w).macs); return away;
   }
   dressUp(macs) { this.macs = Object.fromEntries(FOLK.map((v) => [v.id, dressed(obj(macs)[v.id])])); }
@@ -114,12 +122,12 @@ export class Game extends Yard {
     else if (boss && o.k === 'plant' && !p && isPlant(o.id) && this.isGrass(o.x, o.y) && this.d.plants.length < 400) { const q = { id: o.id, x: o.x, y: o.y, t: this.now(), s: 0 }; this.d.plants.push(q); this.taken.set(key(q.x, q.y), q); }
     else return false; this.save(); return true;
   }
-  furnish(room) { this.d.room = []; for (const f of rows(room, 150)) { const g = { id: f.id, x: f.x, y: f.y, r: f.r & 3, p: int(f.p, 2) }; if (Object.hasOwn(ITEMS, g.id) && ITEMS[g.id].kind === 'furn' && this.fits(g)) this.d.room.push(g); } }
+  furnish(room, back = false) { this.d.room = []; for (const f of rows(room, 150)) { const g = { id: f.id, x: f.x, y: f.y, r: f.r & 3, p: int(f.p, 5) }; if (Object.hasOwn(ITEMS, g.id) && ITEMS[g.id].kind === 'furn' && this.fits(g)) this.d.room.push(g); else if (back && ITEMS[g.id]?.kind === 'furn' && Object.hasOwn(ITEMS, g.id)) { this.add(f.id); this.back++; } } } // back: chỗ cũ nay là cửa thì trả đồ về túi
 
   rollDay() { // vỏ sò, hàng ở tiệm và lời nhờ đổi theo ngày thật
     const day = today(new Date(this.now())), d = this.d; let dawn = false;
     if (day === d.day && this.shells) return false;
-    if (day !== d.day) { const first = !d.day; d.day = day; d.got = []; d.dug = []; d.hit = this.isle.rocks.map(() => 0); dawn = !first && !this.guest; if (dawn) this.moving(); }
+    if (day !== d.day) { const first = !d.day; d.day = day; d.got = []; d.dug = []; d.hit = this.isle.rocks.map(() => 0); dawn = !first && !this.guest; if (dawn) { this.moving(); this.built(); } }
     const r = rng(hash(day + d.seed)), spots = [], kinds = of('shell');
     for (let i = 0; i < 600 && spots.length < 7; i++) {
       const x = Math.floor(r() * N), y = Math.floor(r() * N);
@@ -396,17 +404,26 @@ export class Game extends Yard {
 
   // ----- trong nhà
   get rooms() { return NHA[this.d.nha].rooms; }
-  rm(p = this.at) { const [w, d] = this.rooms[p] ?? this.rooms[0]; return { w, d, door: [(w >> 1) - 1, d - 1], next: p + 1 < this.rooms.length ? [w - 1, d - 1] : null }; }
-  expand() { // xây xong ngay, tiền công ghi nợ; phải trả hết mới xây tiếp được
-    if (this.d.no || !NHA[this.d.nha + 1]) return false; this.d.nha++; this.d.no = NHA[this.d.nha].cost; this.rev++;
-    for (const f of [...this.d.room]) if (!this.fits(f, f)) this.stow(f); this.save(); return true;
+  rm(p = this.at) {
+    if (!this.rooms[p]) p = 0; return plans[this.d.nha + ' ' + p] ??= (() => {
+      const q = this.rooms[p], [w, d] = q, gates = p ? [{ ...VE(q)[p - 1], to: 0 }] : LOI(q).slice(0, this.rooms.length - 1).map((e, i) => ({ ...e, to: i + 1 })), door = p ? [gates[0].x, gates[0].y] : [(w >> 1) - 1, d - 1];
+      return { w, d, p, gates, door, keep: [door, ...gates.flatMap((e) => [[Math.floor(e.x), e.y], [Math.ceil(e.x), e.y]])] }; // keep: những ô phải chừa trống
+    })();
+  }
+  expand(mau = this.d.mau) { // tiền công ghi nợ, trả hết mới xây tiếp được; thợ làm qua đêm
+    const up = NHA[this.d.nha + 1]; if (this.d.no || this.d.xay || !up) return false; this.d.no = up.cost; this.d.xay = [this.d.day, 1, ...mau]; this.save(); return true;
+  }
+  repaint(mau) { if (this.d.no || this.d.xay || NHA[this.d.nha + 1]) return false; this.d.xay = [this.d.day, 0, ...mau]; this.save(); return true; } // nhà to nhất rồi thì sơn lại không mất tiền
+  built() { // sáng ra là xong
+    const d = this.d; if (!d.xay || d.xay[0] === d.day) return; const [, up, ...mau] = d.xay; d.xay = null; d.nha += up; d.mau = mau; this.rev++; this.news2 = up ? NHA[d.nha].name : 'son';
+    for (const f of [...d.room]) if (!this.fits(f, f)) { this.stow(f); this.back++; }
   }
   pay(n) { n = Math.min(n, this.d.coins, this.d.no); if (n <= 0) return 0; this.d.coins -= n; this.d.no -= n; this.save(); return n; }
   fits(f, except = null) {
     if (!Number.isInteger(f.x) || !Number.isInteger(f.y)) return false;
     const [w, d] = size(f), flat = !!ITEMS[f.id].flat, q = (f.p ?? 0) < this.rooms.length && this.rm(f.p ?? 0);
     if (!q || f.x < 0 || f.y < 0 || f.x + w > q.w || f.y + d > q.d) return false;
-    if (!flat && [q.door, q.next].some((c) => c && c[0] >= f.x && c[0] < f.x + w && c[1] >= f.y && c[1] < f.y + d)) return false; // chừa lối ra cửa và lối sang phòng bên
+    if (!flat && q.keep.some((c) => c[0] >= f.x && c[0] < f.x + w && c[1] >= f.y && c[1] < f.y + d)) return false; // chừa cửa và lối sang các phòng
     return !this.d.room.some((o) => { if (o === except || (o.p ?? 0) !== (f.p ?? 0) || !!ITEMS[o.id].flat !== flat) return false; const [a, b] = size(o); return f.x < o.x + a && o.x < f.x + w && f.y < o.y + b && o.y < f.y + d; });
   }
   put(id) { // đặt vào chỗ trống đầu tiên, sát tường trong trước

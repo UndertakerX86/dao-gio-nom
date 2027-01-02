@@ -2,7 +2,7 @@ import {
   PCFShadowMap, WebGLRenderer, PerspectiveCamera, OrthographicCamera, Scene, Group, Mesh, InstancedMesh, MeshLambertMaterial, MeshBasicMaterial, BufferGeometry, Float32BufferAttribute,
   DataTexture, LinearFilter, DirectionalLight, HemisphereLight, Color, Vector3, DynamicDrawUsage, NoToneMapping,
 } from '../vendor/three.min.js';
-import { O, workshop, BLOCK, DECO, TREES, NATURE, BUILD, DOCK, MISC, FRAMES, make } from './models.js';
+import { O, workshop, house, BLOCK, DECO, TREES, NATURE, BUILD, DOCK, MISC, FRAMES, make } from './models.js';
 import { PROPS, PLACES } from './finds.js';
 import { FISH, BUGS, SEA, FOLKS, GUESTS, CRITTERS, MON, TOOLS } from './convat.js';
 import { TRANH3, CHAI } from './suutam.js';
@@ -75,15 +75,15 @@ const GRADE = `
     float paper=smoothstep(.95,.98,albedo.r)*(1.-smoothstep(.042,.055,albedo.g));
     outgoingLight+=uNight*paper*vec3(1.,.14,.014);
     outgoingLight = mix(outgoingLight, uMist, haze);
-  } else if(uRoom>.5){
-    float wall=min(vW.z+.5,uRoom-abs(vW.x-uRoom+.5));
+  } else if(uRoom>.5){ float R=floor(uRoom);
+    float wall=min(vW.z+.5,R-abs(vW.x-R+.5));
     outgoingLight*=.69+.31*smoothstep(.0,.91,wall+vW.y*.31);
-    vec2 q=vec2(abs(vW.x-uRoom+.5)-uRoom+.53,vW.z);
+    vec2 q=vec2(abs(vW.x-R+.5)-R+.53,vW.z);
     outgoingLight+=vec3(1.,.42,.09)*(.15+albedo)*exp(-.61*(dot(q,q)+pow(abs(vW.y-2.18),2.)));
-    float pane=abs(abs(vW.x-uRoom+.5-vW.z*.32)-2.);
+    float pane=abs(abs(vW.x-R+.5-vW.z*.32)-2.);
     float bands=smoothstep(.0,.08,pane)*(1.-smoothstep(.66,.94,pane));
     float ray=bands*smoothstep(-.4,.39,vW.z)*(1.-smoothstep(.72,3.95,vW.z+vW.y));
-    outgoingLight+=ray*mix(vec3(.5,.32,.127),vec3(.053,.089,.17),uNight)*(albedo+.26);
+    outgoingLight+=step(fract(uRoom),.1)*ray*mix(vec3(.5,.32,.127),vec3(.053,.089,.17),uNight)*(albedo+.26);
     outgoingLight+=vec3(.08,.045,.018)*albedo;
   }
 `;
@@ -138,17 +138,17 @@ function skyMaterial(){
   return mat;
 }
 const card={p:[-1,-.86,.5,1,-.86,.5,1,.86,-.5,-1,.86,-.5],n:Array(4).fill([0,.5,.86]).flat(),k:Array(12).fill(1),i:[0,1,2,0,2,3]};
-function glowMaterial(flat){ // flat: vũng sáng nằm trên đất
+function glowMaterial(flat,near='1.1'){ // flat: vũng sáng nằm trên đất
   const mat=new MeshBasicMaterial({color:'#ffad48',transparent:true,depthWrite:false,blending:2});
   mat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,U);
-    s.vertexShader='uniform vec3 uBend; varying vec3 vW; varying vec2 spot;\n'+s.vertexShader.replace('#include <project_vertex>',(flat?'spot=position.xz;':'spot=position.xy;')+BEND+'vec4 gan=projectionMatrix*(mvPosition+vec4(0.,0.,'+(flat?'.4':'1.1')+',0.)); gl_Position.z=gan.z/gan.w*gl_Position.w;'); // kéo độ sâu lại gần, kẻo mặt đất cắt ngang quầng sáng
+    s.vertexShader='uniform vec3 uBend; varying vec3 vW; varying vec2 spot;\n'+s.vertexShader.replace('#include <project_vertex>',(flat?'spot=position.xz;':'spot=position.xy;')+BEND+'vec4 gan=projectionMatrix*(mvPosition+vec4(0.,0.,'+(flat?'.4':near)+',0.)); gl_Position.z=gan.z/gan.w*gl_Position.w;'); // kéo độ sâu lại gần, kẻo mặt đất cắt ngang quầng sáng
     s.fragmentShader='varying vec2 spot;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
       float d=length(spot);
       diffuseColor.a*=.38*pow(max(0.,1.-d),3.)${flat?'':'+.75*(1.-smoothstep(.012,.21,d))'};
       #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey=()=>'glow'+!!flat;
+  mat.customProgramCacheKey=()=>'glow'+!!flat+near;
   return mat;
 }
 const patch={p:[-1,0,-1,-1,0,1,1,0,1,1,0,-1],n:Array(4).fill([0,1,0]).flat(),k:card.k,i:card.i};
@@ -321,6 +321,7 @@ const SKY = [
 ];
 
 const V16 = new Float32Array(16); V16[15] = 1; // một ma trận nháp dùng chung
+function wide(q) { return q.w / 2 + (q.p === 5 ? .25 : 0); } // phần lẻ báo tầng hầm: không có nắng cửa sổ
 export class View {
   constructor(canvas, game) {
     this.g = game;
@@ -337,7 +338,7 @@ export class View {
     const sun=this.out.sun, sh=sun.shadow;
     sun.castShadow=true; this.out.add(sun.target); sh.autoUpdate=false; this.cast0=NaN; // bóng của nhà, cây, đá đứng yên: vẽ một lần cho cả đảo, chỉ vẽ lại khi đảo đổi; người và thú dùng vệt bóng riêng (lean)
     sh.camera.layers.enable(1);sh.mapSize.set(2560,2048); sh.radius=4; sh.normalBias=.025; sh.bias=-.0003;
-    this.outdoor(); this.indoor(); this.people();
+    this.outdoor(); this.paint(); this.indoor(); this.people();
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.resize();
   }
@@ -510,8 +511,7 @@ export class View {
 
   indoor() {
     this.window=[new MeshBasicMaterial()]; this.shells={}; this.shell(ROOM);
-    this.way=this.mesh(MISC.arrow,this.in,{shadow:false}); this.way.rotation.z=Math.PI/2; this.way.visible=false; // lối sang phòng bên
-    this.roomGlow=this.batch([card],48,{mat:glowMaterial(),shadow:false,room:true});
+    this.roomGlow=this.batch([card],48,{mat:glowMaterial(false,'.3'),shadow:false,room:true}); this.roomPool=this.batch([patch],48,{mat:glowMaterial(true),shadow:false,room:true});
     this.roomAO=this.batch([patch],48,{mat:contactMaterial(),shadow:false,room:true});
     this.cursor=this.mesh([{p:[-.5,0,-.5,-.5,0,.5,.5,0,.5,.5,0,-.5],n:card.n,k:card.k,i:card.i}],this.in,
       {mat:new MeshBasicMaterial({color:'#FFF091',transparent:true,opacity:.6}),shadow:false});
@@ -519,9 +519,8 @@ export class View {
     this.furn=new Map();this.furnGeo={}; this.hall = new Group(); this.hall.visible = false; this.in.add(this.hall); this.stand = make(PLACES.stand); this.dark = new MeshBasicMaterial({ color: '#4B4358' });
   }
   shell(q){ // vỏ căn phòng, mỗi cỡ dựng một lần rồi giữ lại
-    const k=q.w+'x'+q.d; if(!this.shells[k]){const {pieces,panes}=workshop(q.w,q.d),g=this.shells[k]=new Group();this.in.add(g);g.add(this.mesh(pieces,this.in,{shadow:false}),this.mesh(panes,this.in,{shadow:false,mat:this.window[0]}));}
-    for(const i in this.shells)this.shells[i].visible=i===k; this.size=q; if(this.place==='in')U.uRoom.value=q.w/2;
-    if(this.way){this.way.visible=!!q.next;if(q.next)this.way.position.set(q.next[0],.5,q.next[1]);}
+    const k=[q.w,q.d,...(q.gates??[]).map(e=>e.k)].join(); if(!this.shells[k]){const {pieces,panes}=workshop(q.w,q.d,q.gates,q.p===5),g=this.shells[k]=new Group();this.in.add(g);g.add(this.mesh(pieces,this.in,{shadow:false}),this.mesh(panes,this.in,{shadow:false,mat:this.window[0]}));}
+    for(const i in this.shells)this.shells[i].visible=i===k; this.size=q; if(this.place==='in')U.uRoom.value=wide(q);
   }
   roomLight(pl){
     const ao=this.roomAO,light=this.roomGlow;
@@ -531,11 +530,11 @@ export class View {
       if(!m.visible)continue; const {x,z}=m.position;
       if(!ITEMS[f.id].flat)ao.put(x,.013,z,m.userData.w*.89,0,1,0,m.userData.d*.86);
       const l=LAMP[f.id]; if(l){
-        light.put(x,l[0],z+l[2],l[1]);
-        light.put(x,.08,z+.05,1.8);
+        light.put(x,l[0],z+l[2],l[1]*.8);
+        this.roomPool.put(x,.04,z+.1,l[1]);
       }
     }
-    light.end();ao.end();
+    light.end();this.roomPool.end();ao.end();
   }
 
   showHall(list) { // phòng trưng bày: list là [mã món, đã có chưa]; null là về lại căn nhà của mình
@@ -553,6 +552,7 @@ export class View {
     }
   }
 
+  paint() { const e = this.build.find((e) => e.b.id === 'home'), k = this.g.d.mau.join(); if (!e || (this.coat ?? '0,0,0') === k) return; this.coat = k; e.m.geometry.dispose(); e.m.geometry = make(house(this.g.d.mau)); } // sơn lại nhà mình
   refreshRoom(held = null) {
     this.shell(this.g.rm());
     for (const [f, m] of this.furn) if (!this.g.d.room.includes(f)) { this.in.remove(m, m.userData.shadow); this.furn.delete(f); }
@@ -581,7 +581,7 @@ export class View {
     for (const v of this.g.folks) this.hire(v.id);
     this.tools = Object.fromEntries(Object.entries(TOOLS).map(([k, p]) => { const m = this.mesh(p, this.pl, { mat: this.skin, shadow: false }); m.visible = false; m.userData.keep = true; m.renderOrder = 1; return [k, m]; })); this.held = {}; this.pop = 0; this.pets = new Map(); this.petGeo = {};
   }
-  setPlace(place) { this.place = place; U.uRoom.value=place==="in"?this.size.w/2:0; const s = place === 'in' ? this.in : this.out; s.add(this.pl, this.cam); this.sky.visible = place !== 'in';  this.jump = true; }
+  setPlace(place) { this.place = place; U.uRoom.value=place==="in"?wide(this.size):0; const s = place === 'in' ? this.in : this.out; s.add(this.pl, this.cam); this.sky.visible = place !== 'in';  this.jump = true; }
   hold(id) { // giơ con cá hay món đồ vừa kiếm được lên đầu
     if (this.heldMesh) { this.heldMesh.visible = false; this.heldMesh = null; } if (!id) return;
     const m = this.held[id] ??= this.mesh([this.model(id)], this.out, { shadow: false }); (this.place === 'in' ? this.in : this.out).add(m); m.visible = true; this.heldMesh = m; this.pop = 0;
@@ -638,7 +638,7 @@ export class View {
   model(id) { if (id.startsWith('pet:')) { const c = CRITTERS[id.slice(4)]; const leg = c.leg, at = (d) => (p) => ({ ...p, p: p.p.map((v, i) => v + d[i % 3]) }); return [c.body, c.duoi ? c.tail.map(at(c.duoi)) : [], c.legs.map(([x, y, z]) => leg.map((p) => ({ ...p, p: p.p.map((v, i) => (i % 3 ? v : v * Math.sign(x)) + [x, y, z][i % 3]), n: p.n.map((v, i) => (i % 3 ? v : v * Math.sign(x))), i: x < 0 ? p.i.map((_, j) => p.i[j - j % 3 + [1, 0, 2][j % 3]]) : p.i })))]; } if (ITEMS[id].kind === 'wear') return piece(id); return GOODS[id]; }
 
   warm() { // còn ở màn tên game: cho card đồ hoạ nhận sẵn mọi khối và mọi kiểu tô, để vào chơi không phải dừng lại nạp
-    const k = Object.keys(BUGS)[this.warmed = (this.warmed ?? -1) + 1]; if (k) { this.bugGeo[k] ??= make([BUGS[k]]); return; } if (this.ready) return; this.ready = true; const back = [], room = U.uRoom.value;
+    const L = this.todo ??= [...Object.keys(BUGS), ...new Set(this.g.d.san.filter((f) => !f.v).map((f) => f.id))], k = L.pop(); if (k) { if (BUGS[k]) this.bugGeo[k] ??= make([BUGS[k]]); else this.yard[k] ??= this.batch([GOODS[k]], 200); return; } if (this.ready) return; this.ready = true; const back = [], room = U.uRoom.value;
     for (const s of [this.in, this.out]) { s.add(this.pl); s.traverse((o) => { back.push([o, o.visible, o.count]); o.visible = true; if (o.isInstancedMesh && !o.count) o.count = 1; }); this.r.render(s, this.cam); }
     for (const [o, v, n] of back) { o.visible = v; if (n !== undefined) o.count = n; } U.uRoom.value = room; this.setPlace(this.place);
   }
@@ -775,8 +775,8 @@ export class View {
       }
     }
     if (this.rev !== g.rev) this.relief(); this.drawYard(night, t);
-    for(const item of this.trim){
-      const {key,x,y,z,k,yaw}=item,[r,h]=SIZE[key];
+    for(let i=0;i<this.trim.length;i++){ // vòng chạy mỗi khung: đọc thẳng theo số, vì bóc mảng [a, b] đẻ ra rác, máy dọn rác là khựng
+      const item=this.trim[i],{key,x,y,z,k,yaw}=item,r=SIZE[key][0],h=SIZE[key][1];
       if(!item.off&&near(x,z,r*k,h*k))D[key].put(x,y,z,k,yaw);
     }
     const pier=this.dock;
@@ -802,7 +802,7 @@ export class View {
 
 
     let markerHeight=0, trees=0;
-    for(const p of g.d.plants){ // mỗi loại chỉ một mẫu, xa gần như nhau, nên không bao giờ thấy cây đổi hình
+    for(let i=0,L=g.d.plants;i<L.length;i++){ const p=L[i]; // mỗi loại chỉ một mẫu, xa gần như nhau, nên không bao giờ thấy cây đổi hình
       const st=g.stage(p), tree=isTree(p), up=g.hills?g.high(p.x,p.y):0;
       if(!tree||st<2){
         if(!near(p.x,p.y,.8,1))continue;
@@ -817,21 +817,21 @@ export class View {
       const q=this.shaken.get(p)??0, tilt=q&&!s.calm?Math.sin(q*34)*.10*q:0;
       if(s.mark && p.x===s.mark[0] && p.y===s.mark[1])markerHeight=2.72*grow+up;
       this.tree.put(p.x,up,p.y,grow,Math.sin(p.x*3+p.y*5)*.43,grow,tilt);
-      if(st===3)for(const [a,h,d] of FRUIT)this.fruit[p.id].put(p.x+(a+tilt*h)*grow,h*grow+up,p.y+d*grow,1.52*grow);
+      if(st===3)for(let j=0;j<FRUIT.length;j++){const f=FRUIT[j],h=f[1];this.fruit[p.id].put(p.x+(f[0]+tilt*h)*grow,h*grow+up,p.y+f[2]*grow,1.52*grow);}
     }
     this.trees=trees;
     for (const [p, q] of this.shaken) q - dt > 0 ? this.shaken.set(p, q - dt) : this.shaken.delete(p);
-    for(const [x,z] of g.isle.palms){
+    for(let i=0,L=g.isle.palms;i<L.length;i++){ const x=L[i][0],z=L[i][1];
       if(this.baking)this.treeShadow.put(x+.16,2.25,z,2.35,0,1.13);
       if(!near(x,z,2.6,3))continue;
       ao(x,z,.55);
       this.nat.palm.put(x,0,z,1.15,(x*5+z)%6);
     }
-    for(const [x,z] of g.isle.rocks)if(near(x,z,1.1,1)){
+    for(let i=0,L=g.isle.rocks;i<L.length;i++){ const x=L[i][0],z=L[i][1]; if(!near(x,z,1.1,1))continue;
       ao(x,z,.88);
       this.nat.rock.put(x,0,z,1,(x+z*3)%6);
     }
-    for (const [x, z, r, k, y] of this.tufts) if (near(x,z,.2,.25)) this.nat.tuft.put(x, y, z, k, r);
+    for (let i = 0, L = this.tufts; i < L.length; i++) { const q = L[i]; if (near(q[0], q[1], .2, .25)) this.nat.tuft.put(q[0], q[4], q[1], q[3], q[2]); }
     for (const h of g.marks) if (near(h.x, h.y)) { (h.gold ? this.gold : this.mark).put(h.x, g.high(h.x, h.y), h.y, 1); if (h.gold && night > .01) this.glow.put(h.x, .2, h.y, .7); }
     this.drawBugs(s.bugs, s.calm); for (const [m, q] of [[this.kite, s.kite], [this.box, s.box]]) if (m.visible = !!q && near(q.x, q.z, 1, 4)) { m.position.set(q.x, q.y + sink(q.z), q.z); m.rotation.set(0, 0, m === this.kite ? Math.sin(t * 1.3) * .12 : 0); ao(q.x, q.z, m === this.box ? .5 : .3); } if (s.kite) { this.box.visible = this.box.visible || near(s.kite.x, s.kite.z, 1, 4); if (!s.box) this.box.position.set(s.kite.x, s.kite.y - .42 + sink(s.kite.z), s.kite.z); }
     { const c = g.bottle; if (this.chai.visible = !!c && near(c.x, c.y)) { this.chai.position.set(c.x, .03 * Math.sin(t * 1.6) + sink(c.y), c.y); this.chai.rotation.y = .12 * Math.sin(t * .9); this.chai.scale.setScalar(1.5); ao(c.x, c.y, .4); } }
@@ -840,7 +840,7 @@ export class View {
     for(const {b,m,w,x,z} of this.build){
       m.visible=w.visible=near(x,z,b.w/2+1.4,3.7);
       if(!m.visible)continue;
-      m.position.y=w.position.y=sink(z); if(b.id==='home')m.scale.y=w.scale.y=1+.045*g.d.nha; else if(b.id==='shop')m.scale.y=w.scale.y=1+.06*g.tiem; // nhà, tiệm lên bậc thì cao thêm
+      m.position.y=w.position.y=sink(z); if(b.id==='home')m.scale.y=w.scale.y=1+.045*Math.min(g.d.nha,4)+.03*Math.max(0,g.d.nha-4); else if(b.id==='shop')m.scale.y=w.scale.y=1+.06*g.tiem; // nhà, tiệm lên bậc thì cao thêm
       ao(x,z,b.w*.81,b.h*.85);
     }
     for (const p of s.crew ?? []) if (!p.in && near(p.x, p.z)) this.lean(p.x, p.z, 1, p.y);

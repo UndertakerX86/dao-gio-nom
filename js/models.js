@@ -200,9 +200,14 @@ export const fish = (c, c2, { L = 0.62, H = 0.28, belly = 'kem', fin = c2, bars 
   Array.from({ length: bars }, (_, i) => O(c2, L * 0.07, H * 0.62, H * 0.57, L * (0.12 - i * 0.16), H * 0.12, 0)), whisk ? two((m) => O(c2, 0.16, 0.014, 0.014, L * 0.52, -H * 0.18, m * 0.05, [0, -m * 0.5, -0.4], 1, 6, 4)) : []];
 
 
-function tiledRoof(shop){
+export const SON={ // màu sơn nhà: mái là ba màu ngói, sống mái, nền mái; cửa là hai màu ván rồi cánh chớp và nan chớp
+  mai:[['#D4634B','#EB7857','#DF6A54','ngoid','#A13B28'],['#4A7FB0','#5E97C9','#548BBD','#386A99','#2C5479'],['#4E9468','#63AE7E','#58A172','#3B7A54','#2C5E40'],['#E0A03C','#F2B85A','#E9AC4B','#BE8127','#8E5F1B'],
+    ['#8A67B0','#A481C9','#9774BD','#70509A','#543B77'],['#D9799A','#EE95B3','#E487A6','#B95D7E','#8E4460'],['#58606E','#6E7787','#636C7A','#454C58','#333943'],['#8A5A3C','#A4714F','#976545','#6E452C','#50311F']],
+  tuong:['#FFDB95','#FFF6E3','#F9C9C2','#BFE0EC','#CBE3B5','#E0CFEF','#F3B98A','#D9D5CB'],
+  cua:[['#A75932','#B86938','#137E79','#42B0A2'],['#3F7FB2','#4E90C4','#2F6796','#6AA9D8'],['#C24B45','#D65E55','#A13B36','#E98278'],['#4F8A50','#5F9D5F','#3B713E','#83BE7E'],['#F0B23C','#F8C458','#C98B1F','#FFD982'],['#D97A9C','#E88FAF','#B85C7F','#F6B3CB'],['#F4EBDD','#FFF8EC','#CFC2AE','#FFFFFF'],['#5A4A42','#6B594F','#43362F','#8C776A']]};
+function tiledRoof(shop,mai){
   const tiles=[],n=15;
-  const palette=shop?['#419D96','#48AC9E','#46A29F']:['#D4634B','#EB7857','#DF6A54'];
+  const palette=shop?['#419D96','#48AC9E','#46A29F']:mai.slice(0,3);
   for(const sign of [-1,1])for(let j=0;j<n;j++){
     const p=[],q=[],idx=[];
     for(let k=0;k<=8;k++)for(let a=0;a<7;a++){
@@ -219,12 +224,12 @@ function tiledRoof(shop){
     for(let i=0;i<tile.k.length;i++)tile.k[i]*=(Math.floor(i/21)%2?1.045:.94);
     tiles.push(tile);
   }
-  return [tiles,roof(shop?'#186763':'#A13B28',4.36,1.14,3.48,1.57),
+  return [tiles,roof(shop?'#186763':mai[4],4.36,1.14,3.48,1.57),
     K('god',.115,.115,4.42,0,2.95,0,[0,0,1.571],10),
-    loop(17,i=>K(shop?'ngocd':'ngoid',.12,.14,.249,(i-8)*.25,2.98,0,[0,0,1.571],9)),
+    loop(17,i=>K(shop?'ngocd':mai[3],.12,.14,.249,(i-8)*.25,2.98,0,[0,0,1.571],9)),
     two(s=>[K('god',.15,.1,.58,2.03*s,3.06,0,[0,0,-s*1.12],9),O('gos',.24,.24,.24,s*2.25,3.19,0,null,1,14,8),
       K('god',.082,.082,2.18,2.175*s,2.44,.86,[-.98,0,0],9)]),
-    plank('god',4.32,.13,.14,0,1.61,1.64),loop(15,i=>K(shop?'ngocd':'ngoid',.097,.098,.124,(i-7)*4.4/15,1.697+.19*Math.pow(Math.abs(i-7)/7.5,6),1.735,[1.571,0,0],20))];
+    plank('god',4.32,.13,.14,0,1.61,1.64),loop(15,i=>K(shop?'ngocd':mai[3],.097,.098,.124,(i-7)*4.4/15,1.697+.19*Math.pow(Math.abs(i-7)/7.5,6),1.735,[1.571,0,0],20))];
 }
 function lantern(x,y,z){
   return [K('cua',.014,.014,.28,x,y+.14,z,null,6),
@@ -242,11 +247,12 @@ function vine(x,y,z,r){
     return [bead(i%2?'#D3155D':'#FF3881',r*.7,r*.61,r*.61,u,y+.12,v),daisy(i%2?'#FF88AF':'#EB567F',u,y+.187,v+.093,r*.518)];
   })];
 }
-function cottage(shop){
- const shutter=shop?'#94442D':'#137E79', solid=[
-    B('#988575',3.86,.21,2.84,0,0,0),B(shop?'#FFE1AD':'#FFDB95',3.60,1.53,2.50,0,.14,0,null,.135),
-    tiledRoof(shop),plank('god',3.8,.16,.2,0,1.52,1.27),
-    B('toc',.91,1.39,.16,0,.09,1.25),loop(5,i=>plank(i%2?'#A75932':'#B86938',.142,1.14,.07,(i-2)*.15,.74,1.36)),
+function cottage(shop,[a,b,c]=[0,0,0]){
+ const mai=SON.mai[a],[w1,w2,chop,nan]=SON.cua[c];
+ const shutter=shop?'#94442D':chop, solid=[
+    B('#988575',3.86,.21,2.84,0,0,0),B(shop?'#FFE1AD':SON.tuong[b],3.60,1.53,2.50,0,.14,0,null,.135),
+    tiledRoof(shop,mai),plank('god',3.8,.16,.2,0,1.52,1.27),
+    B('toc',.91,1.39,.16,0,.09,1.25),loop(5,i=>plank(i%2?w1:w2,.142,1.14,.07,(i-2)*.15,.74,1.36)),
     plank('cua',.71,.45,.045,0,1.01,1.405),loop(4,i=>plank('rom',.115,.34,.03,(i-1.5)*.16,1.01,1.435)),
     plank('god',.72,.034,.05,0,1.02,1.452),O('vang',.085,.085,.08,.24,.59,1.42),
     B('gos',1.11,.12,.38,0,.08,1.51),B('god',1.28,.095,.51,0,0,1.55),
@@ -254,9 +260,9 @@ function cottage(shop){
       plank('god',.73,.87,.11,s*1.12,.888,1.28),plank('gos',.98,.095,.26,s*1.12,.46,1.39),
       plank('god',.045,.8,.05,s*1.12,.91,1.38),plank('god',.67,.04,.06,s*1.12,1,1.39),
       two(a=>[plank(shutter,.193,.84,.11,s*1.12+a*.445,.91,1.34,[0,-a*.32,0]),
-        loop(4,i=>plank(shop?'gos':'#42B0A2',.17,.081,.07,s*1.12+a*.445,.652+i*.172,1.402,[.36,-a*.32,0]))]),
+        loop(4,i=>plank(shop?'gos':nan,.17,.081,.07,s*1.12+a*.445,.652+i*.172,1.402,[.36,-a*.32,0]))]),
       lantern(s*.54,1.24,1.63),shrub(1.67*s,0,.94,.51)]),
-    K('ngoid',.16,.15,.93,-1.33,2.41,-.53,null,22),K('god',.205,.205,.12,-1.33,3.22,-.53,null,24),
+    K(shop?'ngoid':mai[3],.16,.15,.93,-1.33,2.41,-.53,null,22),K('god',.205,.205,.12,-1.33,3.22,-.53,null,24),
   ];
   if(shop)solid.push(loop(10,i=>[plank(i%2?'khan':'kem',.372,.09,.63,(i-4.5)*.37,1.48,1.68,[.35,0,0]),O(i%2?'khan':'kem',.37,.225,.073,(i-4.5)*.37,1.33,1.965,null,.5,12,5)]),
     two(s=>[plank('go',.96,.38,.52,1.2*s,.2,1.54),loop(3,i=>[plank('gos',.97,.084,.04,1.2*s,.09+i*.128,1.82),
@@ -268,6 +274,7 @@ function cottage(shop){
     two(s=>loop(3,i=>daisy(['hong','vang','do'][i],s*1.07+i*.14-.14,.58,1.48,.11))));
   return {solid,glow:two(s=>plank('trang',.62,.71,.04,1.12*s,.91,1.35))};
 }
+export const house=(mau)=>cottage(false,mau).solid;
 export const BUILD={home:cottage(false),shop:cottage(true)};
 const hut = (wall, top, top2, extra) => ({ solid: [K('daxam', 0.98, 0.98, 0.10, 0, 0, 0, null, 20), K(wall, 0.86, 0.80, 1.05, 0, 0.06, 0, null, 20), K(top, 1.22, 0.52, 0.55, 0, 0.98, 0, null, 20), K(top, 0.60, 0.04, 0.52, 0, 1.46, 0, null, 18), K(top2, 1.24, 1.20, 0.07, 0, 0.96, 0, null, 20), K(top2, 0.62, 0.58, 0.07, 0, 1.44, 0, null, 18), O(top2, 0.20, 0.20, 0.20, 0, 1.98, 0), B('cua', 0.58, 0.82, 0.14, 0, 0.06, 0.80, null, 0.3), B('gos', 0.44, 0.70, 0.08, 0, 0.08, 0.86, null, 0.35), O('vang', 0.05, 0.05, 0.05, 0.14, 0.42, 0.91, null, 1, 6, 5), extra],
   glow: [two((m) => O('trang', 0.24, 0.26, 0.08, m * 0.55, 0.62, 0.62, [0, m * 0.74, 0]))] });
@@ -365,8 +372,18 @@ export const DECO={
 export const BLOCK=[plank('go',3.64,1.64,2.5,0,.82,0),roof('go',4.35,1.32,3.51,1.62)];
 
 // Room shell in a single batch. Floor boards stop at the inside of the sill.
-export function workshop(w,d){
-  const cx=(w-1)/2, cz=(d-1)/2, cua=(w>>1)-1; // cua: tấm thảm đặt trước cửa
+function gateway({k,x,y}){ // cửa vòm sang phòng khác, hoặc cầu thang; gốc ở giữa ô, sát tường
+  const den='#4A3430', s=k==='trai'?-1:1;
+  if(k==='truoc')return [];
+  if(k==='xuong')return [plank('#2E2126',1.02,.012,.86,x,.006,-.03),loop(4,i=>plank(['#B87B4C','#96623D','#6F4730','#4A3029'][i],.94,.012,.15,x,.014,.27-i*.19)),plank('god',1.14,.05,.07,x,.03,.43),
+    two(m=>[plank('god',.07,.05,.9,x+m*.545,.03,-.03),loop(3,i=>K('kem',.028,.028,.5,x+m*.545,.04,.37-i*.34,null,8)),plank('gos',.085,.07,.9,x+m*.545,.56,-.03),O('vang',.1,.1,.1,x+m*.545,.64,.39)])];
+  if(k==='sau'||k==='len')return [plank(den,1,1.74,.03,x,.87,-.292),two(m=>plank('god',.15,1.86,.2,x+m*.56,.93,-.32)),plank('god',1.4,.17,.26,x,1.87,-.31),plank('gos',1.2,.05,.29,x,1.8,-.31),
+    k==='len'?loop(7,i=>plank(['#DDA36C','#D1955F','#BE8150','#A56D43','#875637','#6B432E','#543528'][i],.94,.13,i<2?.3-i*.12:.02,x,.075+i*.17,i<2?-.13-i*.07:-.262)):[plank('#7A5140',.98,.36,.02,x,.18,-.27),plank('ngoi',.92,.02,.5,x,.01,.0),plank('rom',.78,.022,.38,x,.012,.0)]];
+  const g=x+s*.42; return [plank(den,.03,1.74,1,g,.87,y),two(m=>plank('god',.2,1.86,.15,g+s*.03,.93,y+m*.56)),plank('god',.26,.17,1.4,g+s*.02,1.87,y),plank('gos',.29,.05,1.2,g+s*.02,1.8,y),
+    plank('#7A5140',.02,.36,.98,g-s*.02,.18,y),plank('ngoi',.5,.02,.92,x+s*.08,.01,y),plank('rom',.38,.022,.78,x+s*.08,.012,y)];
+}
+export function workshop(w,d,gates=[],ham=false){ // ham: tầng hầm, không có cửa sổ
+  const cx=(w-1)/2, cz=(d-1)/2, cua=(w>>1)-1, co=(k)=>gates.some(e=>e.k===k), gio=!co('sau')?cx:co('xuong')?null:1.2; // cua: tấm thảm đặt trước cửa; gio: chỗ treo đồng hồ
   const pieces=[plank('#A26343',w+.48,.26,d+.24,cx,-.14,cz-.12),plank('god',w+.48,.21,.105,cx,-.125,d-.5),
     plank('#FFE6BF',w+.45,2.93,.22,cx,1.43,-.62),
     plank('ngocd',w,.95,.11,cx,.47,-.47),plank('god',w+.45,.17,.33,cx,2.93,-.62),
@@ -392,7 +409,8 @@ export function workshop(w,d){
     pieces.push(plank('#F6CC8A',.22,2.92,d,a,1.43,cz),plank('ngocd',.27,1,d,a,.5,cz),
       plank('gos',.33,.115,d,a,.99,cz),plank('god',.35,.17,d+.17,a,2.93,cz),two(k=>plank('god',.33,2.98,.29,a,1.44,cz+k*(d/2-.079))),
       loop(Math.ceil((d-.1)/.3),i=>plank('gos',.29,.94,.022,a,.47,-.45+i*.3)),
-      plank('god',1.89,1.47,.13,x,1.874,-.398),
+      lantern(cx+s*(w/2-.52),2.18,.06),K('god',.014,.014,.69,cx+s*(w/2-.52),2.23,.06,null,5));
+    if(!ham)pieces.push(plank('god',1.89,1.47,.13,x,1.874,-.398),
       plank('cua',.066,1.29,.08,x,1.89,-.239),plank('cua',1.66,.058,.078,x,1.89,-.232),
       plank('gos',2.04,.118,.38,x,1.162,-.27),
       loop(4,i=>K(i%2?'rom':'romd',.057,.057,1.89,x,2.64-i*.089,-.172,[0,0,1.571],8)),
@@ -400,16 +418,16 @@ export function workshop(w,d){
         loop(3,j=>O(j%2?'ngoc':'ngocd',.179,1.33,.166,x+k*(.78+j*.092),1.91,-.197,[0,0,-k*.076],.64,8,5)),
         plank('rom',.346,.075,.197,x+k*.865,1.66,-.197)]),
       K('ngoi',.102,.15,.201,x+s*.48,1.21,-.21,null,10),spray(x+s*.48,1.39,-.21,.302,11,.38),
-      lantern(cx+s*(w/2-.52),2.18,.06),K('god',.014,.014,.69,cx+s*(w/2-.52),2.23,.06,null,5),
-      loop(4,i=>plank('romd',.063,.063,1.02,a-s*.162,2.45-i*.28,1.23)));
-    panes.push(plank('trang',1.71,1.28,.045,x,1.89,-.3));
+      co(s<0?'trai':'phai')?[]:loop(4,i=>plank('romd',.063,.063,1.02,a-s*.162,2.45-i*.28,1.23)));
+    if(!ham)panes.push(plank('trang',1.71,1.28,.045,x,1.89,-.3));
   }
-  pieces.push(K('god',.549,.549,.105,cx,1.96,-.35,[1.571,0,0],32),
-    K('kem',.474,.474,.105,cx,1.96,-.281,[1.571,0,0],32),
-    loop(12,(i,a)=>bead('gos',.055,.055,.028,cx+.398*Math.sin(a),1.96+.398*Math.cos(a),-.21)),
-    plank('toc',.037,.306,.04,cx+.066,2.084,-.195,[0,0,-.48]),plank('toc',.23,.043,.045,cx-.095,2.016,-.195,[0,0,-.53]),bead('ngoi',.091,.091,.046,cx,1.96,-.148),
-    B('khan',1.39,.024,.64,cua,.004,d-.82),plank('rom',1.24,.019,.51,cua,.029,d-.82),plank('ngoi',1.13,.02,.411,cua,.041,d-.82),
+  if(gio!==null)pieces.push(K('god',.549,.549,.105,gio,1.96,-.35,[1.571,0,0],32),
+    K('kem',.474,.474,.105,gio,1.96,-.281,[1.571,0,0],32),
+    loop(12,(i,a)=>bead('gos',.055,.055,.028,gio+.398*Math.sin(a),1.96+.398*Math.cos(a),-.21)),
+    plank('toc',.037,.306,.04,gio+.066,2.084,-.195,[0,0,-.48]),plank('toc',.23,.043,.045,gio-.095,2.016,-.195,[0,0,-.53]),bead('ngoi',.091,.091,.046,gio,1.96,-.148));
+  if(gates[0]?.to!==0||co('truoc'))pieces.push(B('khan',1.39,.024,.64,cua,.004,d-.82),plank('rom',1.24,.019,.51,cua,.029,d-.82),plank('ngoi',1.13,.02,.411,cua,.041,d-.82),
     two(s=>plank('kem',.235,.024,.06,cua+s*.072,.056,d-.82,[0,s*.63,0])));
+  pieces.push(gates.map(gateway));
   return {pieces,panes};
 }
 
