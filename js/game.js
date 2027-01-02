@@ -1,3 +1,4 @@
+import { t } from './tieng.js';
 // Luật chơi và tiến trình. Không đụng tới hình ảnh nên chạy thử được bằng node.
 import { ITEMS, FOLK, STATS, SLOTS, PETS, TASKS, XP, SHOW, of } from './data.js';
 import { fakes } from './tranh.js';
@@ -15,9 +16,9 @@ export const LOOKS = { da: 5, toc: 5, mau: 8, mat: 4 }; // số lựa chọn: m�
 const FIRST = { da: 1, toc: 0, mau: 0, mat: 0, mu: 'nonla', ao: 'aoba', quan: 'quankem', phu: 'khando' };
 export const ROOM = { w: 8, d: 5, door: [3, 4] }; // phòng cỡ nhỏ nhất, cũng là cỡ phòng bảo tàng
 const S0 = [8, 5], S2 = [12, 7]; // mỗi bậc nhà: cỡ từng phòng và tiền công, xây xong mới trả dần
-export const NHA = [{ name: 'Nhà nhỏ', rooms: [S0], cost: 0 }, { name: 'Nhà rộng', rooms: [[10, 6]], cost: 9800, text: 'Nới phòng ra 10 × 6 ô' }, { name: 'Nhà lớn', rooms: [S2], cost: 28000, text: 'Nới phòng ra 12 × 7 ô' }, { name: 'Nhà hai phòng', rooms: [S2, S0], cost: 60000, text: 'Xây thêm một phòng bên' }, { name: 'Nhà ba phòng', rooms: [S2, S0, S0], cost: 120000, text: 'Xây thêm phòng thứ ba' }];
+export const NHA = [{ name: t`Nhà nhỏ`, rooms: [S0], cost: 0 }, { name: t`Nhà rộng`, rooms: [[10, 6]], cost: 9800, text: t`Nới phòng ra 10 × 6 ô` }, { name: t`Nhà lớn`, rooms: [S2], cost: 28000, text: t`Nới phòng ra 12 × 7 ô` }, { name: t`Nhà hai phòng`, rooms: [S2, S0], cost: 60000, text: t`Xây thêm một phòng bên` }, { name: t`Nhà ba phòng`, rooms: [S2, S0, S0], cost: 120000, text: t`Xây thêm phòng thứ ba` }];
 
-export const TIEM = [{ name: 'Tiệm nhỏ', need: 0, n: 8, out: 5, wear: 8 }, { name: 'Tiệm lớn', need: 12000, n: 11, out: 7, wear: 10 }, { name: 'Siêu thị đảo', need: 50000, n: 14, out: 9, wear: 12 }]; // tiêu nhiều thì tiệm lớn dần
+export const TIEM = [{ name: t`Tiệm nhỏ`, need: 0, n: 8, out: 5, wear: 8 }, { name: t`Tiệm lớn`, need: 12000, n: 11, out: 7, wear: 10 }, { name: t`Siêu thị đảo`, need: 50000, n: 14, out: 9, wear: 12 }]; // tiêu nhiều thì tiệm lớn dần
 const QUA = ['mayhat', 'trong', 'ghita', 'aphich'], XIN = { canhgo: 8, dacuoi: 8, tre: 6, datset: 5, quangsat: 4 }; // quà của Cicada, đồ Hobnail cần
 
 export function today(d = new Date()) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }

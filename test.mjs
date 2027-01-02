@@ -260,3 +260,80 @@ console.log(`OK · ${seeds} đảo đều đi được hết, ít nhất ${fewes
   const g = new Game(mem(), () => Date.UTC(2027, 0, 5, 3)); g.add('xoai', 2); g.gift('meo', 'xoai'); assert.equal(g.memory('meo').length, 0); assert(g.hosted('meo')); assert.equal(g.hosted('meo'), null);
   const h = new Game(mem(JSON.stringify(g.d)), () => Date.UTC(2027, 0, 9, 3)); assert.deepEqual(h.memory('meo')[0].slice(0, 2), ['xoai', g.taste('meo', 'xoai')]); h.d.folk.meo.chat = '2027-01-05'; assert(h.away('meo') >= 3 && h.away('meo') <= 5); assert(h.hosted('meo'));
 }
+
+{
+  const { readdirSync, readFileSync } = await import('node:fs'), read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8');
+  const { default: en } = await import('./js/en.js'), { lang, t, table } = await import('./js/tieng.js');
+  assert.equal(lang, 'vi'); assert.equal(t`Thiếu ${7} ${'a'}`, 'Thiếu 7 a');
+  const used = new Set(), take = (key) => { used.add(key); return key; };
+  // Check the actual display fields before generated painting names are added.
+  const { SLOTS, EMOTES, PHRASES } = await import('./js/data.js'), { TRANH } = await import('./js/tranh.js');
+  const { NEP, CHUYEN, CHUNG, RAIN } = await import('./js/nep.js'), { STORY } = await import('./js/truyen.js');
+  const { THU, DAP } = await import('./js/thu.js'), { TALK, LEVEL } = await import('./js/talk.js');
+  const { FEST } = await import('./js/fest.js'), { GHE } = await import('./js/khach.js');
+  for (const rows of [SLOTS, SHOW, PHRASES, THU, DAP, TALK, LEVEL, CHUYEN, CHUNG, RAIN]) table(rows, null, take);
+  table(Object.values(ITEMS).filter((v) => !v.gia && v.kind !== 'tranh'), 'name note', take);
+  table(TRANH, 'name by note soi', take); table(FOLK, 'hi night ask', take); table(EMOTES, 'name face re', take);
+  table(PETS, 'name call cry', take); table(TASKS, 'text', take); table(NEP, 'tinh lam day nho lau vao ngam ve', take);
+  table(FEST, 'name hi', take); table(GHE, 'tin hi het', take);
+  table(STORY, 'name open close', take); for (const s of STORY) table(s.steps, 'text how', take);
+
+  // Skip balanced expressions, including nested template literals and quoted braces.
+  function template(s, start) {
+    let i = start, key = '', n = 0;
+    function expression() {
+      let depth = 1;
+      while (depth && i < s.length) {
+        const c = s[i++];
+        if (c === '{') depth++;
+        if (c === '}') depth--;
+        if (c === '`') i = template(s, i).end;
+        if (c === '"' || c === "'") while (i < s.length && s[i++] !== c) if (s[i - 1] === '\\') i++;
+      }
+    }
+    while (i < s.length) {
+      const c = s[i++];
+      if (c === '`') return { key, end: i };
+      if (c === '$' && s[i] === '{') { i++; expression(); key += '{' + n++ + '}'; }
+      else if (c === '\\') { const e = s[i++]; key += e === 'n' ? '\n' : e; }
+      else key += c;
+    }
+    assert.fail('Unclosed template ' + s.slice(start, start + 70));
+  }
+  for (const file of readdirSync(new URL('./js/', import.meta.url)).filter((f) => f.endsWith('.js') && f !== 'en.js')) {
+    const s = read('js/' + file);
+    for (const m of s.matchAll(/(?<![\p{L}\w$])t`/gu)) take(template(s, m.index + 2).key);
+    assert(!/\b(?:id|k|kind|slot|at): t`|[!=]==? t`|\bnhom\([^)]*\bt`/.test(s), file);
+  }
+  const html = read('index.html').split('<noscript>')[0].replace(/<script>[\s\S]*?<\/script>|<h1>.*?<\/h1>/g, '');
+  for (const m of html.matchAll(/(?:>|aria-label="|alt="|placeholder="|content=")([^<>"]+)(?=<|"|$)/g)) {
+    const v = m[1].trim();
+    if (/[À-ỹ]/.test(v) || v === 'Xong') take(v);
+  }
+  const slots = (s) => (s.match(/\{(?:\d+|[nxp])\}/g) ?? []).sort();
+  assert.deepEqual([...used].filter((k) => !Object.hasOwn(en, k) || !en[k].trim()), [], 'Missing English');
+  assert.deepEqual(Object.keys(en).filter((k) => !used.has(k)), [], 'Unused English');
+  for (const [key, line] of Object.entries(en)) {
+    assert.deepEqual(slots(line), slots(key), key);
+    for (const m of line.matchAll(/\[(?:(\d+):)?[^/\]]+\/[^\]]+\]/g)) assert(key.includes('{' + (m[1] ?? 0) + '}') || key.includes('{n}'), key);
+    assert(!/[À-ÖØ-öø-ỹ]/.test(line), line);
+  }
+  globalThis.window = { localStorage: { getItem: (key) => key === 'daoGioNom.lang' ? 'en' : null } };
+  try {
+    const { t, lang, count, forms, table, shortDate } = await import('./js/tieng.js?english');
+    assert.equal(lang, 'en'); assert.equal(t`Thiếu ${7} ${'a'}`, 'Thiếu 7 a');
+    assert.equal(t`Chào ${'{0}'}!`, 'Hi, {0}!');
+    assert.equal(t`+${1} xu`, '+1 coin'); assert.equal(t`+${1200} xu`, '+1,200 coins');
+    assert.equal(shortDate(), ''); assert.equal(shortDate(2, 14), 'Feb 14'); assert.equal(forms.article('cam', 'orange'), 'an orange');
+    assert.equal(forms.quantity('canhgo', 'Branch', 8), '8 branches');
+    const tasks = structuredClone(TASKS); table(tasks, 'text');
+    assert.equal(count(tasks.shell.text, 1), 'Pick up 1 shell on the beach'); assert.equal(count(tasks.shell.text, 2), 'Pick up 2 shells on the beach');
+    for (const row of Object.values(tasks)) for (const n of row.n) assert(!/[{\[]/.test(count(row.text, n)));
+    const cast = structuredClone(FOLK); table(cast, 'hi night ask');
+    for (const [i, v] of cast.entries()) {
+      const { hi, night, ask, ...fixed } = v, { hi: a, night: b, ask: c, ...original } = FOLK[i];
+      assert.deepEqual(fixed, original); assert.equal(hi[0], en[a[0]]); assert.equal(night[0], en[b[0]]); assert.equal(ask, en[c]);
+    }
+  } finally { delete globalThis.window; }
+  console.log('English · ' + used.size + ' keys');
+}

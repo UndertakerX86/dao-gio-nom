@@ -1,3 +1,4 @@
+import { t, table } from './tieng.js';
 // Nếp sống của dân đảo: giờ nào làm gì, đang làm thì nói gì, gặp nhau thì tán chuyện gì, nhớ quà ra sao, sang nhà chơi thì khen gì.
 // gio: 24 chữ, mỗi giờ một chữ. z ngủ trong nhà, t thể dục, c câu cá, v tưới hoa, d đọc sách, h hát, a ăn, n nằm nghỉ, s nhặt vỏ sò, chấm là đi dạo.
 // di: bước nhanh chậm. Hai chủ tiệm không có ở đây: tiệm lúc nào cũng có người trông.
@@ -52,5 +53,7 @@ export const CHUNG = [
 export const RAIN = [['Mưa vầy ở nhà ngủ là nhất.', 'Mà ra đây rồi, tắm luôn!'], ['Lá sen này che được ghê.', 'Cho tớ núp ké với.']];
 export function banter(a, b, name, wet, r = Math.random) { // trả về [ai mở lời, các câu]
   const k = [`${a} ${b}`, `${b} ${a}`].find((k) => CHUYEN[k]), pool = k && r() < 0.6 ? CHUYEN[k] : wet && r() < 0.5 ? RAIN : CHUNG, L = pool[Math.floor(r() * pool.length)];
-  return [pool === CHUYEN[k] ? k.split(' ')[0] : a, L.map((t) => t.replaceAll('{p}', name || 'Bạn nhà bên').replace(/^./u, (c) => c.toUpperCase()))];
+  return [pool === CHUYEN[k] ? k.split(' ')[0] : a, L.map((line) => line.replaceAll('{p}', name || t`Bạn nhà bên`).replace(/^./u, (c) => c.toUpperCase()))];
 }
+
+table(NEP, 'tinh lam day nho lau vao ngam ve'); table(CHUYEN); table(CHUNG); table(RAIN);

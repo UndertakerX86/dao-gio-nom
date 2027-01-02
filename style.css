@@ -115,3 +115,35 @@ html, body, body > :not(#panel), body > :not(#panel) * { touch-action: none; } #
 #goalHow { display: block; font-size: 13px; font-weight: 500; line-height: 1.2; color: var(--mo); } #goalHow:empty { display: none; } #goal:has(#goalHow:not(:empty)) { border-radius: 26px; padding-block: 7px; }
 .viec { margin: 5px 0 0; padding-left: 24px; position: relative; font-size: 15px; line-height: 1.25; } .viec::before { content: ''; position: absolute; left: 0; top: 1px; width: 15px; height: 15px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--mo); opacity: .5; } .viec.ok { color: var(--mo); } .viec.ok::before { background: var(--ngoc); box-shadow: none; opacity: 1; } .viec.now { font-weight: 700; } .viec small { display: block; font-weight: 500; }
 .sao { display: flex; align-items: center; gap: 12px; } .sao > span { font-size: 27px; letter-spacing: 1px; color: #E9A21B; } .sao s { text-decoration: none; opacity: .25; } .mat { display: grid; grid-template-columns: 7.4em 1fr 3.6em; align-items: center; gap: 10px; font-size: 15px; padding: 3px 0; } .mat i { height: 9px; border-radius: 9px; background: linear-gradient(90deg, var(--san) var(--w), var(--giay2) 0); } .mat small { text-align: right; color: var(--mo); }
+
+.translating body { visibility: hidden; }
+#language { position: absolute; right: var(--r); top: var(--t); background: var(--giay); font-size: 15px; padding: 4px 14px; }
+html:lang(en) #title h1 { font-size: min(15vh, 9.5vw, 100px); }
+html:lang(en) #panel nav button { padding-inline: 6px; }
+html:lang(en) #panel footer { overflow-wrap: anywhere; }
+@media (max-height: 460px) {
+  html:lang(en) #title:has(form:not([hidden])) h1 { font-size: 11vh; }
+  html:lang(en) #tk, html:lang(en) #go { padding-block: 10px; gap: 8px; }
+  html:lang(en) #picks { gap: 5px; }
+  html:lang(en) #picks button { padding: 5px 12px; min-height: 36px; font-size: 16px; }
+}
+
+html:lang(en) body[data-mode=play]:not(.paneled,.cheer) #toast { top: calc(var(--t) + 96px); width: max-content; }
+html:lang(en) .talking #goal, html:lang(en) .talking #purse, html:lang(en) .talking:has(#talk:not([hidden])) #toast { visibility: hidden; }
+html:lang(en) #picks { bottom: calc(100% + 25px); }
+html:lang(en) .cheer #catch { top: calc(var(--t) + 96px); }
+html:lang(en) .cheer #toast { top: calc(var(--t) + 198px); }
+html:lang(en) #dang { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+html:lang(en) #anh button:not(#bam) { padding: 4px 7px; font-size: 15px; }
+@media (min-width: 1100px) { html:lang(en) #dang { grid-template-columns: repeat(10, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  #title:has(#language:not([hidden])) .welcome { max-width: calc(100vw - 245px); font-size: 16px; }
+  html:lang(en) #panel footer:has(.do button:nth-child(3)) { flex-wrap: wrap; }
+  html:lang(en) #panel footer:has(.do button:nth-child(3)) > div:first-child { flex-basis: 100%; }
+  html:lang(en) #panel footer .do { margin-left: auto; }
+}
+html:lang(en) #emotes .say { font-size: 15px; max-width: min(440px, 90vw); white-space: normal; }
+html:lang(en) .paneled #stats { top: 124px; max-width: 46vw; overflow-wrap: anywhere; }
+html:lang(en) #stats { max-width: 49vw; overflow-wrap: anywhere; }
+html:lang(en) #act { font-size: 16px; }
+html:lang(en) #panel .pal > div { overflow-wrap: anywhere; }

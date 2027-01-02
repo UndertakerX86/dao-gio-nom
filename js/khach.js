@@ -1,3 +1,4 @@
+import { table } from './tieng.js';
 // Khách ghé đảo: ai tới ngày nào thì tính từ số đảo và tuần đó, nên tải lại trang vẫn đúng người
 import { hash, rng } from './island.js';
 
@@ -19,3 +20,5 @@ export function visitor(d, seed) { // mã người khách lúc d, '' là không 
   const day = (d.getDay() + 6) % 7, tuan = Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5 - day) / 7); if (day === 5) return d.getHours() >= 18 ? 'veo' : '';
   const r = rng(hash('tuan' + tuan + seed)), L = [...TUAN], a = []; while (L.length) a.push(...L.splice(Math.floor(r() * L.length), 1)); return a[day === 6 ? 5 : day];
 }
+
+table(GHE, 'tin hi het');

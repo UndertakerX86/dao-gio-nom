@@ -1,3 +1,4 @@
+import { table } from './tieng.js';
 // Lễ trong năm, sinh nhật và hội thi. Ngày âm lịch ghi sẵn cho vài năm tới.
 // shortcut: hết bảng ngày âm năm 2031 thì Tết và Trung Thu không hiện nữa, cần ghi thêm.
 const TET = ['2027-02-06', '2028-01-26', '2029-02-13', '2030-02-03', '2031-01-23'], THU = ['2027-09-15', '2028-10-03', '2029-09-22', '2030-09-12', '2031-10-01'];
@@ -19,3 +20,5 @@ export const isDay = (s, d) => Array.isArray(s) && d.getMonth() + 1 === s[0] && 
 export const festOf = (d, sn) => (isDay(sn, d) ? 'sn' : Object.keys(FEST).find((k) => FEST[k].on?.(d)) ?? null);
 export const RACE = { time: 180, marks: [[10, 300], [20, 900], [32, 2000]] }; // giây mỗi lượt; đạt điểm nào thì được bấy nhiêu xu
 export const racePts = (price) => Math.min(12, 2 + Math.round(price / 120));
+
+table(FEST, 'name hi');

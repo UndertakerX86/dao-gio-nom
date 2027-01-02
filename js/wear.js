@@ -1,10 +1,11 @@
+import { t } from './tieng.js';
 // Người chơi và quần áo. Mỗi món là một hàm trả về khối mới, vì khối bị nghiêng theo đầu sau khi ráp.
 import { ITEMS } from './data.js';
 import { nhom } from './convat.js';
 import { O, B, K, C, two, loop, kid, tip, daisy, pearl, plank, hat } from './models.js';
 
 export const SKIN = ['#FFE6D6', '#F6C9A0', '#DE9F6B', '#AD6C41', '#6F4429'], HAIR = ['#503138', '#2B2A33', '#8F5B39', '#DDA353', '#C65149', '#6A8CC2', '#E89AB2', '#DAD5CE'], EYES = ['#2B2A3A', '#8A4B26', '#23805F', '#2F63C4'], IRIS = ['#5B5470', '#B06A35', '#35A57D', '#4A86E8']; // IRIS: tròng mắt, sáng hơn nút chọn màu một chút
-export const HAIRS = ['Tóc bob', 'Tóc ngắn', 'Tóc dài', 'Hai bím', 'Đuôi ngựa'];
+export const HAIRS = [t`Tóc bob`, t`Tóc ngắn`, t`Tóc dài`, t`Hai bím`, t`Đuôi ngựa`];
 
 // ----- áo: thân dựng bằng Blender, tay áo và cổ tay dùng chung rồi tô theo màu từng áo
 const R = (y) => .235 - .2917 * (y - .22); // bán kính thân áo theo độ cao, cho đồ đeo ôm theo
